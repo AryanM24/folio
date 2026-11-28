@@ -65,6 +65,7 @@ public struct ImageCommands: Commands {
         Divider()
         Button("Copy Image") { editor?.copyImage() }.keyboardShortcut("c", modifiers: [.command, .shift])
         Button("Export…") { editor?.requestedPopover = .export }.keyboardShortcut("e", modifiers: [.command, .shift])
+        Button("Print Image…") { editor?.printImage() }
         Button("Info") { editor?.requestedPopover = .info }.keyboardShortcut("i")
         Toggle(
             "Remove Location and Metadata on Save",
