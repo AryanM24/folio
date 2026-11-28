@@ -303,6 +303,19 @@ struct ToolTests {
         #expect(try readText(back) == "a,b\r\n1,2\r\n")
     }
 
+    /// Converted content can't smuggle in a formula; an edited sheet saves exactly as typed.
+    @Test func defusesTextOnlyWhenConverting() throws {
+        let wb = makeWorkbook(["A1": "'=1+1", "A2": "@SUM(A1)", "A3": "=A4*2", "A4": "-12.5"])
+        #expect(text(try SpreadsheetFormat.csv.write(wb, values: [:])) == "=1+1\r\n@SUM(A1)\r\n=A4*2\r\n-12.5\r\n")
+        #expect(text(try SpreadsheetFormat.csv.write(wb, values: [:], defuse: true)) == "'=1+1\r\n'@SUM(A1)\r\n=A4*2\r\n-12.5\r\n")
+
+        let dir = try makeTempDir()
+        let xlsx = dir.appending(path: "contacts.xlsx")
+        try SpreadsheetFormat.xlsx.write(makeWorkbook(["A1": "'=HYPERLINK(\"x\")", "B1": "+cmd"]), values: [:]).write(to: xlsx)
+        let csv = try readText(try SpreadsheetTools.convertFile(xlsx, to: .csv))
+        #expect(CSVCodec.rows(csv, delimiter: UInt8(ascii: ",")).first == ["'=HYPERLINK(\"x\")", "'+cmd"])
+    }
+
     @Test func mergesCSVsKeepingOneHeader() throws {
         let dir = try makeTempDir()
         let a = try writeFile("id,name\n1,Ann\n", in: dir, named: "a.csv")

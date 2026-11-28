@@ -243,7 +243,9 @@ public nonisolated enum SheetConverter: FamilyConverter {
     static func valueData(_ sheet: Sheet, engine: FormulaEngine, as format: Format) throws -> Data {
         switch format {
         case .csv, .tsv:
-            return CSVCodec.write(sheet, values: { text(sheet, $0, engine: engine) }, delimiter: format == .tsv ? "\t" : ",")
+            // Converted content is untrusted: no text may run as a formula (see `TableSheet.defused`).
+            return CSVCodec.write(
+                sheet, values: { TableSheet.defused(text(sheet, $0, engine: engine)) }, delimiter: format == .tsv ? "\t" : ",")
         case .json:
             return Data(JSONSheet.json(valueRows(sheet, engine: engine)).utf8)
         case .jsonl:

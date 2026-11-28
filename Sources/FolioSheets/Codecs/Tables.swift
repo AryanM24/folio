@@ -13,7 +13,14 @@ public nonisolated enum TableSheet {
     /// `-`, `@`, tab or CR gets an apostrophe, so it can't run as a formula (CSV injection). Plain
     /// numbers such as "-12.5" or "+3" are left alone so amounts stay numbers. In a cell input the
     /// apostrophe marks text; in a CSV it is written literally, which is what spreadsheet apps expect.
-    /// Not applied to a person's own CSV on save, which must keep exactly what they typed.
+    ///
+    /// The rule: text must never become a formula on the way out. So every CSV or TSV that Folio
+    /// *converts* (from vCard, ICS, SQLite, xls/xlsx/ods, GPX and the like, or another CSV, through
+    /// the engine, the agent tools or the Convert Spreadsheet tool) has its text values defused;
+    /// formulas the source already held stay formulas. xlsx and ods store text as typed strings,
+    /// which apps never evaluate, and importers mark `=` text with an apostrophe (`text(_:)`), so
+    /// they need nothing more. A spreadsheet the person edited and saves from the sheet editor keeps
+    /// exactly what they typed: `SpreadsheetFormat.write` defuses only when asked.
     public static func defused(_ s: String) -> String {
         guard let first = s.unicodeScalars.first, "=+-@\t\r".unicodeScalars.contains(first) else { return s }
         if first != "=", first != "@", s.wholeMatch(of: /[+-]\d+([.,]\d+)*/) != nil { return s }
