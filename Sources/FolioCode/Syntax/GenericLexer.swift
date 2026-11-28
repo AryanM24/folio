@@ -86,13 +86,7 @@ nonisolated struct GenericLexer: Lexer {
             let c = s[i]
             if Char.isSpace(c) { i += 1; continue }
 
-            // Comments.
-            if g.lineComments.contains(where: { s.has($0, at: i) }),
-                !g.commentNeedsBoundary || i == 0 || Char.isSpace(s[i - 1])
-            {
-                emit(.comment, i, n)
-                return LexState(depth: depth)
-            }
+            // Comments. Block first: Lua's `--[[` starts with its line comment `--`.
             if let block = g.blockComment, s.has(block.open, at: i) {
                 guard let end = s.find(block.close, from: i + block.open.count) else {
                     emit(.comment, i, n)
@@ -101,6 +95,12 @@ nonisolated struct GenericLexer: Lexer {
                 emit(.comment, i, end + block.close.count)
                 i = end + block.close.count
                 continue
+            }
+            if g.lineComments.contains(where: { s.has($0, at: i) }),
+                !g.commentNeedsBoundary || i == 0 || Char.isSpace(s[i - 1])
+            {
+                emit(.comment, i, n)
+                return LexState(depth: depth)
             }
 
             // Strings.
