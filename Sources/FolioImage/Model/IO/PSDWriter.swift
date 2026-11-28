@@ -44,6 +44,7 @@ nonisolated enum PSDWriter {
     private static func stack(
         source: SourceImage, recipe: EditRecipe, assets: any AssetStore, extent: CGRect, space: CGColorSpace, composite: CGImage
     ) throws -> [PSDLayer] {
+        let source = source.corrected(recipe.perspective)
         let geometry = ImageGeometry(sourceSize: source.pixelSize, recipe: recipe)
         let r = geometry.recipe
         guard !r.layers.isEmpty || !r.markup.isEmpty else { return [PSDLayer(name: "Background", image: composite)] }

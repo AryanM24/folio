@@ -109,7 +109,7 @@ extension ImageEditorModel {
 
     /// Put `new` and `recipe` in the document as one undoable step, and re-render.
     func replaceBase(_ new: SourceImage, recipe: EditRecipe, actionName: String) {
-        let oldSource = source
+        let oldSource = document.source
         let oldRecipe = document.recipe
         document.replace(source: new, recipe: recipe)
         undoManager?.registerUndo(withTarget: self) { model in

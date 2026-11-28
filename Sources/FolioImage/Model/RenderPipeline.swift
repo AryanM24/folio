@@ -61,6 +61,7 @@ nonisolated enum RenderPipeline {
         final: Bool = false,
         flattenFor type: UTType? = nil
     ) throws -> (image: CIImage, extent: CGRect) {
+        let source = source.corrected(recipe.perspective)
         let geometry = ImageGeometry(sourceSize: source.pixelSize, recipe: recipe)
         let scale = min(1, max(0.001, scale))
         let input = try input(for: source, raw: geometry.recipe.raw, scale: scale)

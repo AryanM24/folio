@@ -372,8 +372,8 @@ struct ImageCanvas: View {
     private var hasAlpha: Bool { model.source.hasAlpha || model.recipe.removeBackground }
 
     private var shownFrame: CanvasFrame? {
-        guard model.comparing else { return model.frame }
-        let image = model.source.proxyImage
+        guard model.comparing || model.perspectiveDraft != nil else { return model.frame }
+        let image = model.document.source.proxyImage
         return CanvasFrame(image: image, extent: image.extent)
     }
 
@@ -396,7 +396,9 @@ struct ImageCanvas: View {
                 CanvasToolLayer(model: model, size: size)
                 TransformHandles(model: model, size: size)
                 if model.showGuides { RulersAndGuides(model: model, size: size) }
-                if model.tab == .crop { CropOverlay(model: model, size: size) }
+                if model.tab == .crop {
+                    if model.perspectiveDraft == nil { CropOverlay(model: model, size: size) } else { PerspectiveOverlay(model: model, size: size) }
+                }
                 if model.liveTextEnabled, let image = model.preview {
                     LiveTextOverlay(image: image).frame(width: size.width, height: size.height)
                 }
