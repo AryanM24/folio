@@ -50,7 +50,7 @@ jobs:
                 # would otherwise hide which test it is.
                 for test in $(swift test --skip-build list | grep "^$filter/"); do
                   echo "$test"
-                  timeout 300 swift test --skip-build --filter "$test" || { echo "::error::$test failed or hung"; exit 1; }
+                  perl -e 'alarm shift; exec @ARGV' 300 swift test --skip-build --filter "$test" || { echo "::error::$test failed or hung"; exit 1; }
                 done
               else
                 swift test --skip-build --filter "$filter"
