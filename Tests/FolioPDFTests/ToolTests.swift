@@ -11,7 +11,7 @@ import UniformTypeIdentifiers
         let ids = PDFTools.all.map(\.id)
         #expect(ids.allSatisfy { $0.hasPrefix("pdf.") })
         #expect(Set(ids).count == ids.count)
-        #expect(ids.count == 13)
+        #expect(ids.count == 14)
     }
 
     @Test func combineKeepsOrder() throws {

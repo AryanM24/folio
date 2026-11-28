@@ -154,6 +154,14 @@ public enum PDFTools {
             let finished = layout
             return try await Background.run { try PDFToolJobs.stamp(inputs, layout: finished) }
         },
+        FolioTool(
+            id: "pdf.compare", title: "Compare PDFs", subtitle: "What changed between two versions, in words and on the page",
+            symbol: "doc.on.doc.fill", inputTypes: [.pdf], minimumInputs: 2, readOnly: true,
+            report: { inputs, _ in try await Background.run { try PDFToolJobs.comparison(inputs).result.json } }
+        ) { inputs, _ in
+            // In the app: a copy of the revision with the changes marked, for review.
+            try await Background.run { [try PDFToolJobs.changesPDF(inputs)] }
+        },
     ]
 }
 
@@ -266,6 +274,20 @@ nonisolated enum PDFToolJobs {
         return try zip(documents, inputs).map { document, input in
             try write(document, nextTo: input, name: "\(input.deletingPathExtension().lastPathComponent) stamped")
         }
+    }
+
+    /// The first input is the original, the second the revision.
+    static func comparison(_ inputs: [URL]) throws -> (original: PDFDocument, revision: PDFDocument, result: PDFComparer.Result) {
+        guard inputs.count == 2 else { throw FolioError("Compare PDFs takes exactly two files: the original, then the revision.") }
+        let original = try PDFOperations.load(inputs[0]), revision = try PDFOperations.load(inputs[1])
+        return (original, revision, PDFComparer.compare(original, revision))
+    }
+
+    /// "<revision> changes.pdf" next to the revision.
+    static func changesPDF(_ inputs: [URL]) throws -> URL {
+        let (original, revision, result) = try comparison(inputs)
+        let marked = PDFComparer.changesDocument(original: original, revision: revision, result: result)
+        return try write(marked, nextTo: inputs[1], name: "\(inputs[1].deletingPathExtension().lastPathComponent) changes")
     }
 
     /// Loads `input`, applies `change`, writes "<name> <suffix>.pdf".

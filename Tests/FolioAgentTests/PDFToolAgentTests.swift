@@ -65,6 +65,21 @@ struct PDFToolAgentTests {
         #expect(bad.isError)
     }
 
+    @Test func compareIsReadOnlyAndReturnsJSON() async throws {
+        let folder = try makeTempFolder()
+        let a = try Self.pdf(["Rent is due monthly"], in: folder, name: "v1")
+        let b = try Self.pdf(["Rent is due weekly"], in: folder, name: "v2")
+        let compared = await Agent.run(tool: "pdf.compare", paths: [a.path, b.path], context: context(folder))
+        #expect(!compared.isError)
+        let report = try #require(compared.structured["results"]?.array?.first?["details"]?["report"])
+        #expect(report["identical"] == .bool(false))
+        let texts = report["text"]?.array?.compactMap { $0["text"]?.string }
+        #expect(texts == ["monthly", "weekly"])
+        #expect(try FileManager.default.contentsOfDirectory(atPath: folder.path).sorted() == ["v1.pdf", "v2.pdf"])
+        let tool = try #require(AgentCatalog.tool(id: "pdf.compare"))
+        #expect(AgentCatalog.describe(tool)["read_only"] == .bool(true))
+    }
+
     @Test func protectThenUnlockWithEnvironmentPassword() async throws {
         let folder = try makeTempFolder()
         let input = try Self.pdf(["Quarterly numbers"], in: folder, name: "report")
