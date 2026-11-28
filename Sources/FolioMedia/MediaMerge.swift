@@ -17,7 +17,9 @@ nonisolated enum MediaMerge {
 
     /// Writes the joined file next to the first input under a free name ("Merged.mov",
     /// "Merged 2.mov"…) and returns it. Inputs are never changed.
-    static func merge(_ urls: [URL], progress: @escaping @Sendable (Double) -> Void = { _ in }) async throws -> (
+    static func merge(
+        _ urls: [URL], progress: @escaping @Sendable (Double) -> Void = { _ in }
+    ) async throws -> (
         url: URL, method: Method
     ) {
         guard urls.count > 1 else { throw FolioError("Choose at least two files to merge.") }

@@ -111,12 +111,15 @@ final class CaptureController {
                 if let cursor {
                     pointer = cursor.result
                     // The take matters more than its pointer log.
-                    do { try cursor.finish(savingNextTo: url) } catch { log.error("Pointer log not saved: \(error.localizedDescription, privacy: .public)") }
+                    do { try cursor.finish(savingNextTo: url) } catch {
+                        log.error("Pointer log not saved: \(error.localizedDescription, privacy: .public)")
+                    }
                     self.cursor = nil
                 }
                 let source = try await MediaImport.source(for: url)
                 if let editor, !add(source, to: editor, pointer: pointer) {
-                    throw FolioError("“\(url.lastPathComponent)” is saved in Movies › Folio Recordings, but it couldn’t be added to the project.")
+                    throw FolioError(
+                        "“\(url.lastPathComponent)” is saved in Movies › Folio Recordings, but it couldn’t be added to the project.")
                 }
                 state.handle(.finished)
                 self.recorder = nil
@@ -178,7 +181,8 @@ final class CaptureController {
     private func showPanel() {
         if panel == nil {
             let panel = NSPanel(
-                contentRect: NSRect(x: 0, y: 0, width: 340, height: 220), styleMask: [.titled, .closable, .utilityWindow, .fullSizeContentView],
+                contentRect: NSRect(x: 0, y: 0, width: 340, height: 220),
+                styleMask: [.titled, .closable, .utilityWindow, .fullSizeContentView],
                 backing: .buffered, defer: true)
             panel.titlebarAppearsTransparent = true
             panel.titleVisibility = .hidden
@@ -276,11 +280,12 @@ struct RecordingPanel: View {
 
     private var note: String {
         let at = Timecode.ruler(capture.at.seconds, step: 1)
-        let text = switch capture.kind {
-        case .voiceOver: "The project plays from \(at) while you speak. The take goes on an audio track at \(at)."
-        case .screen: "Choose a display or window next. The recording goes into the timeline at \(at)."
-        case .camera: "The clip goes into the timeline at \(at), as a round inset when there’s picture there."
-        }
+        let text =
+            switch capture.kind {
+            case .voiceOver: "The project plays from \(at) while you speak. The take goes on an audio track at \(at)."
+            case .screen: "Choose a display or window next. The recording goes into the timeline at \(at)."
+            case .camera: "The clip goes into the timeline at \(at), as a round inset when there’s picture there."
+            }
         return text + " Files are saved in Movies › Folio Recordings."
     }
 

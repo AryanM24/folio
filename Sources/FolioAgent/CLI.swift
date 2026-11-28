@@ -245,7 +245,8 @@ public nonisolated enum CLI {
             let rule = RenameRule(
                 template: inv.value("template") ?? "{name}", find: inv.value("find") ?? "", replace: inv.value("replace") ?? "",
                 regex: inv.has("regex"), start: try inv.int("start") ?? 1)
-            return emit(await Agent.rename(try inv.paths(), rule: rule, dryRun: !inv.has("apply"), context: context()), json: inv.has("json"))
+            return emit(
+                await Agent.rename(try inv.paths(), rule: rule, dryRun: !inv.has("apply"), context: context()), json: inv.has("json"))
         },
         Command(
             name: "run", summary: "Run a file tool (combine PDFs, make a GIF…)",

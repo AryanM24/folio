@@ -142,7 +142,8 @@ nonisolated private final class PanTap: @unchecked Sendable {
             prepare: { tap, _, format in
                 let me = Unmanaged<PanTap>.fromOpaque(MTAudioProcessingTapGetStorage(tap)).takeUnretainedValue()
                 let f = format.pointee
-                me.isFloat = f.mFormatID == kAudioFormatLinearPCM && f.mFormatFlags & kAudioFormatFlagIsFloat != 0 && f.mBitsPerChannel == 32
+                me.isFloat =
+                    f.mFormatID == kAudioFormatLinearPCM && f.mFormatFlags & kAudioFormatFlagIsFloat != 0 && f.mBitsPerChannel == 32
                 me.isInterleaved = f.mFormatFlags & kAudioFormatFlagIsNonInterleaved == 0
                 me.channels = Int(f.mChannelsPerFrame)
             },

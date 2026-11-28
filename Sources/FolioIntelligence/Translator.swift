@@ -141,7 +141,8 @@ public nonisolated enum Translator {
         for (index, range) in zip(ranges.indices, ranges).reversed() where index < translated.count {
             let original = (document.string as NSString).substring(with: range)
             guard !original.contains("\u{FFFC}"), translated[index] != original else { continue }
-            out.replaceCharacters(in: range, with: NSAttributedString(string: translated[index], attributes: dominantAttributes(document, in: range)))
+            out.replaceCharacters(
+                in: range, with: NSAttributedString(string: translated[index], attributes: dominantAttributes(document, in: range)))
         }
         return out
     }
@@ -197,7 +198,8 @@ nonisolated struct TranslatableFile: Sendable {
                 }
                 let pages = (0..<document.pageCount).map { document.page(at: $0)?.string ?? "" }
                 guard pages.contains(where: { !$0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }) else {
-                    throw IntelligenceError(.unsupportedInput, "This PDF has no text layer.", hint: "Recognize its text first (pdf.ocr), then translate.")
+                    throw IntelligenceError(
+                        .unsupportedInput, "This PDF has no text layer.", hint: "Recognize its text first (pdf.ocr), then translate.")
                 }
                 return TranslatableFile(kind: .pdf, strings: pages, template: [], data: Data(), outputExtension: "docx")
             }
@@ -281,7 +283,9 @@ nonisolated struct TranslatableFile: Sendable {
         case .pdf:
             let body = NSAttributedString(
                 string: out.joined(separator: "\n\n"), attributes: [.font: NSFont.systemFont(ofSize: 12)])
-            return try body.data(from: NSRange(location: 0, length: body.length), documentAttributes: [.documentType: NSAttributedString.DocumentType.officeOpenXML])
+            return try body.data(
+                from: NSRange(location: 0, length: body.length),
+                documentAttributes: [.documentType: NSAttributedString.DocumentType.officeOpenXML])
         case .rich(let documentType):
             let string = try NSAttributedString(data: data, options: [.documentType: documentType], documentAttributes: nil)
             let result = Translator.rebuild(string, translated: out)

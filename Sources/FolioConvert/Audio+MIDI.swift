@@ -84,7 +84,8 @@ nonisolated enum MIDIRender {
 
     private static func load(_ sequencer: AVAudioSequencer, _ url: URL) throws {
         do { try sequencer.load(from: url, options: []) } catch {
-            throw ConvertError(.corruptInput, "“\(url.lastPathComponent)” isn't a MIDI file Folio can read.", hint: error.localizedDescription)
+            throw ConvertError(
+                .corruptInput, "“\(url.lastPathComponent)” isn't a MIDI file Folio can read.", hint: error.localizedDescription)
         }
     }
 }

@@ -27,7 +27,7 @@ extension PDFEditorModel {
         do {
             let session = try await Background.run {
                 let original = try PDFOperations.load(url)
-                return try access.withLock { revision in
+                return access.withLock { revision in
                     let result = PDFComparer.compare(original, revision)
                     var images: [Int: NSImage] = [:]
                     for change in result.pages where change.onlyIn == nil {

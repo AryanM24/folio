@@ -129,10 +129,18 @@ public struct ImageCommands: Commands {
         }
         Divider()
         Menu("Modify") {
-            Section("Expand") { ForEach([2.0, 5, 10, 25], id: \.self) { px in Button("Expand by \(Int(px)) px") { editor?.growSelection(by: px) } } }
-            Section("Contract") { ForEach([2.0, 5, 10, 25], id: \.self) { px in Button("Contract by \(Int(px)) px") { editor?.growSelection(by: -px) } } }
-            Section("Feather") { ForEach([2.0, 5, 10, 25], id: \.self) { px in Button("Feather \(Int(px)) px") { editor?.featherSelection(px) } } }
-            Section("Smooth") { ForEach([2.0, 5, 10], id: \.self) { px in Button("Smooth \(Int(px)) px") { editor?.smoothSelection(px) } } }
+            Section("Expand") {
+                ForEach([2.0, 5, 10, 25], id: \.self) { px in Button("Expand by \(Int(px)) px") { editor?.growSelection(by: px) } }
+            }
+            Section("Contract") {
+                ForEach([2.0, 5, 10, 25], id: \.self) { px in Button("Contract by \(Int(px)) px") { editor?.growSelection(by: -px) } }
+            }
+            Section("Feather") {
+                ForEach([2.0, 5, 10, 25], id: \.self) { px in Button("Feather \(Int(px)) px") { editor?.featherSelection(px) } }
+            }
+            Section("Smooth") {
+                ForEach([2.0, 5, 10], id: \.self) { px in Button("Smooth \(Int(px)) px") { editor?.smoothSelection(px) } }
+            }
         }
         .disabled(!hasSelection)
         Menu("Refine Edge") {
@@ -158,7 +166,11 @@ public struct ImageCommands: Commands {
             Button("None") { editor?.commit("Remove Filter") { $0.filter = nil } }
             Divider()
             ForEach(FilterPreset.allCases) { preset in
-                Button(preset.title) { editor?.commit("Filter") { $0.filter = preset; $0.filterStrength = 1 } }
+                Button(preset.title) {
+                    editor?.commit("Filter") {
+                        $0.filter = preset; $0.filterStrength = 1
+                    }
+                }
             }
         }
         Menu("As Adjustment Layer") {

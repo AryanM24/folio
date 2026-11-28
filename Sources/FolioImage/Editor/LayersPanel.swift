@@ -195,7 +195,9 @@ private struct LayerRow: View {
         .contentShape(.rect)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(layer.name)
-        .accessibilityValue([layer.isVisible ? "Visible" : "Hidden", layer.isLocked ? "locked" : nil, detail].compactMap(\.self).joined(separator: ", "))
+        .accessibilityValue(
+            [layer.isVisible ? "Visible" : "Hidden", layer.isLocked ? "locked" : nil, detail].compactMap(\.self).joined(separator: ", ")
+        )
         .accessibilityAddTraits(selected ? .isSelected : [])
         .accessibilityAction(named: layer.isVisible ? "Hide" : "Show") { model.setLayerVisible(layer.id, !layer.isVisible) }
         .accessibilityAction(named: layer.isLocked ? "Unlock" : "Lock") { model.setLayerLocked(layer.id, !layer.isLocked) }
@@ -204,13 +206,27 @@ private struct LayerRow: View {
             model.deleteSelectedLayer()
         }
         .contextMenu {
-            Button("Duplicate") { select(); model.duplicateSelectedLayer() }
-            Button("Group") { select(); model.groupSelectedLayer() }
-            if case .group = layer.content { Button("Ungroup") { select(); model.ungroupSelectedLayer() } }
-            Button("Merge Down") { select(); model.mergeDown() }
-            Button("Rasterize") { select(); model.rasterizeSelectedLayer() }
+            Button("Duplicate") {
+                select(); model.duplicateSelectedLayer()
+            }
+            Button("Group") {
+                select(); model.groupSelectedLayer()
+            }
+            if case .group = layer.content {
+                Button("Ungroup") {
+                    select(); model.ungroupSelectedLayer()
+                }
+            }
+            Button("Merge Down") {
+                select(); model.mergeDown()
+            }
+            Button("Rasterize") {
+                select(); model.rasterizeSelectedLayer()
+            }
             Divider()
-            Button("Delete", role: .destructive) { select(); model.deleteSelectedLayer() }
+            Button("Delete", role: .destructive) {
+                select(); model.deleteSelectedLayer()
+            }
         }
     }
 
@@ -327,7 +343,8 @@ private struct LayerThumbnail: View {
                 image = try? ImageEditorModel.selectionMask(spec, source: source, recipe: recipe, assets: assets, scale: scale)
             case .pixels(let id):
                 image = LayerCompositor.decoded(id, assets: assets).map { m in
-                    m.transformed(by: CGAffineTransform(scaleX: extent.width / max(1, m.extent.width), y: extent.height / max(1, m.extent.height)))
+                    m.transformed(
+                        by: CGAffineTransform(scaleX: extent.width / max(1, m.extent.width), y: extent.height / max(1, m.extent.height)))
                 }
             default: image = nil
             }
@@ -338,7 +355,8 @@ private struct LayerThumbnail: View {
             plain.isVisible = true
             plain.blend = .normal
             plain.mask = nil
-            image = LayerCompositor.composite(base: CIImage(color: .clear).cropped(to: extent), layers: [plain], assets: assets, scale: scale)
+            image = LayerCompositor.composite(
+                base: CIImage(color: .clear).cropped(to: extent), layers: [plain], assets: assets, scale: scale)
         }
         guard let image else { return nil }
         return RenderPipeline.context.createCGImage(image.cropped(to: extent), from: extent)

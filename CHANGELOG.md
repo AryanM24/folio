@@ -4,21 +4,113 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 
 ## [Unreleased]
 
-## [0.2.0] - 2026-11-27
+## [0.2.0] - 2026-11-28
 
-### Added
-- **Convert anything it opens.** A shared conversion engine (`FolioConvert`) for PDFs, documents, spreadsheets, images, audio and video, with three qualities: lossless, balanced and small. Lossless results are verified, compressed copies that aren't smaller are discarded, originals are never overwritten, and every result reports sizes, time and fidelity.
-- The Convert panel (⇧⌘C, the context menu, ⌘K, or ⌥-drop on the Dock icon), Finder Quick Actions *Convert with Folio…* and *Compress with Folio*, a menu-bar drop shelf, and a result card you can drag, copy, open or undo.
-- **`folio`**, a command-line tool and local MCP server bundled at `Folio.app/Contents/Helpers/folio`: `convert`, `inspect`, `extract`, `preview`, `run`, `formats`, `tools`, `mcp`, `connect` and `install`.
+0.2.0 adds a video editor, a layered image editor, more PDF tools, conversions for 108 source formats, folder automation and on-device AI. Work that was planned as 0.3 ships here too, so there is no separate 0.3.
+
+### Video editor
+- `.folio-video` projects: a timeline that points at your media where it is and never copies or rewrites it. Every edit is one undo step, with autosave and Versions.
+- Tools: a multi-track timeline with blade, trim, roll, slip, slide and snapping. Clips show filmstrips and waveforms, and there are markers and chapter markers.
+- Viewer and inspector: J/K/L and frame step. The inspector has transform, crop, keyframes, color looks, LUTs and effects, volume, pan, fades, voice isolation and ducking, speed, reverse and freeze frame, titles and transitions.
+- Transcription: transcribe on your Mac and cut by deleting words, or cut silences and filler words in one step.
+- Captions: automatic captions, SRT and VTT import and export, burned in or as a subtitle track.
+- Tools menu: detect scenes, beat markers, normalize loudness to −14 LUFS, remove background, stabilize, blur faces.
+- Export: nine delivery presets (YouTube, Reels/TikTok/Shorts, Instagram, X, GIF, audio only, ProRes master) or custom settings. You can also compress to a file size and add chapters.
+- Recording: record a voice-over, the screen (with a pointer log and optional zoom on clicks) or the camera straight onto the timeline. Takes are saved in `~/Movies/Folio Recordings/`.
+- **Edit in Timeline** (⌥⌘E) opens the movie in front as a project.
+
+### Image editor
+- Canvas: a Metal canvas that zooms around the pointer, shows a pixel grid past 800 % and uses EDR on screens that support it.
+- Workspace: a 12-tool rail, a context bar, rulers and guides, and Image, Layer, Select and Filter menus.
+- Layers: pixel, text, shape, fill, gradient, paint, adjustment and retouch layers, groups, clipping masks and layer masks. All 27 blend modes match Photoshop. Drop shadow, stroke and outer glow are layer effects.
+- Selections: rectangle, ellipse, lasso, magic wand, color range, subject, people and sky, with refine edge, feather and saved selections.
+- Tone: curves, levels, HSL, color balance, a channel mixer, white balance with an eyedropper, `.cube` and `.3dl` LUTs, a live histogram and saved presets.
+- Retouch: clone, heal, spot heal, remove, blur, pixelate, redact, red-eye and upscale 2×. Auto-redact covers faces, text and barcodes. A redaction is always an opaque fill, and Folio keeps no edit history behind it.
+- Files and export: `.folioimage` packages, camera RAW, SVG, and animated GIF, APNG, HEICS and WebP. Edits apply to every frame. Layered PSD export. HDR gain maps and PQ/HLG are kept on save.
+- The export popover has a target file size and a batch option. New agent tools: `image.export` and `image.applyPreset`.
+
+### PDF
+- Passwords: locked PDFs open behind a password prompt. **Protect with Password** and **Remove Password** save verified copies (`pdf.protect`, `pdf.unlock`).
+- Find and redact: emails, phone numbers, dates, addresses, links, SSNs, card numbers or a custom pattern, reviewed in a list before applying (`pdf.redact`). Folio checks the output and fails if any matched text is still there.
+- Headers, footers and Bates numbering across several files as one set (`pdf.stamp`).
+- **Compare with…**: shows word changes and changed pages, and can export a marked-up copy (`pdf.compare`).
+- Scan photos to a searchable PDF with perspective correction (`pdf.scan`). Recognize Text now handles sideways and upside-down pages.
+- `.ai` files open in the PDF editor.
+
+### Formats
+- `FolioConvert`, a shared conversion engine, has three qualities: lossless, balanced and small.
+  - It verifies lossless results and discards compressed copies that aren't smaller.
+  - It never overwrites the original.
+  - Every result reports its size, time and fidelity.
+- 108 source formats and 1,041 conversion pairs, listed in [docs/FORMATS.md](docs/FORMATS.md).
+- Images: PSD, EXR, TGA, PBM, APNG, HEICS, ICO and ICNS targets, RAW, HDR and DDS sources, and SVG to vector PDF.
+- 3D: USDZ, OBJ, STL, PLY, Alembic and glTF.
+- Audio: Ogg, Opus, CAF, AC-3, M4B and MIDI.
+- Video:
+  - MPEG-TS, MPEG, 3GP and DV sources, and 3GP and ProRes targets.
+  - Matroska and WebM remux losslessly to MP4.
+  - Subtitles convert between SRT, VTT and ASS, and can be added to a video or burned in.
+- Documents: EPUB in and out, mail (`.eml`, `.mbox`), PowerPoint text, RTFD and web archives.
+- Data:
+  - Legacy `.xls`, SQLite, JSON Lines, iCalendar, vCard, GPX, KML and GeoJSON as tables.
+  - plist, XML, TOML and JSON5 to and from JSON.
+- Fonts: TTF, OTF, TTC, WOFF and WOFF2.
+- Archives: zip, tar (gz, bz2, xz), 7z, ISO and cpio, with RAR and XAR read only.
+  - The Archive window lists, previews, drags out and extracts entries.
+  - The Preview window shows anything Quick Look can, plus 3D models.
+- 13 new syntax grammars: LaTeX, Dockerfile, Makefile, Lua, R, Dart, Scala, Perl, Objective-C, GraphQL, Protobuf, HCL and diff.
+- xls, SQLite, ics and vcf open in the sheet editor read-only and save as a copy.
+
+### Workflow
+- Converting files:
+  - The Convert panel opens with ⇧⌘C, from the context menu, from ⌘K or with an ⌥-drop on the Dock icon.
+  - The Finder Quick Actions are *Convert with Folio…* and *Compress with Folio*.
+  - A menu-bar drop shelf.
+  - A result card you can drag, copy, open or undo.
+- Batch rename with tokens, find and replace (plain or regex), a live preview that skips taken names, and one Undo for the whole batch.
+- Watched folders with rules. When a new file matches a rule (kind, extension, name, size, age, tag), Folio runs a tool, moves it, tags it or puts it in the Trash.
+  - Each run can be undone from the Automations view.
+  - Rules run while Folio or its menu-bar shelf is open.
+- Auto-optimize for copied images and new screenshots in the menu-bar shelf, off by default.
+- `media.merge` joins videos or sounds, losslessly when the formats match.
+
+### On-device AI
+- Everything in this section runs on your Mac, and nothing is uploaded.
+- Summaries with key points, dates, people and amounts, plus questions about a PDF or document. Needs macOS 26 with Apple Intelligence.
+- Name suggestions in the batch rename sheet. Needs macOS 26 with Apple Intelligence.
+- Translate documents, PDFs and subtitles, keeping timings and styles. The editors' Translate panel works on macOS 15. Tools and agents need macOS 26, with the languages downloaded.
+- Tables in scans and photos become spreadsheets (`sheets.fromScan`). On macOS 26, `folio_extract` returns Markdown with real tables for scanned PDFs.
+- Upscale video 2× with VideoToolbox super resolution on macOS 26. Earlier systems fall back to Lanczos, and the result is labelled "not AI".
+
+### Agents and CLI
+- `folio` is a command-line tool and local MCP server bundled at `Folio.app/Contents/Helpers/folio`.
+  - Commands: `convert`, `inspect`, `extract`, `preview`, `run`, `formats`, `tools`, `rename`, `mcp`, `connect` and `install`.
+  - MCP tools: `folio_inspect`, `folio_convert`, `folio_run`, `folio_extract`, `folio_preview`, `folio_formats` and `folio_rename`.
 - *Settings › Agents* connects Claude Code, Claude Desktop, Cursor and Codex in one click. The repository is also a Claude Code plugin marketplace.
-- `make bench` (timed against `sips`, `afconvert` and `avconvert`), `make mcp-check` and `make site-data`.
+- New tools for `folio run` and MCP: the PDF, archive, image, merge, translate, scan and upscale tools above.
+  - Tools can return a JSON report for dry runs.
+  - Passwords are never arguments. The CLI reads them from `--password-stdin` or `FOLIO_PASSWORD`.
+- `make bench`, `make mcp-check` and `make site-data`. `make site-data` now also writes `docs/FORMATS.md`.
 - A redesigned landing page.
 
 ### Fixed
 - Video compression no longer uses export presets that could make files several times larger than the source.
+- Exports no longer crash or fail with "This Mac can't encode" when the hardware encoder is busy. Folio drops the settings the software encoder refuses.
+- A media pump that finished before its wait was registered no longer hangs a conversion. A failed media writer can't hang one either.
+- HTML import no longer doubles list markers on macOS 26, and Markdown export escapes `<`.
 
 ### Security
-- The MCP server only reads and writes inside allowed folders (realpath-resolved, compared by component) and always refuses `~/Library`, `~/.ssh` and other sensitive locations. HTML is sanitized with an allowlist and loaded behind a Content-Security-Policy, so converting it never touches the network.
+- The MCP server only reads and writes inside allowed folders, resolved with realpath and compared by path component. It always refuses `~/Library`, `~/.ssh` and other sensitive locations.
+- Converting HTML never touches the network. Folio sanitizes it with an allowlist and loads it behind a Content-Security-Policy.
+- Archive extraction:
+  - Skips absolute and `..` paths.
+  - Only makes links that stay inside the destination.
+  - Writes with `O_NOFOLLOW`.
+  - Caps the number of entries and bytes against archive bombs.
+  - The Archive window's temporary copies can no longer escape their scratch folder.
+- XML parsing refuses external entities.
+- SQLite files open read-only and immutable.
+- Spreadsheets made from scans can't contain live formulas. Folio defuses cells starting with `=`, `+`, `-` or `@`.
 
 ## [0.1.0] - 2026-11-26
 
