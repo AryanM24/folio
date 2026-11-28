@@ -43,6 +43,34 @@ Redaction removes content; it doesn't just cover it. When you drag a redaction b
 
 The cost is that the redacted page has no selectable text left at all. Run **Recognize Text** on it to make the remaining text searchable again.
 
+**Find and Redact** (⌥⌘X) finds text by pattern instead: email addresses, phone numbers, dates, street addresses, web links, US Social Security numbers, card numbers, and any regular expression you type. Folio lists every match with its page and kind, all selected. Untick the ones to keep (double-click a row to go to its page), then press **Redact**. Each page with matches is rebuilt once with all its boxes, and the whole run is one undo step. Matching runs over each page's text, so it finds nothing on scans without a text layer: run Recognize Text first.
+
+### Passwords
+
+A locked PDF opens behind a password field. Once unlocked you can read and edit it as usual, and saving keeps its password: PDFKit rewrites a protected file with its encryption.
+
+- **Protect with Password…** saves a protected copy. Type the password twice and choose what people with it may do: everything, print only (and fill forms), or view only. With restrictions, Folio sets a random owner password, so the open password can't lift them. The copy is checked before it's saved: it must be locked, open with the password, and keep every page.
+- **Remove Password…** saves an unprotected copy. It needs full (owner) access: when a file has a separate owner password, the open password isn't enough.
+
+Folio keeps the password you typed in memory for that window only and never logs it.
+
+### Headers, footers and Bates numbers
+
+**Headers and Footers…** has six slots: left, center and right, top and bottom. Each takes text with tokens: `{page}`, `{pages}`, `{date}` (today), `{file}` (the file name) and `{bates:PREFIX:000001}`, which prints PREFIX and a number padded to the width of its start value. The sheet previews page 1. The text is real, selectable PDF text, drawn upright at the visual edges even on rotated pages, and the run is one undo step. The `pdf.stamp` tool does the same to several files at once, and its Bates numbers continue from one file to the next in the order the files are given.
+
+### Compare
+
+**Compare with…** asks for another PDF, the original, and compares the open one against it. Nothing in either file changes. The review sheet has two lists:
+
+- **Text**: words removed (struck through) and added, by page, from a word-level diff of each document's text.
+- **Pages**: pages whose pixels differ, with a difference image (the revision faded, changed pixels in red) and the share of the page that changed. This catches edits text can't show, such as drawings, signatures and scans. Pages only one file has are listed too.
+
+**Export Marked-up Copy…** saves the open PDF with added words highlighted, removed words in notes on their page, and changed areas outlined.
+
+### Scan to searchable PDF
+
+**Insert Scanned Pages…** takes photos of documents. For each, Vision finds the page's corners, Core Image straightens it (`CIPerspectiveCorrection`) and cleans it up (`CIDocumentEnhancer`, plus grayscale or black and white if chosen), and OCR adds the text layer. The page is sized to your paper and the image stored as JPEG, so it stays small. Sideways and upside-down photos come out upright. The pages go in after the current page, as one undo step. The `pdf.scan` tool makes a new PDF from images the same way.
+
 ### Pages
 
 All of these act on the pages selected in the sidebar (⌘-click to add, ⇧-click for a range), or on the current page if none are selected. They're in **PDF**, in the toolbar's *Pages* menu, and in each thumbnail's context menu.
@@ -56,6 +84,8 @@ All of these act on the pages selected in the sidebar (⌘-click to add, ⇧-cli
 ### Recognize text (OCR)
 
 **PDF › Recognize Text** (⌥⌘T) runs Apple's Vision text recognition on the selected pages. **Recognize Text on All Scanned Pages** does every page that has no text yet. Folio adds the recognised words as an *invisible text layer* positioned over the visible ones. The page looks unchanged, but you can now select, copy, search and extract its text, in Folio and in any other PDF reader. One undo step reverts the whole run.
+
+Scans don't have to be upright. Vision reads turned text, and each recognised line's corners show which way it runs; the direction most of the text runs in sets the page's orientation, and the invisible text is drawn turned the same way, so selections sit on the printed words.
 
 ### Print and export
 
@@ -80,6 +110,23 @@ These are available without opening the file, from the workspace's Tools view, *
 | `pdf.extractText` | Extract text, with pages separated by form feeds | `<name>.txt` |
 | `pdf.pageNumbers` | Add "n of N" at the bottom of every page | `<name> numbered.pdf` |
 | `pdf.watermark` | Add a diagonal text watermark (Confidential, Draft, Copy, Sample, Do Not Copy) | `<name> watermarked.pdf` |
+| `pdf.protect` | Protect with a password; `permissions` all, print or view | `<name> protected.pdf` |
+| `pdf.unlock` | Remove the password and restrictions (needs owner access) | `<name> unlocked.pdf` |
+| `pdf.redact` | Find and redact `patterns` (email, phone, date, address, link, ssn, card) and a `regex`; `searchable` re-OCRs the rest. `dry_run` lists the matches as JSON | `<name> redacted.pdf` |
+| `pdf.stamp` | Headers and footers: `top_left` … `bottom_right` with tokens, `size`. Bates numbers continue across files | `<name> stamped.pdf` |
+| `pdf.compare` | Compare two PDFs, original first. Read-only for agents (JSON report); in the app it writes a marked-up copy | `<revision> changes.pdf` |
+| `pdf.scan` | Photos of documents to one searchable PDF; `filter` color, grayscale or bw | `<image> scan.pdf` or `Scan.pdf` |
+
+**Passwords are never arguments.** `pdf.protect` and `pdf.unlock` take their password from `FOLIO_PASSWORD` (and `pdf.protect`'s optional owner password from `FOLIO_OWNER_PASSWORD`) in the environment, or from the first line of standard input with `folio run … --password-stdin`. Passing `password` as an option fails. For the MCP server, set the variable in the client's server config (`env`). Folio never logs passwords or puts them in error messages. In the app, the Tools view asks for them in a secure field.
+
+```sh
+printf '%s\n' "$PW" | folio run pdf.protect report.pdf --opt permissions=print --password-stdin
+folio run pdf.redact contract.pdf --opt patterns=email,phone --dry-run --json   # review first
+folio run pdf.stamp a.pdf b.pdf --opt bottom_right='{bates:ACME:000001}'
+folio run pdf.compare v1.pdf v2.pdf --json
+```
+
+Redacted output is checked before it's written: no matched text may be readable in the reopened file's `PDFPage.string`, even after OCR.
 
 ## How it works
 
@@ -150,9 +197,10 @@ Images, signatures and stamps are `ImageAnnotation`, a `nonisolated` Stamp subcl
 
 ## Known limits
 
-- Password-protected PDFs aren't supported yet. Opening one shows an error.
+- Editing a protected PDF keeps its encryption, but Remove Password drops the table of contents (pages move into a new, unencrypted document).
+- Scanning takes image files; there's no Continuity Camera ("Import from iPhone") yet.
+- Compare pairs pages by position, so an inserted page makes every later page show as changed in the Pages list (the Text list is unaffected).
 - Ink strokes and lines can be moved but not resized. PDFKit doesn't rescale their paths.
 - Text boxes and notes are edited in the inspector, not inline on the page.
 - Opacity is stored as the annotation color's alpha. Stamps reopened from a file keep their saved appearance, and their opacity can't be changed.
-- OCR assumes upright scans (page rotation 0).
 - PDFKit doesn't save outline trees built in code, so Folio never edits the table of contents. Existing outlines are preserved, and *Reduce File Size* rewrites them through Quartz.

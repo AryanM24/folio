@@ -71,6 +71,16 @@ final class PDFEditorModel {
     var showingInfo = false
     var showingGoTo = false
     var showingStamps = false
+    var showingProtect = false
+    var showingRedact = false
+    var showingHeaders = false
+    var showingScan = false
+    /// The open comparison, shown as a sheet (see ``CompareView``).
+    var comparison: CompareSession?
+    /// True until the password is entered for a locked PDF.
+    var isLocked = false
+    /// The password that unlocked it, kept for "Remove Password". Never logged.
+    @ObservationIgnored var unlockPassword: String?
     /// Non-nil while a long operation runs ("Recognizing text…").
     var busyMessage: String?
     /// Moves keyboard focus to the inspector's text field after creating a text box.
@@ -80,6 +90,7 @@ final class PDFEditorModel {
 
     init(document: PDFFileDocument) {
         self.document = document
+        isLocked = document.pdf.isLocked
     }
 
     /// Reads `revision` so SwiftUI views refresh when pages are added or removed.

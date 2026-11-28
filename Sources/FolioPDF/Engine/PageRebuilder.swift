@@ -62,6 +62,7 @@ nonisolated enum PageRebuilder {
 /// `CGContext` on any thread.
 nonisolated enum TextDrawing {
     /// Draws one line of text centred on `center`, rotated by `angle` radians.
+    /// `alignment` 0 puts the start of the line at `center.x`, 1 its end.
     static func draw(
         _ text: String,
         in context: CGContext,
@@ -69,7 +70,8 @@ nonisolated enum TextDrawing {
         fontSize: CGFloat,
         color: CGColor,
         weight: NSFont.Weight = .regular,
-        angle: CGFloat = 0
+        angle: CGFloat = 0,
+        alignment: CGFloat = 0.5
     ) {
         let font = NSFont.systemFont(ofSize: fontSize, weight: weight)
         let line = CTLineCreateWithAttributedString(
@@ -83,7 +85,7 @@ nonisolated enum TextDrawing {
         context.translateBy(x: center.x, y: center.y)
         context.rotate(by: angle)
         context.textMatrix = .identity
-        context.textPosition = CGPoint(x: -bounds.midX, y: -bounds.midY)
+        context.textPosition = CGPoint(x: -bounds.minX - bounds.width * alignment, y: -bounds.midY)
         CTLineDraw(line, context)
         context.restoreGState()
     }

@@ -84,19 +84,33 @@ final class ToolRunner {
         let grid = NSGridView(numberOfColumns: 2, rows: 0)
         grid.rowSpacing = 8
         grid.columnSpacing = 8
-        let popups = tool.options.map { option -> NSPopUpButton in
-            let popup = NSPopUpButton()
-            popup.addItems(withTitles: option.choices.map(\.label))
-            popup.selectItem(at: option.choices.firstIndex { $0.value == option.defaultValue } ?? 0)
-            grid.addRow(with: [NSTextField(labelWithString: option.label + ":"), popup])
-            return popup
+        let controls = tool.options.map { option -> NSControl in
+            let control: NSControl
+            switch option.kind {
+            case .choice:
+                let popup = NSPopUpButton()
+                popup.addItems(withTitles: option.choices.map(\.label))
+                popup.selectItem(at: option.choices.firstIndex { $0.value == option.defaultValue } ?? 0)
+                control = popup
+            case .text:
+                control = NSTextField(string: option.defaultValue)
+            case .secret:
+                control = NSSecureTextField(string: "")
+            }
+            control.widthAnchor.constraint(greaterThanOrEqualToConstant: 200).isActive = true
+            grid.addRow(with: [NSTextField(labelWithString: option.label + ":"), control])
+            return control
         }
         grid.column(at: 0).xPlacement = .trailing
-        grid.frame = NSRect(x: 0, y: 0, width: 300, height: CGFloat(popups.count) * 30)
+        grid.frame = NSRect(x: 0, y: 0, width: 360, height: CGFloat(controls.count) * 30)
         alert.accessoryView = grid
         guard alert.runModal() == .alertFirstButtonReturn else { return nil }
-        for (option, popup) in zip(tool.options, popups) {
-            values[option.id] = option.choices[popup.indexOfSelectedItem].value
+        for (option, control) in zip(tool.options, controls) {
+            if let popup = control as? NSPopUpButton {
+                values[option.id] = option.choices[popup.indexOfSelectedItem].value
+            } else {
+                values[option.id] = control.stringValue
+            }
         }
         return values
     }
