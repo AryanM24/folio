@@ -23,6 +23,7 @@ public struct PDFCommands: Commands {
             Button("Find and Redact…") { editor?.showingRedact = true }
                 .keyboardShortcut("x", modifiers: [.option, .command])
             Button("Headers and Footers…") { editor?.showingHeaders = true }
+            Button("Compare with…") { run { await $0.compareWithFile() } }
             Button("Protect with Password…") { editor?.showingProtect = true }
             Button("Remove Password…") { run { await $0.exportUnprotected() } }
                 .disabled(editor?.isProtected != true)
