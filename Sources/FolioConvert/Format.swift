@@ -13,6 +13,8 @@ public nonisolated enum Format: String, CaseIterable, Codable, Sendable {
     // Documents
     case docx, doc, rtf, odt, html, md, txt
     case rtfd, webarchive, epub, eml, mbox, pptx
+    /// iWork: Pages, Keynote (`.key`) and Numbers. Only the previews they embed can be read.
+    case pages, key, numbers
     // Spreadsheets, and files that read as tables
     case xlsx, ods, csv, tsv, json
     case xls, jsonl, sqlite, ics, vcf, gpx, kml, geojson
@@ -51,7 +53,7 @@ public nonisolated enum Format: String, CaseIterable, Codable, Sendable {
     public var family: Family {
         switch self {
         case .pdf, .ai: .pdf
-        case .docx, .doc, .rtf, .odt, .html, .md, .txt, .rtfd, .webarchive, .epub, .eml, .mbox, .pptx: .document
+        case .docx, .doc, .rtf, .odt, .html, .md, .txt, .rtfd, .webarchive, .epub, .eml, .mbox, .pptx, .pages, .key, .numbers: .document
         case .xlsx, .ods, .csv, .tsv, .json, .xls, .jsonl, .sqlite, .ics, .vcf, .gpx, .kml, .geojson: .spreadsheet
         case .png, .jpeg, .heic, .avif, .tiff, .gif, .bmp, .jp2, .webp, .jxl, .raw, .psd, .ico, .icns, .exr, .hdr, .tga, .pbm, .apng,
             .heics, .svg, .dds, .eps:
@@ -139,6 +141,9 @@ public nonisolated enum Format: String, CaseIterable, Codable, Sendable {
         case .sqlite: "SQLite database"
         case .gltf: "glTF model"
         case .glb: "glTF binary model"
+        case .pages: "Pages document"
+        case .key: "Keynote presentation"
+        case .numbers: "Numbers spreadsheet"
         default: rawValue.uppercased() + noun
         }
     }
@@ -195,6 +200,7 @@ public nonisolated enum Format: String, CaseIterable, Codable, Sendable {
         case "db", "sqlite3": self = .sqlite
         case "kmz": self = .kml  // a zipped KML; the table reader unzips it
         case "vcard": self = .vcf
+        case "keynote": self = .key
         default:
             guard let format = Format(rawValue: id) else { return nil }
             self = format

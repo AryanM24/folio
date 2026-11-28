@@ -351,6 +351,11 @@ nonisolated enum Remux {
         private var count = 0
         private var next: Int64?
         private var last: Int64 = 1
+        /// Opus CodecDelay (pre-skip) in samples: block times include it, so audio starts that much earlier,
+        /// and the first samples are marked to be trimmed after decoding. AudioToolbox doesn't apply
+        /// OpusHead's pre-skip itself (probed on macOS 27: every decoded sample came out).
+        private let delay: Int64
+        private var trim: Int64
 
         init(track: MatroskaTrack, input: AVAssetWriterInput, format: CMFormatDescription, media: AVMediaType) {
             self.track = track
@@ -365,6 +370,8 @@ nonisolated enum Remux {
             ]
             fixed = asbd.flatMap { sizes[$0.mFormatID] }
             opus = asbd?.mFormatID == kAudioFormatOpus
+            delay = opus ? Self.samples(Int64(clamping: track.codecDelay), rate) : 0
+            trim = delay
         }
 
         var isEmpty: Bool { pending.isEmpty && head == ready.count }
@@ -399,7 +406,16 @@ nonisolated enum Remux {
             let earliest = times.removeFirst()
             guard !frame.data.isEmpty else { return }  // an empty lace: nothing to show
             let timing = media == .video ? videoTiming(frame, dts: earliest &- (offset ?? 0)) : audioTiming(frame)
-            ready.append(try sampleBuffer(frame, timing))
+            let buffer = try sampleBuffer(frame, timing)
+            if trim > 0 {
+                let cut = min(trim, timing.duration.value)
+                trim -= cut
+                CMSetAttachment(
+                    buffer, key: kCMSampleBufferAttachmentKey_TrimDurationAtStart,
+                    value: CMTimeCopyAsDictionary(CMTime(value: cut, timescale: rate), allocator: nil),
+                    attachmentMode: kCMAttachmentMode_ShouldPropagate)
+            }
+            ready.append(buffer)
             hasher.update(data: frame.data)
             count += 1
         }
@@ -414,7 +430,7 @@ nonisolated enum Remux {
         /// Audio times count samples. Matroska rounds to the millisecond, so packets of a known size are laid
         /// end to end, and only a real gap (over 5 ms) moves the clock to the stored time.
         private func audioTiming(_ frame: MatroskaFrame) -> CMSampleTimingInfo {
-            let at = Self.samples(frame.time, rate)
+            let at = Self.samples(frame.time, rate) &- delay
             let size = fixed ?? (opus ? CodecConfig.opusSamples(frame.data).map(Int64.init) : nil)
             let start = next.flatMap { ($0 &- at).magnitude <= UInt64(rate / 200) ? $0 : nil } ?? at
             var length =
@@ -434,14 +450,15 @@ nonisolated enum Remux {
 
         private func sampleBuffer(_ frame: MatroskaFrame, _ timing: CMSampleTimingInfo) throws -> CMSampleBuffer {
             let data = frame.data
+            guard !data.isEmpty else { throw EBML.corrupt("has an empty frame") }
             var block: CMBlockBuffer?
             let made = CMBlockBufferCreateWithMemoryBlock(
                 allocator: nil, memoryBlock: nil, blockLength: data.count, blockAllocator: nil, customBlockSource: nil, offsetToData: 0,
                 dataLength: data.count, flags: kCMBlockBufferAssureMemoryNowFlag, blockBufferOut: &block)
             guard made == noErr, let block else { throw ConvertError(.internal, "Couldn't allocate a frame.") }
             let copied = data.withUnsafeBytes { bytes in
-                CMBlockBufferReplaceDataBytes(
-                    with: bytes.baseAddress!, blockBuffer: block, offsetIntoDestination: 0, dataLength: data.count)
+                guard let base = bytes.baseAddress else { return kCMBlockBufferBadLengthParameterErr }
+                return CMBlockBufferReplaceDataBytes(with: base, blockBuffer: block, offsetIntoDestination: 0, dataLength: data.count)
             }
             var timing = timing
             var size = data.count

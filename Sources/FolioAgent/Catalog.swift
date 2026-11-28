@@ -16,7 +16,7 @@ import Foundation
 public nonisolated enum AgentCatalog {
     public static let all: [FolioTool] =
         PDFTools.all + ImageTools.all + DocumentTools.all + SpreadsheetTools.all + MediaTools.all + CodeTools.all
-        + ArchiveTools.all + IntelligenceTools.all
+        + ArchiveTools.all + SubtitleTools.all + IntelligenceTools.all
 
     public static func tool(id: String) -> FolioTool? { all.first { $0.id == id } }
 
