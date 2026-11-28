@@ -77,7 +77,7 @@ Same `{results, summary}` shape. Each output gets its own result; `details.tool`
 
 Read-only tools (`pdf.compare`) and `dry_run` on tools that can preview (`pdf.redact`) write nothing and return their answer as JSON in `results[0].details.report`. `folio tools --json` marks them with `read_only` and `previews`.
 
-On-device AI tools: `docs.translate` (documents, PDFs, SRT, VTT, text and Markdown, on macOS 26 with the languages already downloaded) and `sheets.fromScan` (tables in scans and photos to xlsx or csv, macOS 26). A system language-download prompt can't be shown to an agent, so a missing language fails with `LANGUAGE_NOT_INSTALLED` instead. There's no summarize or chat tool: the agent is the better model. See [editors/intelligence.md](editors/intelligence.md).
+On-device AI tools: `docs.translate` (documents, PDFs, SRT, VTT, text and Markdown, on macOS 26 with the languages already downloaded), `sheets.fromScan` (tables in scans and photos to xlsx or csv, macOS 26) and `media.upscale` (video 2×, Apple's super-resolution model on macOS 26, otherwise Lanczos and sharpening). A system language-download prompt can't be shown to an agent, so a missing language fails with `LANGUAGE_NOT_INSTALLED` instead. There's no summarize or chat tool: the agent is the better model. See [editors/intelligence.md](editors/intelligence.md).
 
 Passwords are never arguments: a `password` option is refused. `pdf.protect` and `pdf.unlock` read `FOLIO_PASSWORD` (and `FOLIO_OWNER_PASSWORD`) from the server's environment, so set them in the client's MCP config `env`, or pipe one with `folio run … --password-stdin`. They never appear in logs or errors.
 

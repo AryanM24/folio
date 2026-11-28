@@ -15,6 +15,7 @@ Code: `Sources/FolioIntelligence/`. The editors show its panels (`Sources/FolioP
 | Translate files (documents, PDFs, SRT, VTT, text, Markdown) | Tools › Translate, `docs.translate` | macOS 26, with the languages already downloaded |
 | Tables to spreadsheet | Tools › Tables to Spreadsheet, `sheets.fromScan` | macOS 26 |
 | Markdown tables from scanned PDFs | `folio_extract`, `folio extract` | macOS 26 (plain OCR text before) |
+| Upscale video 2× | Tools › Upscale Video 2×, `media.upscale` | Machine learning on macOS 26; Lanczos and sharpening, labelled "not AI", before |
 
 When something can't run, the panel says why in one sentence ("Turn on Apple Intelligence in System Settings to use this.") instead of hiding the button. Agents get a stable error code: `UNAVAILABLE` or `LANGUAGE_NOT_INSTALLED`, with a hint.
 
@@ -55,6 +56,15 @@ What's kept: SRT and VTT keep every number, timing, cue identifier and header; e
 ## Tables from scans
 
 `DocumentTables` runs Vision's `RecognizeDocumentsRequest` (macOS 26) on an image or each PDF page rendered at 200 dpi. Tables become grids (a merged cell's text goes in its top-left slot) and are written through FolioSheets' codecs: one sheet per table in xlsx, or stacked with a blank row between in CSV. Numbers stay numbers; anything that would read as a formula is kept as text. The same reader turns scanned PDFs into Markdown for `folio_extract`: headings, paragraphs, lists and GitHub tables in reading order. Before macOS 26 the tool says it needs macOS 26, and `folio_extract` falls back to plain OCR text.
+
+## Video upscaling
+
+Checked against the macOS 26.2 SDK headers (`VideoToolbox/VTFrameProcessor_*SuperResolutionScaler.h`):
+
+- `VTLowLatencySuperResolutionScalerConfiguration` (macOS 26) does 1.5× or 2×, needs no model download, and takes frames up to 1280². Folio uses it at 2×, in 512² tiles, through the same `SuperResolution` code as the image editor's Upscale. Only the model's luma detail is kept, over a Lanczos upscale, so color stays full resolution.
+- `VTSuperResolutionScalerConfiguration` only does 4× and needs a model download (`configurationModelStatus`), so Folio doesn't use it.
+
+`VideoUpscaler.upscale(_:)` reads frames with `AVAssetReader`, upscales each, writes HEVC with `AVAssetWriter`, then copies the original audio back in without re-encoding. Inputs up to 1920×1080 (output up to 4K). Without the scaler, frames go through Lanczos plus a light sharpen, and the tool's subtitle says "not AI".
 
 ## Concurrency
 
