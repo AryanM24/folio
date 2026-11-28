@@ -26,9 +26,11 @@ public struct RichTextEditorView: View {
             VStack(spacing: 0) {
                 ZStack(alignment: .top) {
                     PaperEditor(document: document, controller: controller, page: document.page, wrapsToWindow: wrapsToWindow)
-                    FormattingToolbar(controller: controller)
-                        .padding(.top, 12)
-                        .padding(.horizontal, 16)
+                    if !document.format.isReadOnly {
+                        FormattingToolbar(controller: controller)
+                            .padding(.top, 12)
+                            .padding(.horizontal, 16)
+                    }
                 }
                 DocumentStatusBar(controller: controller)
             }
@@ -63,6 +65,7 @@ public struct RichTextEditorView: View {
                     if document.page.paper == .custom { Text(PageSetup.Paper.custom.title).tag(PageSetup.Paper.custom) }
                 }
                 .pickerStyle(.inline)
+                .disabled(document.format.isReadOnly)
                 Divider()
                 Toggle("Wrap to Window", isOn: Bindable(controller).wrapsToWindow)
             } label: {

@@ -84,7 +84,8 @@ private nonisolated enum RenderMedia {
         let input = AVAssetWriterInput(
             mediaType: .video,
             outputSettings: [
-                AVVideoCodecKey: AVVideoCodecType.h264, AVVideoWidthKey: width, AVVideoHeightKey: height,
+                AVVideoCodecKey: AVVideoCodecType.h264,
+                AVVideoEncoderSpecificationKey: TestMedia.softwareEncoder, AVVideoWidthKey: width, AVVideoHeightKey: height,
                 AVVideoCompressionPropertiesKey: [AVVideoMaxKeyFrameIntervalKey: 1, AVVideoAverageBitRateKey: 20_000_000],
                 AVVideoColorPropertiesKey: [
                     AVVideoColorPrimariesKey: AVVideoColorPrimaries_ITU_R_709_2,
@@ -119,7 +120,9 @@ private nonisolated enum RenderMedia {
             let base = CVPixelBufferGetBaseAddress(buffer)!, stride = CVPixelBufferGetBytesPerRow(buffer)
             for y in 0..<height { pixels.withUnsafeBytes { _ = memcpy(base + y * stride, $0.baseAddress! + y * width * 4, width * 4) } }
             CVPixelBufferUnlockBaseAddress(buffer, [])
-            adaptor.append(buffer, withPresentationTime: CMTime(value: CMTimeValue(i), timescale: 30))
+            guard adaptor.append(buffer, withPresentationTime: CMTime(value: CMTimeValue(i), timescale: 30)) else {
+                throw writer.error ?? CocoaError(.fileWriteUnknown)
+            }
         }
         input.markAsFinished()
         await writer.finishWriting()

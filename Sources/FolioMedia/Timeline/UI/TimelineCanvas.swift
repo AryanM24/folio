@@ -51,6 +51,7 @@ final class TimelineCanvas: NSView {
         super.init(frame: CGRect(x: 0, y: 0, width: 1200, height: 240))
         setAccessibilityRole(.group)
         setAccessibilityLabel("Timeline")
+        registerForDraggedTypes([.fileURL])
     }
 
     @available(*, unavailable) required init?(coder: NSCoder) { fatalError() }
@@ -474,6 +475,45 @@ final class TimelineCanvas: NSView {
         drag = nil
         snapGuide = nil
         needsDisplay = true
+    }
+
+    // MARK: Dropping media
+
+    /// Files from the media bin or Finder: a guide shows where they'll land, and dropping
+    /// inserts them there, on the lane under the pointer when it suits them.
+    override func draggingEntered(_ sender: any NSDraggingInfo) -> NSDragOperation { draggingUpdated(sender) }
+
+    override func draggingUpdated(_ sender: any NSDraggingInfo) -> NSDragOperation {
+        guard sender.draggingPasteboard.canReadObject(forClasses: [NSURL.self], options: Self.fileURLsOnly) else { return [] }
+        snapGuide = dropTime(sender)
+        needsDisplay = true
+        return .copy
+    }
+
+    override func draggingExited(_ sender: (any NSDraggingInfo)?) {
+        snapGuide = nil
+        needsDisplay = true
+    }
+
+    override func performDragOperation(_ sender: any NSDraggingInfo) -> Bool {
+        snapGuide = nil
+        needsDisplay = true
+        let urls = sender.draggingPasteboard.readObjects(forClasses: [NSURL.self], options: Self.fileURLsOnly) as? [URL] ?? []
+        guard !urls.isEmpty else { return false }
+        let track = lanes.first { $0.range.contains(convert(sender.draggingLocation, from: nil).y) }?.trackIndex
+        let at = dropTime(sender)
+        Task { await editor.drop(urls, at: at, track: track) }
+        return true
+    }
+
+    private static let fileURLsOnly: [NSPasteboard.ReadingOptionKey: Any] = [.urlReadingFileURLsOnly: true]
+
+    /// The time under the pointer, snapped to clip edges, markers and the playhead when snapping is on.
+    private func dropTime(_ sender: any NSDraggingInfo) -> Time {
+        let t = time(at: convert(sender.draggingLocation, from: nil))
+        guard editor.snapping else { return t }
+        let targets = Snapping.targets(in: project, playhead: editor.playhead)
+        return Snapping.snap(t, to: targets, tolerance: scale.duration(TimelineMetrics.snapDistance)) ?? t
     }
 
     private func headerClick(_ p: CGPoint) {

@@ -14,6 +14,8 @@ public nonisolated enum FontConverter: FamilyConverter {
 
     /// Largest table or font Folio will inflate, so a crafted WOFF can't exhaust memory.
     static let maxBytes = 256 << 20
+    /// Faces in a collection share tables, so the bytes written can far exceed the file: this caps the sum.
+    static let maxCollectionBytes = 1 << 30
 
     public static func targets(from source: Format) -> [Target] {
         let candidates: [Format] =
@@ -43,7 +45,8 @@ public nonisolated enum FontConverter: FamilyConverter {
         var warnings: [String] = []
         let isDirectory = faces.count > 1
         if isDirectory { try FileManager.default.createDirectory(at: job.output, withIntermediateDirectories: false) }
-        var written: [Data] = []
+        var glyphs: [Int] = []
+        var used: Set<String> = []
         for (i, face) in faces.enumerated() {
             let data: Data =
                 switch job.target {
@@ -57,9 +60,13 @@ public nonisolated enum FontConverter: FamilyConverter {
             if job.target == .otf, !cff, face.tables["glyf"] != nil {
                 warnings.append("This font has TrueType outlines; .ttf is the usual extension for it.")
             }
-            let url = isDirectory ? job.output.appending(path: "\(fileName(face, index: i)).\(job.target.fileExtension)") : job.output
+            let url =
+                isDirectory
+                ? job.output.appending(path: "\(uniqueName(fileName(face, index: i), used: &used)).\(job.target.fileExtension)")
+                : job.output
             try data.write(to: url, options: .withoutOverwriting)
-            written.append(data)
+            // Counted now rather than keeping every output in memory until the end.
+            if job.verify { glyphs.append(loadedGlyphCount(data)) }
         }
         var outcome = Outcome(
             fidelity: .lossless, method: "repack",
@@ -68,12 +75,7 @@ public nonisolated enum FontConverter: FamilyConverter {
         if job.verify {
             // CoreText must load every output with the source's glyph count.
             let expected = faces.map { $0.glyphCount }
-            let actual = written.map { data -> Int in
-                guard let descriptors = CTFontManagerCreateFontDescriptorsFromData(data as CFData) as? [CTFontDescriptor],
-                    let first = descriptors.first
-                else { return -1 }
-                return CTFontGetGlyphCount(CTFontCreateWithFontDescriptor(first, 12, nil))
-            }
+            let actual = glyphs
             outcome.verification = Verification(
                 passed: expected == actual, checks: ["opens in CoreText", expected == actual ? "same glyph count" : "glyph count differs"],
                 metrics: ["glyphs": Double(actual.first ?? 0)])
@@ -117,6 +119,24 @@ public nonisolated enum FontConverter: FamilyConverter {
         }
     }
 
+    static func loadedGlyphCount(_ data: Data) -> Int {
+        guard let descriptors = CTFontManagerCreateFontDescriptorsFromData(data as CFData) as? [CTFontDescriptor],
+            let first = descriptors.first
+        else { return -1 }
+        return CTFontGetGlyphCount(CTFontCreateWithFontDescriptor(first, 12, nil))
+    }
+
+    /// `name`, or `name 2`, `name 3`… when an earlier face took it. Compared case-insensitively, like the disk.
+    static func uniqueName(_ name: String, used: inout Set<String>) -> String {
+        var candidate = name
+        var n = 1
+        while !used.insert(candidate.lowercased()).inserted {
+            n += 1
+            candidate = "\(name) \(n)"
+        }
+        return candidate
+    }
+
     static func fileName(_ face: Face, index: Int) -> String {
         // The PostScript name (nameID 6) when the name table has a usable one.
         if let name = face.tables["name"], let ps = postScriptName(name), !ps.isEmpty { return ps }
@@ -152,7 +172,17 @@ public nonisolated enum FontConverter: FamilyConverter {
             guard count > 0, count < 1000, 12 + count * 4 <= data.count else {
                 throw ConvertError(.corruptInput, "This font collection is damaged.")
             }
-            return try (0..<count).map { try sfntFace(data, at: Int(be32(data, 12 + $0 * 4))) }
+            // Faces that point at the same table share one copy of it.
+            var shared: [Range<Int>: Data] = [:]
+            var total = 0
+            return try (0..<count).map {
+                let face = try sfntFace(data, at: Int(be32(data, 12 + $0 * 4)), shared: &shared)
+                total += face.tables.values.reduce(0) { $0 + $1.count }
+                guard total <= maxCollectionBytes else {
+                    throw ConvertError(.tooLarge, "This font collection's faces add up to more than \(maxCollectionBytes >> 20) MB.")
+                }
+                return face
+            }
         case 0x774F_4646: return [try woffFace(data)]  // 'wOFF'
         case 0x774F_4632: return try coreTextFaces(data)  // 'wOF2'
         default: return [try sfntFace(data, at: 0)]
@@ -160,6 +190,11 @@ public nonisolated enum FontConverter: FamilyConverter {
     }
 
     static func sfntFace(_ data: Data, at start: Int) throws -> Face {
+        var shared: [Range<Int>: Data] = [:]
+        return try sfntFace(data, at: start, shared: &shared)
+    }
+
+    static func sfntFace(_ data: Data, at start: Int, shared: inout [Range<Int>: Data]) throws -> Face {
         guard start >= 0, start + 12 <= data.count else { throw ConvertError(.corruptInput, "This font is damaged.") }
         let count = Int(be16(data, start + 4))
         // No tables would underflow the header's rangeShift when the font is written back.
@@ -171,7 +206,9 @@ public nonisolated enum FontConverter: FamilyConverter {
             let r = start + 12 + i * 16
             let offset = Int(be32(data, r + 8)), length = Int(be32(data, r + 12))
             guard offset + length <= data.count else { throw ConvertError(.corruptInput, "A table in this font runs past the end.") }
-            tables[tag(be32(data, r))] = data.subdata(in: offset..<offset + length)
+            let range = offset..<offset + length
+            if shared[range] == nil { shared[range] = data.subdata(in: range) }
+            tables[tag(be32(data, r))] = shared[range]
         }
         return Face(flavor: be32(data, start), tables: tables)
     }

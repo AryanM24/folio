@@ -1,6 +1,6 @@
 # Formats
 
-Every conversion Folio 0.2.0 does: 108 source formats and 1041 pairs. This page is generated from `folio formats --json` by `scripts/site-data.sh`, so don't edit it by hand.
+Every conversion Folio 0.2.0 does: 111 source formats and 1047 pairs. This page is generated from `folio formats --json` by `scripts/site-data.sh`, so don't edit it by hand.
 
 - **Bold**: can be lossless. Pick the Lossless quality and Folio checks the result.
 - Plain: visually lossless or smaller with some loss, depending on the quality.
@@ -32,6 +32,9 @@ Every conversion Folio 0.2.0 does: 108 source formats and 1041 pairs. This page 
 | eml | pdf, docx, rtf, odt, html, *md*, *txt*, **zip** |
 | mbox | pdf, docx, rtf, odt, html, *md*, *txt*, **eml** |
 | pptx | *md*, *txt* |
+| pages | pdf, jpeg |
+| key | pdf, jpeg |
+| numbers | pdf, jpeg |
 
 ## Spreadsheets and data
 
@@ -40,8 +43,8 @@ Every conversion Folio 0.2.0 does: 108 source formats and 1041 pairs. This page 
 | xlsx | **ods**, *csv*, *tsv*, *json*, *jsonl*, *sqlite*, *html*, *md*, *ics*, *vcf*, *gpx*, *kml*, *geojson* |
 | xls | *xlsx*, *ods*, *csv*, *tsv*, *json*, *jsonl*, *sqlite*, *html*, *md* |
 | ods | **xlsx**, *csv*, *tsv*, *json*, *jsonl*, *sqlite*, *html*, *md*, *ics*, *vcf*, *gpx*, *kml*, *geojson* |
-| csv | **xlsx**, **ods**, *tsv*, *json*, *jsonl*, *sqlite*, *html*, *md*, *ics*, *vcf*, *gpx*, *kml*, *geojson* |
-| tsv | **xlsx**, **ods**, *csv*, *json*, *jsonl*, *sqlite*, *html*, *md*, *ics*, *vcf*, *gpx*, *kml*, *geojson* |
+| csv | **xlsx**, **ods**, **tsv**, *json*, *jsonl*, *sqlite*, *html*, *md*, *ics*, *vcf*, *gpx*, *kml*, *geojson* |
+| tsv | **xlsx**, **ods**, **csv**, *json*, *jsonl*, *sqlite*, *html*, *md*, *ics*, *vcf*, *gpx*, *kml*, *geojson* |
 | json | **xlsx**, **ods**, *csv*, *tsv*, *jsonl*, *sqlite*, *html*, *md*, *ics*, *vcf*, *gpx*, *kml*, *geojson*, **plist**, **toml**, *xml* |
 | jsonl | *xlsx*, *ods*, *csv*, *tsv*, *json*, *sqlite*, *html*, *md* |
 | sqlite | *xlsx*, *ods*, *csv*, *tsv*, *json*, *jsonl*, *html*, *md* |

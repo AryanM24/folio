@@ -1,8 +1,13 @@
 import AVFoundation
 import CoreVideo
+import VideoToolbox
 
 /// Short media files generated on the fly, so tests need no fixtures in the repo.
 nonisolated enum TestMedia {
+    /// The software H.264 encoder: the hardware one is shared with every other test and process, and
+    /// clips made by the two differ in format, so lossless-join tests would see mismatched clips.
+    static var softwareEncoder: [String: Any] { [kVTVideoEncoderSpecification_EnableHardwareAcceleratedVideoEncoder as String: false] }
+
     static func folder() throws -> URL {
         let url = FileManager.default.temporaryDirectory.appending(path: "FolioMediaTests-\(UUID().uuidString)")
         try FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
@@ -17,6 +22,7 @@ nonisolated enum TestMedia {
             mediaType: .video,
             outputSettings: [
                 AVVideoCodecKey: AVVideoCodecType.h264,
+                AVVideoEncoderSpecificationKey: TestMedia.softwareEncoder,
                 AVVideoWidthKey: width,
                 AVVideoHeightKey: height,
                 AVVideoCompressionPropertiesKey: [AVVideoMaxKeyFrameIntervalKey: 1],
@@ -44,7 +50,9 @@ nonisolated enum TestMedia {
                 memset(base, Int32(i * 255 / frames), CVPixelBufferGetDataSize(buffer))
             }
             CVPixelBufferUnlockBaseAddress(buffer, [])
-            adaptor.append(buffer, withPresentationTime: CMTime(value: CMTimeValue(i), timescale: fps))
+            guard adaptor.append(buffer, withPresentationTime: CMTime(value: CMTimeValue(i), timescale: fps)) else {
+                throw writer.error ?? CocoaError(.fileWriteUnknown)
+            }
         }
         input.markAsFinished()
         await writer.finishWriting()

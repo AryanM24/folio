@@ -88,7 +88,7 @@ struct EbookTests {
         #expect(chapter.contains("data:image/png;base64," + pixelPNG.base64EncodedString()))
         #expect(chapter.contains("../../../etc/passwd"))  // left as is: it resolves to nothing, and nothing reads the disk
         #expect(ZipArchive.resolve("../../../etc/passwd", from: "OPS/text/c0.xhtml") == nil)
-        #expect(!DocumentFamilyConverter.lockedDown(chapter).contains("example.com"))
+        #expect(!HTMLLockdown.lockedDown(chapter).contains("example.com"))
     }
 
     @Test("Inspect an EPUB, and refuse DRM")

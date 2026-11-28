@@ -6,7 +6,7 @@ import Foundation
 /// Matroska CodecID + CodecPrivate → the CoreMedia format descriptions AVAssetWriter passes through.
 ///
 /// Magic cookies follow what CoreAudio itself writes (probed on macOS 27): an MPEG-4 ES_Descriptor for AAC,
-/// the OpusHead packet for Opus, a whole dfLa box for FLAC, and none for AC-3 and MP3.
+/// the OpusHead packet for Opus, the Xiph-laced headers for Vorbis, a whole dfLa box for FLAC, and none for AC-3 and MP3.
 nonisolated enum CodecConfig {
     /// Short names, the same words VideoConverter.inspect uses.
     static func name(_ codecID: String) -> String {
@@ -31,7 +31,10 @@ nonisolated enum CodecConfig {
         }
     }
 
-    /// nil when the track can't be passed through: Vorbis, VP8, PCM, damaged configs, compressed or encrypted frames.
+    /// AudioToolbox's Vorbis format ID, 'vorb'.
+    static let vorbis: AudioFormatID = 0x766F_7262
+
+    /// nil when the track can't be passed through: VP8, PCM, damaged configs, compressed or encrypted frames.
     static func description(_ t: MatroskaTrack) -> CMFormatDescription? {
         guard !t.undecodable else { return nil }
         let p = [UInt8](t.codecPrivate)
@@ -59,6 +62,11 @@ nonisolated enum CodecConfig {
             let flags: AudioFormatFlags = [16: 1, 20: 2, 24: 3, 32: 4][bits] ?? 0
             let frames = UInt32(s[2]) << 8 | UInt32(s[3])
             return audio(kAudioFormatFLAC, rate: Double(rate), channels: channels, frames: frames, flags: flags, cookie: cookie)
+        case "A_VORBIS":
+            // AudioToolbox decodes Vorbis ('vorb', no SDK constant) and takes Matroska's CodecPrivate (the three
+            // Xiph-laced header packets) as its magic cookie: probed on macOS 27, the same bytes Ogg's reader hands it.
+            guard p.count >= 3, p[0] == 2 else { return nil }
+            return audio(vorbis, rate: t.sampleRate, channels: t.channels, frames: 0, cookie: t.codecPrivate)
         case "A_AC3": return audio(kAudioFormatAC3, rate: t.sampleRate, channels: t.channels, frames: 1536, cookie: nil)
         case "A_EAC3": return audio(kAudioFormatEnhancedAC3, rate: t.sampleRate, channels: t.channels, frames: 1536, cookie: nil)
         case "A_MPEG/L3": return audio(kAudioFormatMPEGLayer3, rate: t.sampleRate, channels: t.channels, frames: 1152, cookie: nil)

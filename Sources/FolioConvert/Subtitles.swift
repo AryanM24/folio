@@ -110,16 +110,29 @@ public nonisolated enum Subtitles {
     // MARK: Writing
 
     public static func srt(_ cues: [Cue]) -> String {
-        cues.enumerated().map { i, cue in "\(i + 1)\n\(stamp(cue.start, ",")) --> \(stamp(cue.end, ","))\n\(cue.text)\n" }
+        cues.enumerated().map { i, cue in "\(i + 1)\n\(stamp(cue.start, ",")) --> \(stamp(cue.end, ","))\n\(cueText(cue.text))\n" }
             .joined(separator: "\n")
     }
 
     public static func vtt(_ cues: [Cue]) -> String {
         let body = cues.map { cue in
-            let text = cue.text.replacing("&", with: "&amp;").replacing("<", with: "&lt;").replacing(">", with: "&gt;")
+            let text = cueText(cue.text).replacing("&", with: "&amp;").replacing("<", with: "&lt;").replacing(">", with: "&gt;")
             return "\(stamp(cue.start, ".")) --> \(stamp(cue.end, "."))\n\(text)\n"
         }
         return (["WEBVTT\n"] + body).joined(separator: "\n")
+    }
+
+    /// Cue text with its blank lines dropped: in SRT and VTT a blank line ends the cue, so one
+    /// inside the text would start a new cue when the file is read back.
+    static func cueText(_ text: String) -> String {
+        text.split(omittingEmptySubsequences: true, whereSeparator: \.isNewline)
+            .filter { !$0.allSatisfy(\.isWhitespace) }.joined(separator: "\n")
+    }
+
+    /// A value safe inside an ASS `Style:` line, whose fields are comma-separated: commas and
+    /// line breaks are dropped.
+    public static func assStyleField(_ value: String) -> String {
+        String(value.filter { $0 != "," && !$0.isNewline })
     }
 
     /// A plain white style for a 1080p canvas, for files converted from SRT or VTT.
