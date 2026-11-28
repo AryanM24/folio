@@ -22,7 +22,10 @@ struct FontConverterTests {
         let folder = try scratchFolder()
         let ttf = try copy(Self.arial, into: folder)
         let original = try FontConverter.read(ttf, as: .ttf)[0]
-        for (label, data) in [("sfnt", FontConverter.sfnt(original)), ("woff", try FontConverter.woff(original)), ("woff2", try FontConverter.woff2(original))] {
+        for (label, data) in [
+            ("sfnt", FontConverter.sfnt(original)), ("woff", try FontConverter.woff(original)),
+            ("woff2", try FontConverter.woff2(original)),
+        ] {
             let descriptors = CTFontManagerCreateFontDescriptorsFromData(data as CFData) as? [CTFontDescriptor] ?? []
             let glyphs = descriptors.first.map { CTFontGetGlyphCount(CTFontCreateWithFontDescriptor($0, 12, nil)) } ?? -1
             #expect(glyphs == original.glyphCount, "\(label) loads with \(glyphs) glyphs, not \(original.glyphCount)")
@@ -79,5 +82,18 @@ struct FontConverterTests {
         data.append(Data(repeating: 0xFF, count: 60))
         try data.write(to: bad)
         #expect(await convert(bad, to: .ttf, into: folder).error?.code == .corruptInput)
+    }
+
+    @Test("Fonts with no tables, or only empty ones, fail instead of crashing the writers")
+    func emptyTables() async throws {
+        let folder = try scratchFolder()
+        let none = folder.appending(path: "none.ttf")
+        try Data([0, 1, 0, 0] + [UInt8](repeating: 0, count: 8)).write(to: none)
+        for target in [Format.woff, .woff2] {
+            #expect(await convert(none, to: target, into: folder).error?.code == .corruptInput, "\(target)")
+        }
+        // One zero-length table: the WOFF2 Brotli stream would be empty.
+        let face = FontConverter.Face(flavor: 0x0001_0000, tables: ["name": Data()])
+        #expect(throws: ConvertError.self) { try FontConverter.woff2(face) }
     }
 }

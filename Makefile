@@ -39,7 +39,7 @@ mcp-check: ## Check `folio mcp` answers initialize and tools/list in under 100 m
 bench: app ## Time Folio against sips, afconvert and avconvert; writes site/bench.json
 	scripts/bench.sh
 
-site-data: app ## Regenerate site/formats.json from `folio formats`
+site-data: app ## Regenerate site/formats.json and docs/FORMATS.md from `folio formats`
 	scripts/site-data.sh
 
 brand: ## Copy brand/ assets into the website and regenerate the app icon

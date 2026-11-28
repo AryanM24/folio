@@ -61,7 +61,9 @@ struct ToolRail: View {
     let model: ImageEditorModel
 
     /// Tools in rail order, grouped by dividers.
-    static let groups: [[ImageTool]] = [[.move, .select, .crop], [.retouch, .brush, .eraser], [.text, .shape, .gradient], [.eyedropper, .hand, .zoom]]
+    static let groups: [[ImageTool]] = [
+        [.move, .select, .crop], [.retouch, .brush, .eraser], [.text, .shape, .gradient], [.eyedropper, .hand, .zoom],
+    ]
 
     var body: some View {
         HeroToolbar(.vertical) {
@@ -111,15 +113,21 @@ struct ToolRail: View {
         switch tool {
         case .select:
             ForEach(SelectionTool.allCases) { v in
-                Button(v.title, systemImage: v.symbol) { model.selectionState.tool = v; model.tool = .select }
+                Button(v.title, systemImage: v.symbol) {
+                    model.selectionState.tool = v; model.tool = .select
+                }
             }
         case .retouch:
             ForEach(RetouchStroke.Tool.allCases) { v in
-                Button(v.title, systemImage: v.symbol) { model.retouchState.tool = v; model.tool = .retouch }
+                Button(v.title, systemImage: v.symbol) {
+                    model.retouchState.tool = v; model.tool = .retouch
+                }
             }
         case .shape:
             ForEach(ShapeKind.allCases) { v in
-                Button(v.title, systemImage: v.symbol) { model.options.shape = v; model.tool = .shape }
+                Button(v.title, systemImage: v.symbol) {
+                    model.options.shape = v; model.tool = .shape
+                }
             }
         default: EmptyView()
         }

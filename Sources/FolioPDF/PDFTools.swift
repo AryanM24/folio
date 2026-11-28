@@ -146,7 +146,9 @@ public enum PDFTools {
             options: PageStamper.Slot.allCases.map { slot in
                 .text(id: slot.rawValue, label: slot.title, defaultValue: slot == .bottomCenter ? "Page {page} of {pages}" : "")
             } + [
-                .init(id: "size", label: "Text size", choices: [("8", "8 pt"), ("9", "9 pt"), ("10", "10 pt"), ("12", "12 pt")], defaultValue: "9")
+                .init(
+                    id: "size", label: "Text size", choices: [("8", "8 pt"), ("9", "9 pt"), ("10", "10 pt"), ("12", "12 pt")],
+                    defaultValue: "9")
             ]
         ) { inputs, options in
             var layout = PageStamper.Layout(fontSize: CGFloat(Double(options["size"] ?? "") ?? 9))

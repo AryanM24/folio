@@ -445,12 +445,14 @@ final class ImageEditorModel {
         guard let preview, !comparing else { return nil }
         let size = displayPixelSize
         let x = Int(point.x / max(1, size.width) * Double(preview.width)), y = Int(point.y / max(1, size.height) * Double(preview.height))
-        guard x >= 0, y >= 0, x < preview.width, y < preview.height, let pixel = preview.cropping(to: CGRect(x: x, y: y, width: 1, height: 1))
+        guard x >= 0, y >= 0, x < preview.width, y < preview.height,
+            let pixel = preview.cropping(to: CGRect(x: x, y: y, width: 1, height: 1))
         else { return nil }
         var rgba = [UInt8](repeating: 0, count: 4)
-        guard let ctx = CGContext(
-            data: &rgba, width: 1, height: 1, bitsPerComponent: 8, bytesPerRow: 4, space: CGColorSpace(name: CGColorSpace.sRGB)!,
-            bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)
+        guard
+            let ctx = CGContext(
+                data: &rgba, width: 1, height: 1, bitsPerComponent: 8, bytesPerRow: 4, space: CGColorSpace(name: CGColorSpace.sRGB)!,
+                bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)
         else { return nil }
         ctx.draw(pixel, in: CGRect(x: 0, y: 0, width: 1, height: 1))
         return RGBA(red: Double(rgba[0]) / 255, green: Double(rgba[1]) / 255, blue: Double(rgba[2]) / 255)
@@ -473,8 +475,10 @@ final class ImageEditorModel {
     nonisolated static func opaqueBounds(_ image: CGImage) -> CGRect? {
         let w = image.width, h = image.height
         var alpha = [UInt8](repeating: 0, count: w * h)
-        guard let ctx = CGContext(data: &alpha, width: w, height: h, bitsPerComponent: 8, bytesPerRow: w, space: CGColorSpaceCreateDeviceGray(),
-            bitmapInfo: CGImageAlphaInfo.alphaOnly.rawValue)
+        guard
+            let ctx = CGContext(
+                data: &alpha, width: w, height: h, bitsPerComponent: 8, bytesPerRow: w, space: CGColorSpaceCreateDeviceGray(),
+                bitmapInfo: CGImageAlphaInfo.alphaOnly.rawValue)
         else { return nil }
         ctx.draw(image, in: CGRect(x: 0, y: 0, width: w, height: h))
         var (minX, minY, maxX, maxY) = (w, h, -1, -1)
@@ -522,10 +526,13 @@ final class ImageEditorModel {
     var toolHint: String {
         if spacePanning { return "Drag to pan" }
         switch tool {
-        case .move: return selectedLayer == nil ? "Click a layer to select it" : "Drag to move, handles to scale, ⌘-drag a corner for perspective"
+        case .move:
+            return selectedLayer == nil ? "Click a layer to select it" : "Drag to move, handles to scale, ⌘-drag a corner for perspective"
         case .select: return "\(selectionState.tool.title): ⇧ adds, ⌥ subtracts"
         case .crop: return "Drag the handles to crop, Return when done"
-        case .retouch: return retouchState.tool.needsSource ? "⌥-click to set the source, then paint" : "Paint over what to \(retouchState.tool.title.lowercased())"
+        case .retouch:
+            return retouchState.tool.needsSource
+                ? "⌥-click to set the source, then paint" : "Paint over what to \(retouchState.tool.title.lowercased())"
         case .brush: return "Drag to paint, [ and ] change the size"
         case .eraser: return "Drag over a paint layer to erase"
         case .text: return "Click to add text"

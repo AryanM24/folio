@@ -29,7 +29,8 @@ public nonisolated enum AudioConverter: FamilyConverter {
             }
         }
         let maybeLossy = lossyCapable.contains(source)
-        let aacNote = mpeg4Audio.contains(source) ? "AAC is copied as is (chapters kept); anything else becomes AAC 256 kbps." : "AAC 256 kbps."
+        let aacNote =
+            mpeg4Audio.contains(source) ? "AAC is copied as is (chapters kept); anything else becomes AAC 256 kbps." : "AAC 256 kbps."
         let aac = Target(
             to: .m4a, fidelity: .visuallyLossless, losslessAvailable: false, drops: ["tags and artwork"],
             notes: source == .m4a ? "Re-encodes to AAC 256 kbps; AAC that's already that small is kept as is." : aacNote)

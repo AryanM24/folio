@@ -164,7 +164,7 @@ struct TonePanel: View {
             do {
                 let data = try Data(contentsOf: url)
                 _ = try CubeLUT(data: data)
-                let id = try model.document.assets.put(data)
+                let id = model.document.assets.put(data)
                 let name = url.deletingPathExtension().lastPathComponent
                 model.commit("Load LUT") { $0.tone.lut = LUTRef(asset: id, name: name) }
             } catch {

@@ -48,13 +48,17 @@ struct TransformHandles: View {
                 .gesture(moveGesture(t))
             if let layer = model.selectedLayer, let local = Self.localBounds(layer, assets: model.document.assets) {
                 let quad = Self.corners(layer, local: local).map { $0.applying(t) }
-                Path { $0.addLines(quad); $0.closeSubpath() }
-                    .stroke(Hero.accent, lineWidth: 1)
-                    .allowsHitTesting(false)
+                Path {
+                    $0.addLines(quad); $0.closeSubpath()
+                }
+                .stroke(Hero.accent, lineWidth: 1)
+                .allowsHitTesting(false)
                 if !layer.isLocked {
                     let top = midpoint(quad[0], quad[1])
                     let knob = rotationKnob(quad: quad)
-                    Path { $0.move(to: top); $0.addLine(to: knob) }.stroke(Hero.accent, lineWidth: 1).allowsHitTesting(false)
+                    Path {
+                        $0.move(to: top); $0.addLine(to: knob)
+                    }.stroke(Hero.accent, lineWidth: 1).allowsHitTesting(false)
                     Circle().fill(.white).overlay(Circle().strokeBorder(Hero.accent, lineWidth: 1))
                         .frame(width: 12, height: 12)
                         .frame(width: 20, height: 20).contentShape(.rect)
@@ -152,15 +156,20 @@ struct TransformHandles: View {
                 let box = LayerCompositor.bounds(of: layer, assets: model.document.assets)
                 if !box.isNull, !NSEvent.modifierFlags.contains(.command) {
                     let tolerance = 6 * pixelsPerPoint
-                    dx += GuideSnapping.offset([box.minX + dx, box.midX + dx, box.maxX + dx], to: model.snapTargets(.vertical), tolerance: tolerance) ?? 0
-                    dy += GuideSnapping.offset([box.minY + dy, box.midY + dy, box.maxY + dy], to: model.snapTargets(.horizontal), tolerance: tolerance) ?? 0
+                    dx +=
+                        GuideSnapping.offset(
+                            [box.minX + dx, box.midX + dx, box.maxX + dx], to: model.snapTargets(.vertical), tolerance: tolerance) ?? 0
+                    dy +=
+                        GuideSnapping.offset(
+                            [box.minY + dy, box.midY + dy, box.maxY + dy], to: model.snapTargets(.horizontal), tolerance: tolerance) ?? 0
                 }
                 let shift = CGAffineTransform(translationX: dx, y: dy)
                 model.updateLayer(layer.id, "Move Layer", live: true) {
                     $0.transform = layer.transform.concatenating(shift)
                     $0.perspective = layer.perspective.map { q in
                         Quad(
-                            topLeft: q.topLeft.applying(shift), topRight: q.topRight.applying(shift), bottomRight: q.bottomRight.applying(shift),
+                            topLeft: q.topLeft.applying(shift), topRight: q.topRight.applying(shift),
+                            bottomRight: q.bottomRight.applying(shift),
                             bottomLeft: q.bottomLeft.applying(shift))
                     }
                 }
@@ -221,7 +230,9 @@ struct TransformHandles: View {
                 model.updateLayer(layer.id, "Scale Layer", live: true) { $0.transform = scale.concatenating(layer.transform) }
             }
             .onEnded { _ in
-                if start != nil { model.endLive(start?.perspective != nil || NSEvent.modifierFlags.contains(.command) ? "Perspective" : "Scale Layer") }
+                if start != nil {
+                    model.endLive(start?.perspective != nil || NSEvent.modifierFlags.contains(.command) ? "Perspective" : "Scale Layer")
+                }
                 start = nil
             }
     }

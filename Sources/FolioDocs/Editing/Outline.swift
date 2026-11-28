@@ -1,4 +1,4 @@
-public import AppKit
+import AppKit
 
 /// One heading in the outline sidebar.
 public nonisolated struct OutlineItem: Identifiable, Equatable, Sendable {

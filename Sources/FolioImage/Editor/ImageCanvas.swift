@@ -68,7 +68,8 @@ nonisolated struct CanvasViewport: Equatable, Sendable {
         }
         var v = self
         let area = contentRect
-        v.center = CGPoint(x: axis(center.x, length: imageSize.width, span: area.width), y: axis(center.y, length: imageSize.height, span: area.height))
+        v.center = CGPoint(
+            x: axis(center.x, length: imageSize.width, span: area.width), y: axis(center.y, length: imageSize.height, span: area.height))
         return v
     }
 
@@ -100,7 +101,9 @@ enum CanvasRenderer {
     static let device = MTLCreateSystemDefaultDevice()
     static let queue = device?.makeCommandQueue()
     static let context: CIContext =
-        queue.map { CIContext(mtlCommandQueue: $0, options: [.name: "Folio Canvas", .cacheIntermediates: true, .workingFormat: CIFormat.RGBAh]) }
+        queue.map {
+            CIContext(mtlCommandQueue: $0, options: [.name: "Folio Canvas", .cacheIntermediates: true, .workingFormat: CIFormat.RGBAh])
+        }
         ?? RenderPipeline.context
 
     /// `frame` placed in a drawable of `size` pixels: nearest-neighbour when a pixel is
@@ -201,7 +204,8 @@ final class CanvasMetalView: MTKView, MTKViewDelegate {
     private func composed(size: CGSize) -> CIImage? {
         guard let canvasFrame, size.width > 0, size.height > 0 else { return nil }
         let backing = size.width / max(1, bounds.width)
-        return CanvasRenderer.composed(canvasFrame, viewport: viewport, size: size, backing: backing, checker: hasAlpha ? checkerColors : nil)
+        return CanvasRenderer.composed(
+            canvasFrame, viewport: viewport, size: size, backing: backing, checker: hasAlpha ? checkerColors : nil)
     }
 
     private var checkerColors: (CIColor, CIColor) {
@@ -468,20 +472,33 @@ private struct CanvasToolLayer: View {
             case .brush, .eraser:
                 let path = Path { $0.addLines(points.map { $0.applying(transform) }) }
                 let style = StrokeStyle(lineWidth: model.options.brushSize, lineCap: .round, lineJoin: .round)
-                ctx.stroke(path, with: model.tool == .eraser ? .color(.white.opacity(0.6)) : .color(color.opacity(model.options.opacity)), style: style)
+                ctx.stroke(
+                    path, with: model.tool == .eraser ? .color(.white.opacity(0.6)) : .color(color.opacity(model.options.opacity)),
+                    style: style)
             case .shape:
                 let rect = CGRect(x: min(a.x, b.x), y: min(a.y, b.y), width: abs(a.x - b.x), height: abs(a.y - b.y))
                 let outline: Path =
                     switch model.options.shape {
                     case .ellipse: Path(ellipseIn: rect)
-                    case .line, .arrow: Path { $0.move(to: a); $0.addLine(to: b) }
+                    case .line, .arrow:
+                        Path {
+                            $0.move(to: a); $0.addLine(to: b)
+                        }
                     default: Path(rect)
                     }
                 ctx.stroke(outline, with: .color(Hero.accent), style: StrokeStyle(lineWidth: 1.5, dash: [4, 3]))
             case .gradient:
-                ctx.stroke(Path { $0.move(to: a); $0.addLine(to: b) }, with: .color(.white), lineWidth: 3)
-                ctx.stroke(Path { $0.move(to: a); $0.addLine(to: b) }, with: .color(Hero.accent), lineWidth: 1.5)
-                for p in [a, b] { ctx.fill(Path(ellipseIn: CGRect(x: p.x - 4, y: p.y - 4, width: 8, height: 8)), with: .color(Hero.accent)) }
+                ctx.stroke(
+                    Path {
+                        $0.move(to: a); $0.addLine(to: b)
+                    }, with: .color(.white), lineWidth: 3)
+                ctx.stroke(
+                    Path {
+                        $0.move(to: a); $0.addLine(to: b)
+                    }, with: .color(Hero.accent), lineWidth: 1.5)
+                for p in [a, b] {
+                    ctx.fill(Path(ellipseIn: CGRect(x: p.x - 4, y: p.y - 4, width: 8, height: 8)), with: .color(Hero.accent))
+                }
             default: break
             }
         }
@@ -534,7 +551,8 @@ private struct CanvasToolLayer: View {
             let lined = options.shape == .line || options.shape == .arrow
             let stroke = StrokeSpec(color: options.color, width: max(1, 4 * pixelsPerPoint))
             let spec = ShapeSpec(
-                geometry: options.shape.geometry(from: start, to: point), fill: lined ? nil : .solid(options.color), stroke: lined ? stroke : nil)
+                geometry: options.shape.geometry(from: start, to: point), fill: lined ? nil : .solid(options.color),
+                stroke: lined ? stroke : nil)
             model.addLayer(Layer(name: options.shape.title, content: .shape(spec)))
         case .gradient:
             guard moved else { return }
@@ -546,7 +564,8 @@ private struct CanvasToolLayer: View {
                     start: start, end: point))
         case .brush, .eraser:
             let erasing = model.tool == .eraser
-            if erasing, case .paint = model.selectedLayer?.content {} else if erasing {
+            if erasing, case .paint = model.selectedLayer?.content {
+            } else if erasing {
                 return model.showToast("Select a paint layer to erase")
             }
             let stroke = BrushStroke(

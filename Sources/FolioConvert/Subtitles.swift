@@ -356,7 +356,8 @@ public nonisolated enum SubtitleConverter: FamilyConverter {
         let (size, transform) = try await video.load(.naturalSize, .preferredTransform)
         let height = abs(CGRect(origin: .zero, size: size).applying(transform).height)
         // shortcut: every overlay is drawn up front; fine for a film's worth of cues, draw lazily if that ever shows up in memory.
-        let overlays = UncheckedSendable(cues.map { (start: Double($0.start) / 1000, end: Double($0.end) / 1000, image: caption($0.text, height: height)) })
+        let overlays = UncheckedSendable(
+            cues.map { (start: Double($0.start) / 1000, end: Double($0.end) / 1000, image: caption($0.text, height: height)) })
         let composition = try await AVMutableVideoComposition.videoComposition(with: asset) { request in
             let t = request.compositionTime.seconds
             let frame = request.sourceImage

@@ -33,7 +33,9 @@ public nonisolated enum VideoUpscaler {
         }
         let (size, transform, duration) = try await (track.load(.naturalSize), track.load(.preferredTransform), asset.load(.duration))
         let width = Int(size.width.rounded()), height = Int(size.height.rounded())
-        guard width > 0, height > 0 else { throw IntelligenceError(.unsupportedInput, "\(url.lastPathComponent) has no frames Folio can read.") }
+        guard width > 0, height > 0 else {
+            throw IntelligenceError(.unsupportedInput, "\(url.lastPathComponent) has no frames Folio can read.")
+        }
         guard width * height <= maxInputPixels else {
             throw IntelligenceError(.unsupportedInput, "Folio upscales videos up to 1920×1080; this one is \(width)×\(height).")
         }
@@ -80,7 +82,8 @@ public nonisolated enum VideoUpscaler {
             ])
         writer.add(input)
         guard reader.startReading(), writer.startWriting() else {
-            throw IntelligenceError(.unsupportedInput, (reader.error ?? writer.error)?.localizedDescription ?? "Folio couldn't read this video.")
+            throw IntelligenceError(
+                .unsupportedInput, (reader.error ?? writer.error)?.localizedDescription ?? "Folio couldn't read this video.")
         }
         writer.startSession(atSourceTime: .zero)
         let context = CIContext(options: [.name: "Folio Upscale"])
@@ -107,7 +110,8 @@ public nonisolated enum VideoUpscaler {
     }
 
     /// The upscaled picture with the original's audio, copied without re-encoding.
-    private static func mux(video: URL, audioFrom asset: AVAsset, audio: [AVAssetTrack], duration: CMTime, to destination: URL) async throws {
+    private static func mux(video: URL, audioFrom asset: AVAsset, audio: [AVAssetTrack], duration: CMTime, to destination: URL) async throws
+    {
         let composition = AVMutableComposition()
         let upscaled = AVURLAsset(url: video)
         let range = CMTimeRange(start: .zero, duration: duration)
@@ -118,7 +122,9 @@ public nonisolated enum VideoUpscaler {
             track.preferredTransform = try await source.load(.preferredTransform)
         }
         for source in audio {
-            guard let track = composition.addMutableTrack(withMediaType: .audio, preferredTrackID: kCMPersistentTrackID_Invalid) else { continue }
+            guard let track = composition.addMutableTrack(withMediaType: .audio, preferredTrackID: kCMPersistentTrackID_Invalid) else {
+                continue
+            }
             try track.insertTimeRange(range, of: source, at: .zero)
         }
         guard let export = AVAssetExportSession(asset: composition, presetName: AVAssetExportPresetPassthrough) else {
@@ -171,7 +177,9 @@ public nonisolated enum VideoUpscaler {
         }
 
         func append(_ image: CIImage, at time: CMTime, context: CIContext) throws {
-            guard let pool = adaptor.pixelBufferPool else { throw IntelligenceError(.unsupportedInput, "Folio couldn't start the encoder.") }
+            guard let pool = adaptor.pixelBufferPool else {
+                throw IntelligenceError(.unsupportedInput, "Folio couldn't start the encoder.")
+            }
             var buffer: CVPixelBuffer?
             guard CVPixelBufferPoolCreatePixelBuffer(nil, pool, &buffer) == kCVReturnSuccess, let buffer else {
                 throw IntelligenceError(.unsupportedInput, "Upscaling ran out of memory.")

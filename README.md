@@ -7,13 +7,14 @@
 
 <p align="center">
   One fold. Every file.<br>
-  A native Mac app that opens, edits and converts PDFs, documents, spreadsheets, images, code and media.<br>
+  A native Mac app that opens, edits and converts PDFs, documents, spreadsheets, images, video, archives and code.<br>
   On-device, open source, and usable by your coding agent.
 </p>
 
 <p align="center">
   <a href="https://github.com/AryanM24/folio/releases/latest"><b>Download for Mac</b></a> ·
   <a href="#for-agents">For agents</a> ·
+  <a href="docs/FORMATS.md">Formats</a> ·
   <a href="#build-from-source">Build from source</a> ·
   <a href="docs/ARCHITECTURE.md">Architecture</a> ·
   <a href="CONTRIBUTING.md">Contributing</a> ·
@@ -54,7 +55,20 @@ Select files and press ⇧⌘C, right-click in Finder and choose **Quick Actions
 - **The fast path first.** Changing a video's container copies the frames instead of re-encoding them. Batches run on every core. Video encodes on the media engine. A size limit (`--max-bytes 25MB`) picks the best quality that fits.
 - **Every result is labelled**: size before and after, time taken, and whether it's lossless, visually lossless, smaller with some loss, or content only.
 
-PDF, Word, RTF, OpenDocument, HTML, Markdown, text, Excel, CSV, TSV, JSON, HEIC, PNG, JPEG, AVIF, TIFF, GIF, WebP, JPEG XL, WAV, AIFF, FLAC, Apple Lossless, AAC, MP3, MOV and MP4. `folio formats` lists every pair.
+108 source formats, 1,041 conversion pairs:
+
+| Family | Formats |
+| --- | --- |
+| PDF | PDF, Illustrator (PDF-compatible) |
+| Documents | Word (docx, doc), RTF, RTFD, OpenDocument, HTML, web archive, Markdown, text, EPUB, mail (eml, mbox), PowerPoint (text) |
+| Spreadsheets and data | Excel (xlsx, xls), ODS, CSV, TSV, JSON, JSON Lines, SQLite, iCalendar, vCard, GPX, KML, GeoJSON, plist, XML, TOML, JSON5 |
+| Images | HEIC, PNG, JPEG, AVIF, TIFF, GIF, BMP, JPEG 2000, WebP, JPEG XL, camera RAW, PSD, ICO, ICNS, EXR, HDR, TGA, PBM, APNG, HEICS, SVG, DDS, EPS |
+| Audio | AAC, Apple Lossless, FLAC, WAV, AIFF, MP3, Ogg, Opus, CAF, AC-3, W64, M4B, MIDI |
+| Video and subtitles | MP4, MOV, M4V, MPEG-TS, MPEG, 3GP, DV, Matroska, WebM, ProRes; SRT, VTT, ASS |
+| Archives | zip, tar, tar.gz, tar.bz2, tar.xz, gz, bz2, xz, 7z, ISO, cpio; RAR and XAR read only |
+| Fonts and 3D | TTF, OTF, TTC, WOFF, WOFF2; USDZ, USDA, USDC, OBJ, STL, PLY, Alembic, glTF |
+
+[docs/FORMATS.md](docs/FORMATS.md) lists every pair and which can be lossless. `folio formats --json` prints the same list.
 
 ### How fast
 
@@ -101,15 +115,20 @@ Folio opens to its **workspace**: start a new document, spreadsheet, note or PDF
 
 | | |
 | --- | --- |
-| **PDF** | Annotate, highlight, draw, sign, fill forms, redact for real, recognize text in scans, and insert, delete, rotate, reorder or extract pages. |
-| **Documents** | Word (.docx), RTF, ODT and HTML, with styles, lists, tables, images, a page view, Find & Replace and Writing Tools. |
-| **Spreadsheets** | Excel (.xlsx), CSV, TSV and ODS, with nearly 50 functions, multiple sheets, formatting, sorting, clipboard that works with Numbers and Excel, and charts. |
-| **Images** | Non-destructive adjustments and filters, crop and straighten, resize, markup, background removal and Live Text. |
-| **Text and code** | Syntax highlighting for 20+ languages, a live Markdown preview, JSON formatting, and the file's own encoding and line endings preserved. |
-| **Audio and video** | Playback, lossless trimming, export presets, audio extraction, frame grabs and waveforms. |
-| **Video projects** | A multi-track timeline with blade, trim, roll, slip and slide, titles, transitions, color, keyframes, speed and audio mixing. Transcribe on your Mac, edit by deleting words, cut silences and filler words, and export captions burned in, as subtitles or as SRT. Delivery presets for YouTube, Reels and TikTok, or compress to a size. |
+| **[PDF](docs/editors/pdf.md)** | Annotate, sign, fill forms, recognize text in scans, and edit pages. Find and redact by pattern for real, add or remove passwords, stamp headers, footers and Bates numbers, compare two versions, and scan photos to a searchable PDF. |
+| **[Documents](docs/editors/documents.md)** | Word (.docx), RTF, ODT and HTML, with styles, lists, tables, images, a page view, Find & Replace and Writing Tools. Export to EPUB. |
+| **[Spreadsheets](docs/editors/spreadsheets.md)** | Excel (.xlsx), CSV, TSV and ODS, with nearly 50 functions, multiple sheets, formatting, sorting, charts and a clipboard that works with Numbers and Excel. Opens .xls, SQLite, calendars and contacts read-only. |
+| **[Images](docs/editors/images.md)** | Layers with masks and 27 blend modes, curves, levels, HSL and LUTs, subject and sky selection, heal, remove, redact and upscale. Opens RAW, SVG, PSD and animations; saves layered PSD and keeps HDR. |
+| **[Video](docs/editors/video.md)** | A multi-track timeline with blade, trim, roll, slip and slide, titles, transitions, color, keyframes, speed and audio mixing. Transcribe on your Mac and cut by deleting words, add captions, record voice-over, screen or camera, and export with presets for YouTube, Reels and TikTok, or to a file size. |
+| **[Audio and video files](docs/editors/media.md)** | Playback, lossless trimming, audio extraction, frame grabs, waveforms, MIDI, and subtitles added or burned in. |
+| **[Text and code](docs/editors/code.md)** | Syntax highlighting for 30+ languages, a live Markdown preview, JSON formatting, and the file's own encoding and line endings preserved. |
+| **[Archives](docs/editors/archives.md)** | Browse zip, 7z, tar, rar and iso without unpacking, preview entries with Space, drag them out, or extract. |
 
-Plus one-step **tools**: combine, split, rotate, number or watermark PDFs, cut out backgrounds, merge CSVs, make GIFs and more. Run them from the workspace, from *File › Tools*, from Finder's *Quick Actions*, or through `folio run`.
+On macOS 26 with Apple Intelligence, PDFs and documents get [summaries and questions](docs/editors/intelligence.md), all on your Mac. Translation, tables from scans and 2× video upscaling run on device too.
+
+Plus one-step **tools**: combine, split, rotate, number or watermark PDFs, cut out backgrounds, merge CSVs or videos, make GIFs and more. Run them from the workspace, from *File › Tools*, from Finder's *Quick Actions*, or through `folio run`.
+
+For many files at once there's [batch rename](docs/WORKFLOWS.md) with a live preview, watched folders that convert, move or tag new files, and optional auto-optimize for copied images and screenshots. Every run can be undone.
 
 ## Built for the Mac
 
@@ -159,15 +178,18 @@ Folio is a SwiftUI document-based app, with one Swift module per editor and a sh
 Folio (app) ──┬─ FolioPDF      PDFKit
               ├─ FolioDocs     NSTextView: docx, rtf, odt, html
               ├─ FolioSheets   Formula engine, xlsx/csv/ods codecs, virtualized grid
-              ├─ FolioImage    Core Image pipeline, Vision
+              ├─ FolioImage    Core Image and Metal, layers, Vision
               ├─ FolioCode     TextKit, incremental tokenizers, Markdown
-              ├─ FolioMedia    AVFoundation
+              ├─ FolioMedia    AVFoundation, the video timeline
+              ├─ FolioArchive  libarchive
+              ├─ FolioPreview  Quick Look, 3D models
+              ├─ FolioIntelligence  Foundation Models, Vision, Translation
               ├─ FolioKit      Shared types, tools, HeroUI design system
               └─ FolioAgent ── FolioConvert   The engine: ImageIO, PDFKit, AVFoundation, VideoToolbox
 folio (CLI, MCP) ─┘                           and the editors' own codecs. No UI.
 ```
 
-Read [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for how saving, concurrency and tools work, [docs/DESIGN.md](docs/DESIGN.md) for the design system, and [docs/editors/](docs/editors) for each editor.
+Read [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for how saving, concurrency and tools work, [docs/DESIGN.md](docs/DESIGN.md) for the design system, [docs/editors/](docs/editors) for each editor, and [docs/WORKFLOWS.md](docs/WORKFLOWS.md) for batch rename and automation.
 
 ## Contributing
 
