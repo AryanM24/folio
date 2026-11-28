@@ -98,6 +98,26 @@ import Testing
     }
 }
 
+@MainActor @Suite struct TransformFieldTests {
+    @Test func typedValuesMoveScaleAndRotateAboutTheCenter() {
+        let model = ImageEditorModel(document: ImageDocument())
+        model.undoManager = UndoManager()
+        model.addShapeLayer(.rectangle(CGRect(x: 100, y: 100, width: 200, height: 100), cornerRadius: 0))
+        let id = model.layerState.selectedID!
+        func box() -> CGRect { LayerCompositor.bounds(of: model.selectedLayer!, assets: model.document.assets) }
+        let start = box()
+        model.setLayerPosition(id, x: 400)
+        #expect(abs(box().minX - 400) < 0.5 && abs(box().minY - start.minY) < 0.5)
+        let center = CGPoint(x: box().midX, y: box().midY)
+        model.setLayerRotation(id, degrees: 90)
+        #expect(abs(box().width - start.height) < 1 && abs(box().midX - center.x) < 0.5 && abs(box().midY - center.y) < 0.5)
+        model.setLayerScale(id, percent: 50)
+        let t = model.selectedLayer!.transform
+        #expect(abs(hypot(t.a, t.b) - 0.5) < 0.001 && abs(atan2(t.b, t.a) - .pi / 2) < 0.001)
+        #expect(abs(box().midX - center.x) < 0.5)
+    }
+}
+
 @Suite struct CanvasSizeTests {
     let source = try! SourceImage(data: TestImages.data(.png))
 

@@ -164,15 +164,21 @@ struct LayerInspector: View {
         if TransformHandles.localBounds(layer, assets: model.document.assets) != nil {
             InspectorSection("Transform") {
                 let t = layer.transform
-                LabeledContent("Position") {
-                    Text("\(Int(t.tx.rounded())), \(Int(t.ty.rounded())) px").monospacedDigit()
+                let position = model.layerPosition(layer)
+                HStack(spacing: 8) {
+                    number("X", position.x, unit: "px") { model.setLayerPosition(layer.id, x: $0) }
+                    number("Y", position.y, unit: "px") { model.setLayerPosition(layer.id, y: $0) }
                 }
-                LabeledContent("Scale") {
-                    Text("\(Int((hypot(t.a, t.b) * 100).rounded()))%").monospacedDigit()
+                HStack(spacing: 8) {
+                    number("Scale", Double(hypot(t.a, t.b)) * 100, unit: "%") {
+                        model.setLayerScale(layer.id, percent: min(10_000, max(1, $0)))
+                    }
+                    number("Rotation", Double(atan2(t.b, t.a)) * 180 / Double.pi, unit: "°") {
+                        model.setLayerRotation(layer.id, degrees: $0)
+                    }
                 }
-                LabeledContent("Rotation") {
-                    Text("\(Int((atan2(t.b, t.a) * 180 / .pi).rounded()))°").monospacedDigit()
-                }
+                .disabled(layer.perspective != nil)
+                .help(layer.perspective != nil ? "Reset the perspective to type a scale or rotation" : "")
                 Button("Reset transform") {
                     model.updateLayer(layer.id, "Reset Transform") {
                         $0.transform = CGAffineTransform(translationX: t.tx, y: t.ty)
@@ -184,6 +190,24 @@ struct LayerInspector: View {
             }
             .font(.system(size: 13))
             .foregroundStyle(Hero.foreground)
+        }
+    }
+
+    /// A labelled number field that applies on Return or when it loses focus.
+    private func number(_ title: String, _ value: Double, unit: String, set: @escaping (Double) -> Void) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text(title).font(.system(size: 12)).foregroundStyle(Hero.muted)
+            HStack(spacing: 4) {
+                TextField(
+                    title,
+                    value: Binding(get: { (value * 10).rounded() / 10 }, set: { if abs($0 - value) > 0.01 { set($0) } }),
+                    format: .number.precision(.fractionLength(0...1))
+                )
+                .textFieldStyle(.hero)
+                .monospacedDigit()
+                .accessibilityLabel("\(title) in \(unit == "°" ? "degrees" : unit == "%" ? "percent" : "pixels")")
+                Text(unit).font(.system(size: 12)).foregroundStyle(Hero.muted)
+            }
         }
     }
 
