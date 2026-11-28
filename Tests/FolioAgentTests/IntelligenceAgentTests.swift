@@ -8,7 +8,7 @@ import Testing
 @Suite("AI tools for agents", .timeLimit(.minutes(2)))
 struct IntelligenceAgentTests {
     @Test func catalogHasTheToolsButNoChatTool() {
-        for id in ["docs.translate", "sheets.fromScan"] { #expect(AgentCatalog.tool(id: id) != nil, "missing \(id)") }
+        for id in ["docs.translate", "sheets.fromScan", "media.upscale"] { #expect(AgentCatalog.tool(id: id) != nil, "missing \(id)") }
         #expect(!AgentCatalog.all.contains { $0.id.contains("summar") || $0.id.contains("ask") })
         #expect(!MCPTools.all.contains { $0.name.contains("summar") || $0.name.contains("chat") })
     }

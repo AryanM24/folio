@@ -7,7 +7,7 @@ import UniformTypeIdentifiers
 /// Summaries, questions and names have no tool on purpose: an agent calling Folio is a better
 /// model than the one on the Mac, and in the app they live in the editors and the rename sheet.
 public enum IntelligenceTools {
-    public nonisolated static let all: [FolioTool] = [translate, tablesFromScans]
+    public nonisolated static let all: [FolioTool] = [translate, tablesFromScans, upscaleVideo]
 
     nonisolated static let translate = FolioTool(
         id: "docs.translate",
@@ -36,5 +36,17 @@ public enum IntelligenceTools {
         options: [.init(id: "format", label: "Save as", choices: [("xlsx", "Excel (.xlsx)"), ("csv", "CSV")], defaultValue: "xlsx")]
     ) { inputs, options in
         [try await DocumentTables.spreadsheet(from: inputs, format: options["format"] ?? "xlsx")]
+    }
+
+    nonisolated static let upscaleVideo = FolioTool(
+        id: "media.upscale",
+        title: "Upscale Video 2×",
+        subtitle: VideoUpscaler.methodDescription + ", up to 4K",
+        symbol: "arrow.up.left.and.arrow.down.right",
+        inputTypes: [.movie]
+    ) { inputs, _ in
+        var outputs: [URL] = []
+        for url in inputs { outputs.append(try await VideoUpscaler.upscale(url)) }
+        return outputs
     }
 }
