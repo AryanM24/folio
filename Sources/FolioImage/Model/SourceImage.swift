@@ -113,7 +113,8 @@ public nonisolated final class SourceImage: @unchecked Sendable {
         let proxySize = CGSize(width: max(1, (size.width * fit).rounded()), height: max(1, (size.height * fit).rounded()))
         let image = Self.correct(base.proxyImage, quad, to: proxySize)
         self.proxy = try RenderPipeline.rasterize(
-            image, extent: CGRect(origin: .zero, size: proxySize), format: base.bitsPerComponent > 8 ? .RGBA16 : .RGBA8, colorSpace: base.colorSpace)
+            image, extent: CGRect(origin: .zero, size: proxySize), format: base.bitsPerComponent > 8 ? .RGBA16 : .RGBA8,
+            colorSpace: base.colorSpace)
         self.data = base.data
         self.type = base.type
         self.pixelSize = size

@@ -23,8 +23,11 @@ nonisolated extension Layer {
         case .text:
             let font = CTFontCreateUIFontForLanguage(.system, item.fontSize, nil)
             let name = font.map { CTFontCopyPostScriptName($0) as String } ?? "Helvetica"
-            self.init(name: item.text.isEmpty ? "Text" : String(item.text.prefix(30)), content: .text(TextSpec(
-                runs: [TextRun(text: item.text, fontName: name, size: item.fontSize, color: item.color)], lineHeight: 1.2)))
+            self.init(
+                name: item.text.isEmpty ? "Text" : String(item.text.prefix(30)),
+                content: .text(
+                    TextSpec(
+                        runs: [TextRun(text: item.text, fontName: name, size: item.fontSize, color: item.color)], lineHeight: 1.2)))
             let origin = item.points.first ?? .zero
             transform = CGAffineTransform(translationX: origin.x, y: origin.y)
         case .rectangle:
@@ -33,8 +36,11 @@ nonisolated extension Layer {
             self.init(name: "Ellipse", content: .shape(ShapeSpec(geometry: .ellipse(item.rect), stroke: stroke)))
         case .arrow:
             let tail = item.points.first ?? .zero, head = item.points.last ?? .zero
-            self.init(name: "Arrow", content: .shape(ShapeSpec(
-                geometry: .line(from: tail, to: head, startHead: .none, endHead: .closed), stroke: stroke)))
+            self.init(
+                name: "Arrow",
+                content: .shape(
+                    ShapeSpec(
+                        geometry: .line(from: tail, to: head, startHead: .none, endHead: .closed), stroke: stroke)))
         case .pen, .highlighter:
             let highlighter = item.kind == .highlighter
             let geometry: ShapeSpec.Geometry
@@ -44,7 +50,9 @@ nonisolated extension Layer {
                 geometry = .ellipse(CGRect(x: p.x - r, y: p.y - r, width: r * 2, height: r * 2))
                 spec = ShapeSpec(geometry: geometry, fill: .solid(item.color))
             } else {
-                let elements = item.points.enumerated().map { $0.offset == 0 ? VectorPath.Element.move(to: $0.element) : .line(to: $0.element) }
+                let elements = item.points.enumerated().map {
+                    $0.offset == 0 ? VectorPath.Element.move(to: $0.element) : .line(to: $0.element)
+                }
                 var line = stroke
                 if highlighter { line.cap = .butt }
                 spec = ShapeSpec(geometry: .path(VectorPath(elements: elements)), stroke: line)
