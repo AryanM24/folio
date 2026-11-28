@@ -22,15 +22,3 @@ public final class ArchiveDocument: ReferenceFileDocument {
         throw FolioError("Folio doesn't change archives in place. Extract or convert to make a new file.")
     }
 }
-
-/// The archive window. A placeholder until the 0.3 listing (entries, Quick Look, Extract) lands.
-public struct ArchiveView: View {
-    let document: ArchiveDocument
-
-    public init(document: ArchiveDocument) { self.document = document }
-
-    public var body: some View {
-        ContentUnavailableView(
-            "Archive", systemImage: FileKind.archive.symbol, description: Text("Browsing archives is coming in Folio 0.3."))
-    }
-}

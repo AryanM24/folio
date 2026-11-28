@@ -3,7 +3,7 @@ public import SwiftUI
 public import UniformTypeIdentifiers
 
 /// A file Folio shows but can't edit (Pages, Numbers, Keynote, PowerPoint, fonts, 3D,
-/// Illustrator, EPS), opened as a viewer.
+/// EPS), opened as a viewer. Illustrator files open in the PDF editor.
 ///
 /// It holds **nothing**, like `MediaDocument`: the view reads the file URL from
 /// `@Environment(\.documentConfiguration)` and hands it to Quick Look. The original is never
