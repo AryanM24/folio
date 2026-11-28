@@ -37,9 +37,8 @@ There's deliberately no MCP tool for summaries or questions: an agent calling Fo
 ```swift
 import FolioIntelligence
 
-// In the rename sheet's owner: pass the provider only where it can run.
-let provider: (([URL]) async throws -> [URL: String])? =
-    SmartNames.isAvailable ? { try await SmartNames.suggestNames(for: $0) } : nil
+// AppDelegate, at launch: set the rename sheet's provider only where the model can run.
+if SmartNames.isAvailable { RenameSheet.suggestNames = { try await SmartNames.suggestNames(for: $0) } }
 ```
 
 `suggestNames(for:)` reads up to 2,500 characters of each file (a PDF's text layer or OCR of its first pages, a document's text, a text file, or the text in an image), asks for a `SuggestedName`, and returns a base name per file: no extension, no `/` or `:`, underscores turned into spaces, at most 80 characters. Files with nothing readable, or that the model declines, are left out of the dictionary, so the sheet keeps their current name. It throws `IntelligenceError` (`.unavailable`) when the model can't run, and stops on cancellation. `SmartNames.unavailableReason` is the tooltip for a disabled button.

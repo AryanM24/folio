@@ -146,7 +146,7 @@ folio convert <files…> [--to FMT] [--quality lossless|balanced|small] [--max-b
               [--max-dimension PX] [--out DIR] [--on-conflict rename|skip|fail]
               [--strip-metadata] [--verify|--no-verify] [--dry-run] [--json]
 folio inspect <files…> [--json]
-folio run <tool> <files…> [--opt key=value …] [--out DIR] [--dry-run] [--json]
+folio run <tool> <files…> [--opt key=value …] [--out DIR] [--dry-run] [--password-stdin] [--json]
 folio extract <file> [--markdown|--text] [--pages 1-5] [--sheet NAME] [--offset N] [--max-chars N] [--json]
 folio preview <file> [--page N] [--time S] [--max-dimension PX] [--out FILE.png] [--json]
 folio formats [--json]
