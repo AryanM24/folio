@@ -9,7 +9,7 @@ import Vision
 /// mask), recomputed off the main thread only when the selection changes.
 struct SelectionOverlay: View {
     let model: ImageEditorModel
-    /// The picture frame in points, as for `MarkupOverlay`.
+    /// The picture frame in points, as for `displayTransform(for:)`.
     let size: CGSize
 
     /// The selection's outline in source pixels.

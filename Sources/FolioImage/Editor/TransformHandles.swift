@@ -10,13 +10,13 @@ import SwiftUI
 /// moves just that corner for perspective. Each drag is one undo step.
 struct TransformHandles: View {
     let model: ImageEditorModel
-    /// The picture frame in points, as for `MarkupOverlay`.
+    /// The picture frame in points, as for `displayTransform(for:)`.
     let size: CGSize
 
     /// The selected layer as the drag began.
     @State private var start: Layer?
 
-    private var active: Bool { model.tool == .move && !model.comparing && model.tab != .crop && model.tab != .markup }
+    private var active: Bool { model.tool == .move && !model.comparing && model.tab != .crop }
 
     /// Corners and edge midpoints, clockwise from the top left, as indexes into the
     /// layer's local corners (0 tl, 1 tr, 2 br, 3 bl) or their midpoints.

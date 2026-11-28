@@ -9,7 +9,7 @@ import SwiftUI
 /// from a source point set with ⌥-click, marked with a crosshair that follows the brush.
 struct RetouchToolController: View {
     let model: ImageEditorModel
-    /// The picture frame in points, as for `MarkupOverlay`.
+    /// The picture frame in points, as for `displayTransform(for:)`.
     let size: CGSize
 
     @State private var hover: CGPoint?

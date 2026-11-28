@@ -133,7 +133,7 @@ extension ImageEditorModel {
     }
 
     /// The system magnifier: pick any pixel on screen, copy its hex value, and use it
-    /// as the markup color.
+    /// as the tool color.
     func pickColor() {
         NSColorSampler().show { [weak self] color in
             guard let rgb = color?.usingColorSpace(.sRGB) else { return }
@@ -146,7 +146,7 @@ extension ImageEditorModel {
         let board = NSPasteboard.general
         board.clearContents()
         board.setString(picked.hex, forType: .string)
-        setMarkupColor(picked)
+        options.color = picked
         showToast("Copied \(picked.hex)")
     }
 }
