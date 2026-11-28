@@ -22,6 +22,7 @@ public nonisolated enum DocumentFamilyConverter: FamilyConverter {
         case .epub: EbookConverter.self
         case .eml, .mbox: MailConverter.self
         case .pptx: SlidesConverter.self
+        case .pages, .key, .numbers: IWorkConverter.self
         default: nil
         }
     }
