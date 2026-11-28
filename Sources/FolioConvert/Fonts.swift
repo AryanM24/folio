@@ -162,7 +162,10 @@ public nonisolated enum FontConverter: FamilyConverter {
     static func sfntFace(_ data: Data, at start: Int) throws -> Face {
         guard start >= 0, start + 12 <= data.count else { throw ConvertError(.corruptInput, "This font is damaged.") }
         let count = Int(be16(data, start + 4))
-        guard start + 12 + count * 16 <= data.count else { throw ConvertError(.corruptInput, "This font's table directory is damaged.") }
+        // No tables would underflow the header's rangeShift when the font is written back.
+        guard count > 0, start + 12 + count * 16 <= data.count else {
+            throw ConvertError(.corruptInput, "This font's table directory is damaged.")
+        }
         var tables: [String: Data] = [:]
         for i in 0..<count {
             let r = start + 12 + i * 16
@@ -176,7 +179,7 @@ public nonisolated enum FontConverter: FamilyConverter {
     static func woffFace(_ data: Data) throws -> Face {
         guard data.count >= 44 else { throw ConvertError(.corruptInput, "This WOFF file is damaged.") }
         let count = Int(be16(data, 12))
-        guard 44 + count * 20 <= data.count else { throw ConvertError(.corruptInput, "This WOFF table directory is damaged.") }
+        guard count > 0, 44 + count * 20 <= data.count else { throw ConvertError(.corruptInput, "This WOFF table directory is damaged.") }
         var tables: [String: Data] = [:]
         var total = 0
         for i in 0..<count {
@@ -391,6 +394,8 @@ public nonisolated enum FontConverter: FamilyConverter {
     }
 
     static func brotli(_ data: Data) throws -> Data {
+        // An empty buffer has no base address; a font whose tables are all empty gets here with nothing.
+        guard !data.isEmpty else { throw ConvertError(.corruptInput, "This font has no table data to compress.") }
         let capacity = data.count + data.count / 2 + 1024
         var out = Data(count: capacity)
         let written = out.withUnsafeMutableBytes { dst in
