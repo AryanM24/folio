@@ -52,6 +52,15 @@ struct SubtitleConverterTests {
         #expect(throws: ConvertError.self) { try Subtitles.parse("1\n00:00:xx,000 --> 00:00:02,000\nBad\n") }
     }
 
+    @Test("A blank line inside cue text doesn't split the cue when written; style fields lose commas")
+    func blankLines() throws {
+        let cues = [Subtitles.Cue(start: 0, end: 1000, text: "One\n\n  \r\nTwo"), Subtitles.Cue(start: 1000, end: 2000, text: "Three")]
+        let expected = [Subtitles.Cue(start: 0, end: 1000, text: "One\nTwo"), Subtitles.Cue(start: 1000, end: 2000, text: "Three")]
+        #expect(try Subtitles.parse(Subtitles.srt(cues)) == expected)
+        #expect(try Subtitles.parse(Subtitles.vtt(cues)) == expected)
+        #expect(Subtitles.assStyleField("Evil,99,&H00\nStyle: x") == "Evil99&H00Style: x")
+    }
+
     @Test("Adding subtitles to a movie and extracting them gives the same cues")
     func addAndExtract() async throws {
         let dir = try Fixture.folder()
@@ -70,6 +79,20 @@ struct SubtitleConverterTests {
 
         let none = await Engine.run(ConvertRequest(inputs: [mov], target: .vtt)).results[0]
         #expect(none.error?.code == .unsupportedInput)
+    }
+
+    @Test("The subtitles.add tool pairs one subtitles file with each movie, next to the movie")
+    func addTool() async throws {
+        let dir = try Fixture.folder()
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let mov = dir.appending(path: "clip.mov"), srt = dir.appending(path: "cues.srt")
+        try await Fixture.clip(mov, seconds: 2)
+        try Self.srt.write(to: srt, atomically: true, encoding: .utf8)
+        #expect(SubtitleTools.all.map(\.id) == ["subtitles.add", "subtitles.burnIn"])
+        let outputs = try await SubtitleTools.add.run([srt, mov], [:])
+        #expect(outputs.map(\.lastPathComponent) == ["clip subtitled.mov"])
+        #expect(try await AVURLAsset(url: outputs[0]).loadTracks(withMediaType: .subtitle).count == 1)
+        await #expect(throws: ConvertError.self) { try await SubtitleTools.burnIn.run([mov, mov], [:]) }
     }
 
     @Test("Burning in draws the cue into the bottom of the picture")

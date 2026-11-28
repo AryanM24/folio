@@ -74,7 +74,7 @@ struct MailTests {
         let text = try String(contentsOf: URL(fileURLWithPath: try #require(md.output)), encoding: .utf8)
         #expect(text.contains("Hello") && text.contains("renee@example.com") && text.contains("résumé.pdf"))
 
-        let sanitized = MailConverter.sanitized(MailMessage(sampleEML()).html!, inline: MailMessage(sampleEML()).inline)
+        let sanitized = MailMessage.sanitized(MailMessage(sampleEML()).html!, inline: MailMessage(sampleEML()).inline)
         #expect(sanitized.contains("data:image/png;base64,") && !sanitized.contains("<script") && !sanitized.contains("onerror"))
     }
 

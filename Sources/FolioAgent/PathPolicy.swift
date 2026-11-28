@@ -27,7 +27,11 @@ public nonisolated struct PathPolicy: Sendable {
         self.cwd = Self.resolve((cwd ?? URL(fileURLWithPath: FileManager.default.currentDirectoryPath)).path(percentEncoded: false))
         self.roots = roots.map { Self.resolve($0.path(percentEncoded: false)) }
         denied =
-            ["Library", ".ssh", ".aws", ".gnupg", ".config", ".kube", ".docker"].map { home + "/" + $0 }
+            [
+                "Library", ".ssh", ".aws", ".gnupg", ".config", ".kube", ".docker",
+                // Credential and shell-history files that sit directly in home.
+                ".netrc", ".git-credentials", ".npmrc", ".pypirc", ".zsh_history", ".bash_history",
+            ].map { home + "/" + $0 }
             + ["/System", "/usr", "/etc", "/private/etc", "/bin", "/sbin", "/Library/Keychains", "/private/var/db"]
         reallowed = [home + "/Library/Mobile Documents"]
     }

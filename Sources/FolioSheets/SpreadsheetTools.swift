@@ -56,7 +56,7 @@ public enum SpreadsheetTools {
         let engine = FormulaEngine()
         engine.recalculateAll(wb)
         let out = FolioTool.outputURL(nextTo: url, name: url.deletingPathExtension().lastPathComponent, ext: target.fileExtension)
-        try target.write(wb, values: engine.values).write(to: out, options: .atomic)
+        try target.write(wb, values: engine.values, defuse: true).write(to: out, options: .atomic)
         return out
     }
 

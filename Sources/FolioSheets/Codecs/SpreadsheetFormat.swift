@@ -78,8 +78,9 @@ public nonisolated enum SpreadsheetFormat: String, Sendable, CaseIterable {
         }
     }
 
-    /// Encodes a workbook. `values` supplies computed formula values (sheet id, cell).
-    public func write(_ wb: Workbook, values: [CellKey: CellValue]) throws -> Data {
+    /// Encodes a workbook. `values` supplies computed formula values (sheet id, cell). `defuse`
+    /// is for converted, untrusted content: CSV and TSV text gets `TableSheet.defused`.
+    public func write(_ wb: Workbook, values: [CellKey: CellValue], defuse: Bool = false) throws -> Data {
         let lookup: (Int, CellRef) -> CellValue? = { values[CellKey(sheetID: $0, cell: $1)] }
         switch self {
         case .xlsx: return try XLSXWriter.write(wb, formulaValue: lookup)
@@ -89,7 +90,8 @@ public nonisolated enum SpreadsheetFormat: String, Sendable, CaseIterable {
             return CSVCodec.write(
                 sheet,
                 values: { ref in
-                    SpreadsheetFormat.plainValue(sheet: sheet, ref: ref, lookup: lookup)
+                    let value = SpreadsheetFormat.plainValue(sheet: sheet, ref: ref, lookup: lookup)
+                    return defuse && !sheet[ref].hasPrefix("=") ? TableSheet.defused(value) : value
                 }, delimiter: self == .tsv ? "\t" : ",")
         case .xls, .sqlite, .ics, .vcf:
             throw FolioError("Folio doesn't write \(rawValue) files. Save a copy as Excel (.xlsx) instead.")

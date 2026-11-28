@@ -173,7 +173,7 @@ struct MatroskaTests {
         return CMAudioFormatDescriptionGetMagicCookie(format, sizeOut: &size).map { Data(bytes: $0, count: size) }
     }
 
-    @Test("Audio cookies match what CoreAudio writes: esds for AAC, OpusHead, a dfLa box for FLAC; Vorbis is refused")
+    @Test("Audio cookies match what CoreAudio writes: esds for AAC, OpusHead, a dfLa box for FLAC, Xiph headers for Vorbis")
     func audioConfigs() {
         var aac = MatroskaTrack()
         aac.codecID = "A_AAC"
@@ -211,9 +211,13 @@ struct MatroskaTests {
         #expect(asbd?.mChannelsPerFrame == 2)
         #expect(asbd?.mFormatFlags == 1)
 
+        // Vorbis: the Xiph-laced headers are the cookie, as is; a CodecPrivate that isn't laced is refused.
         var vorbis = MatroskaTrack()
         vorbis.codecID = "A_VORBIS"
+        vorbis.sampleRate = 44_100
         vorbis.codecPrivate = Data([2, 30, 60])
+        #expect(cookie(CodecConfig.description(vorbis)) == vorbis.codecPrivate)
+        vorbis.codecPrivate = Data([1, 30, 60])
         #expect(CodecConfig.description(vorbis) == nil)
     }
 
@@ -285,6 +289,21 @@ struct MatroskaTests {
                 let code = demuxAll(damaged)
                 #expect(code == nil || code == .corruptInput || code == .unsupportedInput)
             }
+        }
+
+        // Empty frames (a zero-length block, an empty lace) are skipped or refused, never a crash.
+        var hollow = source
+        for i in hollow.video.indices where i % 5 == 2 { hollow.video[i].data = Data() }
+        for i in hollow.audio.indices where i % 3 == 1 { hollow.audio[i].data = Data() }
+        let empty = dir.appending(path: "empty-frames.mkv")
+        try EBMLWriter.mkv(hollow).write(to: empty)
+        _ = demuxAll(try Data(contentsOf: empty))
+        do {
+            _ = try Remux.run(
+                empty, to: dir.appending(path: "empty-frames.mov"), type: .mov, keep: [.video, .audio], strict: false, cancel: .init(),
+                progress: { _ in })
+        } catch {
+            #expect(error is ConvertError, "\(error)")
         }
 
         let cut = dir.appending(path: "cut.mkv")

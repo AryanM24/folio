@@ -33,9 +33,15 @@ extension Fixture {
         for frame in 0..<Int(seconds * Double(fps)) {
             while !input.isReadyForMoreMediaData { try await Task.sleep(for: .milliseconds(1)) }
             var buffer: CVPixelBuffer?
-            CVPixelBufferPoolCreatePixelBuffer(nil, adaptor.pixelBufferPool!, &buffer)
-            draw(buffer!, frame: frame)
-            adaptor.append(buffer!, withPresentationTime: CMTime(value: Int64(frame), timescale: fps))
+            // The adaptor's pool can be nil when the encoder is busy; make a buffer directly then.
+            if let pool = adaptor.pixelBufferPool {
+                CVPixelBufferPoolCreatePixelBuffer(nil, pool, &buffer)
+            } else {
+                CVPixelBufferCreate(nil, width, height, kCVPixelFormatType_32BGRA, nil, &buffer)
+            }
+            let pixels = try #require(buffer)
+            draw(pixels, frame: frame)
+            adaptor.append(pixels, withPresentationTime: CMTime(value: Int64(frame), timescale: fps))
         }
         input.markAsFinished()
         await writer.finishWriting()

@@ -8,7 +8,7 @@ public import UniformTypeIdentifiers
 /// text system's `DocumentType` in a single place, so the document, the export menu
 /// and the conversion tools can never disagree about what a format means.
 public nonisolated enum DocFormat: String, CaseIterable, Sendable, Identifiable {
-    case docx, rtf, rtfd, odt, html, webarchive, doc, txt, md, pdf, epub
+    case docx, rtf, rtfd, odt, html, webarchive, doc, txt, md, pdf, epub, eml, mbox
 
     public var id: String { rawValue }
 
@@ -26,6 +26,8 @@ public nonisolated enum DocFormat: String, CaseIterable, Sendable, Identifiable 
         case .md: "Markdown"
         case .pdf: "PDF"
         case .epub: "EPUB Book"
+        case .eml: "Email Message"
+        case .mbox: "Mailbox"
         }
     }
 
@@ -45,6 +47,8 @@ public nonisolated enum DocFormat: String, CaseIterable, Sendable, Identifiable 
         case .md: .markdown
         case .pdf: .pdf
         case .epub: .epub
+        case .eml: .eml
+        case .mbox: .mbox
         }
     }
 
@@ -60,24 +64,30 @@ public nonisolated enum DocFormat: String, CaseIterable, Sendable, Identifiable 
         case .webarchive: .webArchive
         case .doc: .docFormat
         case .txt: .plain
-        case .md, .pdf, .epub: nil
+        case .md, .pdf, .epub, .eml, .mbox: nil
         }
     }
 
     /// Formats the editor can open and save in place (the document's readable types).
     static let editable: [DocFormat] = [.docx, .rtf, .rtfd, .odt, .html, .webarchive, .doc]
 
+    /// Formats that open to read but are never written over: books and mail. Their HTML is
+    /// untrusted, so it goes through `HTMLLockdown` and nothing in them can reach the network.
+    public static let readOnly: [DocFormat] = [.epub, .eml, .mbox]
+
+    public var isReadOnly: Bool { Self.readOnly.contains(self) }
+
     /// Formats a conversion can start from.
     static let convertibleInputs: [DocFormat] = editable + [.txt, .md]
 
-    /// Formats offered by Export and the conversion tool. EPUB is written, never read here
-    /// (the conversion engine reads it, through its locked-down HTML importer).
+    /// Formats offered by Export and the conversion tool. EPUB is written here, and read only
+    /// through the locked-down HTML importer.
     static let exportable: [DocFormat] = [.pdf, .docx, .rtf, .odt, .html, .md, .txt, .webarchive, .doc, .epub]
 
     /// The format of a content type, matching the most specific type first
     /// (Markdown conforms to plain text, RTFD is not RTF).
     public static func format(for type: UTType) -> DocFormat? {
-        let ordered: [DocFormat] = [.docx, .doc, .odt, .rtfd, .rtf, .webarchive, .html, .md, .pdf, .epub, .txt]
+        let ordered: [DocFormat] = [.docx, .doc, .odt, .rtfd, .rtf, .webarchive, .html, .md, .pdf, .epub, .eml, .mbox, .txt]
         return ordered.first { type == $0.contentType }
             ?? ordered.first { type.conforms(to: $0.contentType) }
     }
