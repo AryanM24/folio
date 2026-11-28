@@ -41,10 +41,18 @@ public nonisolated final class SourceImage: @unchecked Sendable {
     let usesHDRTransfer: Bool
     /// Decodes apply the gain map, giving extended range (see ``hdrVariant()``).
     private let expandsHDR: Bool
+    /// For a perspective-corrected view (``corrected(_:)``): the original and the corners
+    /// (unit coordinates) that become its rectangle. `nil` for an image as opened.
+    private let base: SourceImage?
+    let perspective: Quad?
+    private let correctedCache = Mutex<SourceImage?>(nil)
 
     static let proxyMaxPixels = 2048
     /// The long edge SVGs are rasterized to on open.
     static let svgLongEdge = 2048
+    /// The SVG document an SVG source was rasterized from, so it can be opened again at
+    /// another size; `nil` for everything else.
+    let svgData: Data?
 
     private let full = Mutex<CGImage?>(nil)
     private let foregroundMask = Mutex<CIImage?>(nil)
@@ -52,13 +60,15 @@ public nonisolated final class SourceImage: @unchecked Sendable {
     /// Open `data`. An SVG (sniffed from the bytes) is rasterized to `svgLongEdge` pixels on its long edge.
     convenience init(data: Data, typeHint: UTType? = nil, svgLongEdge: Int = SourceImage.svgLongEdge) throws {
         if Self.isSVG(data) {
-            try self.init(decoding: Self.rasterizedSVG(data, longEdge: svgLongEdge), typeHint: .png, presentedAs: .svg)
+            try self.init(decoding: Self.rasterizedSVG(data, longEdge: svgLongEdge), typeHint: .png, presentedAs: .svg, svg: data)
         } else {
             try self.init(decoding: data, typeHint: typeHint)
         }
     }
 
-    private init(decoding data: Data, typeHint: UTType?, presentedAs presented: UTType? = nil, expandsHDR: Bool = false) throws {
+    private init(
+        decoding data: Data, typeHint: UTType?, presentedAs presented: UTType? = nil, expandsHDR: Bool = false, svg: Data? = nil
+    ) throws {
         guard let source = CGImageSourceCreateWithData(data as CFData, [kCGImageSourceShouldCache: false] as CFDictionary),
             CGImageSourceGetCount(source) > 0
         else { throw FolioError("This file isn’t an image Folio can read, or it’s damaged.") }
@@ -97,6 +107,81 @@ public nonisolated final class SourceImage: @unchecked Sendable {
         }
         self.usesHDRTransfer = proxy.colorSpace.map(CGColorSpaceUsesITUR_2100TF) ?? false
         self.expandsHDR = expandsHDR
+        self.base = nil
+        self.perspective = nil
+        self.svgData = svg
+    }
+
+    /// `base` seen through a perspective correction: `quad` becomes the whole picture.
+    private init(correcting base: SourceImage, quad: Quad) throws {
+        let size = Self.correctedSize(base.pixelSize, quad)
+        let fit = min(1, Double(Self.proxyMaxPixels) / max(size.width, size.height))
+        let proxySize = CGSize(width: max(1, (size.width * fit).rounded()), height: max(1, (size.height * fit).rounded()))
+        let image = Self.correct(base.proxyImage, quad, to: proxySize)
+        self.proxy = try RenderPipeline.rasterize(
+            image, extent: CGRect(origin: .zero, size: proxySize), format: base.bitsPerComponent > 8 ? .RGBA16 : .RGBA8,
+            colorSpace: base.colorSpace)
+        self.data = base.data
+        self.type = base.type
+        self.pixelSize = size
+        self.properties = base.properties
+        self.orientation = base.orientation
+        self.colorSpace = base.colorSpace
+        self.bitsPerComponent = base.bitsPerComponent
+        self.hasAlpha = base.hasAlpha
+        self.frameCount = base.frameCount
+        self.hasGainMap = base.hasGainMap
+        self.usesHDRTransfer = base.usesHDRTransfer
+        self.expandsHDR = false
+        self.base = base
+        self.perspective = quad
+        self.svgData = base.svgData
+    }
+
+    /// The original with `quad` (unit coordinates, top-left origin) straightened into its
+    /// rectangle, or the original for `nil`. The view is made once and cached, so calling
+    /// this on every render is cheap, and calling it on a corrected view with the same
+    /// corners returns that view.
+    func corrected(_ quad: Quad?) -> SourceImage {
+        let root = base ?? self
+        guard let quad else { return root }
+        if perspective == quad { return self }
+        if let hit = root.correctedCache.withLock({ $0 }), hit.perspective == quad { return hit }
+        guard let made = try? SourceImage(correcting: root, quad: quad) else { return root }
+        root.correctedCache.withLock { $0 = made }
+        return made
+    }
+
+    /// The rectangle `quad` becomes: its longer opposite sides, in pixels of `size`.
+    static func correctedSize(_ size: CGSize, _ quad: Quad) -> CGSize {
+        func length(_ a: CGPoint, _ b: CGPoint) -> Double { hypot((a.x - b.x) * size.width, (a.y - b.y) * size.height) }
+        let w = max(length(quad.topLeft, quad.topRight), length(quad.bottomLeft, quad.bottomRight))
+        let h = max(length(quad.topLeft, quad.bottomLeft), length(quad.topRight, quad.bottomRight))
+        return CGSize(width: max(1, w.rounded()), height: max(1, h.rounded()))
+    }
+
+    /// `image` (origin zero) with `quad` mapped onto exactly `size` pixels.
+    static func correct(_ image: CIImage, _ quad: Quad, to size: CGSize) -> CIImage {
+        let e = image.extent
+        func point(_ unit: CGPoint) -> CIVector { CIVector(x: e.minX + unit.x * e.width, y: e.maxY - unit.y * e.height) }
+        // Clamping keeps the edges crisp instead of fading into transparent black.
+        let out = image.clampedToExtent().applyingFilter(
+            "CIPerspectiveCorrection",
+            parameters: [
+                "inputTopLeft": point(quad.topLeft), "inputTopRight": point(quad.topRight),
+                "inputBottomRight": point(quad.bottomRight), "inputBottomLeft": point(quad.bottomLeft),
+            ])
+        let o = out.extent
+        guard !o.isEmpty, !o.isInfinite else { return image }
+        let fit = CGAffineTransform(translationX: -o.minX, y: -o.minY)
+            .concatenating(CGAffineTransform(scaleX: size.width / o.width, y: size.height / o.height))
+        return out.transformed(by: fit, highQualityDownsample: true).cropped(to: CGRect(origin: .zero, size: size))
+    }
+
+    /// `image` from the original at `scale`, corrected when this is a corrected view.
+    private func throughPerspective(_ image: CIImage, scale: Double) -> CIImage {
+        guard let perspective else { return image }
+        return Self.correct(image, perspective, to: CGSize(width: pixelSize.width * scale, height: pixelSize.height * scale))
     }
 
     /// Proxy pixels per source pixel (≤ 1).
@@ -105,6 +190,7 @@ public nonisolated final class SourceImage: @unchecked Sendable {
     /// The full-resolution original, oriented, as a Core Image image. Decodes on first
     /// use (thread-safe; concurrent callers wait for the one decode).
     func fullImage() throws -> CIImage {
+        if let base { return throughPerspective(try base.fullImage(), scale: 1) }
         if expandsHDR {
             guard let hdr = CIImage(data: data, options: [.expandToHDR: true]) else {
                 throw FolioError("Couldn’t decode the HDR image.")
@@ -124,6 +210,7 @@ public nonisolated final class SourceImage: @unchecked Sendable {
 
     /// The proxy as a Core Image image.
     var proxyImage: CIImage {
+        if base != nil { return CIImage(cgImage: proxy) }
         guard expandsHDR, let hdr = try? fullImage() else { return CIImage(cgImage: proxy) }
         return hdr.transformed(
             by: CGAffineTransform(scaleX: Double(proxy.width) / hdr.extent.width, y: Double(proxy.height) / hdr.extent.height),
@@ -133,6 +220,7 @@ public nonisolated final class SourceImage: @unchecked Sendable {
     /// The same file decoded with its gain map applied (extended range), for rendering the
     /// HDR half of a gain-map save. `nil` when the file has no gain map.
     func hdrVariant() -> SourceImage? {
+        if let base { return base.hdrVariant()?.corrected(perspective) }
         guard hasGainMap else { return nil }
         return try? SourceImage(decoding: data, typeHint: type, presentedAs: type, expandsHDR: true)
     }
@@ -152,6 +240,7 @@ public nonisolated final class SourceImage: @unchecked Sendable {
     /// a RAW file, so the pipeline uses the normal decode. Controls the camera does not
     /// support are skipped. The result is oriented and exactly `pixelSize × scale`.
     func developed(_ raw: RAWSettings, scale: Double) throws -> CIImage? {
+        if let base { return try base.developed(raw, scale: scale).map { throughPerspective($0, scale: scale) } }
         guard type.conforms(to: .rawImage), let filter = CIRAWFilter(imageData: data, identifierHint: type.identifier) else {
             return nil
         }

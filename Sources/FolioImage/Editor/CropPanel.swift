@@ -35,6 +35,7 @@ struct CropPanel: View {
                     iconButton("Flip Vertical", "arrow.up.and.down.righttriangle.up.righttriangle.down") { model.flipVertical() }
                 }
             }
+            PerspectiveControls(model: model)
             InspectorSection("Size") {
                 resize
             }

@@ -7,9 +7,9 @@ import SwiftUI
 private let log = Log.make("Image")
 
 /// The inspector's tabs. The first four make the tab strip; Crop shows while the crop
-/// tool is active, and Markup edits 0.2 markup items (Image menu).
+/// tool is active.
 enum InspectorTab: String, CaseIterable, Identifiable {
-    case adjust, tone, filters, layer, crop, markup
+    case adjust, tone, filters, layer, crop
     var id: String { rawValue }
     var title: String {
         switch self {
@@ -18,7 +18,6 @@ enum InspectorTab: String, CaseIterable, Identifiable {
         case .filters: "Filters"
         case .layer: "Layer"
         case .crop: "Crop"
-        case .markup: "Markup"
         }
     }
     static let strip: [InspectorTab] = [.adjust, .tone, .filters, .layer]
@@ -106,35 +105,6 @@ nonisolated struct BelowLayers: @unchecked Sendable {
 /// Toolbar popovers that menu commands can open.
 enum EditorPopover { case info, export }
 
-/// Markup tools. `select` picks and moves existing items.
-enum MarkupTool: String, CaseIterable, Identifiable {
-    case select, pen, highlighter, arrow, rectangle, ellipse, text
-    var id: String { rawValue }
-    var title: String {
-        switch self {
-        case .select: "Select"
-        case .pen: "Pen"
-        case .highlighter: "Highlighter"
-        case .arrow: "Arrow"
-        case .rectangle: "Rectangle"
-        case .ellipse: "Ellipse"
-        case .text: "Text"
-        }
-    }
-    var symbol: String {
-        switch self {
-        case .select: "cursorarrow"
-        case .pen: "pencil.tip"
-        case .highlighter: "highlighter"
-        case .arrow: "arrow.up.right"
-        case .rectangle: "rectangle"
-        case .ellipse: "circle"
-        case .text: "textformat"
-        }
-    }
-    var kind: MarkupItem.Kind? { MarkupItem.Kind(rawValue: rawValue) }
-}
-
 /// Everything the editor window shows that isn't saved: zoom, the current tab and
 /// tool, the rendered preview. Edits go to ``ImageDocument`` through ``commit(_:_:)``
 /// (one undo step) or ``live(_:)`` + ``endLive(_:)`` (a drag that becomes one step).
@@ -151,7 +121,7 @@ final class ImageEditorModel {
     private var liveBase: EditRecipe?
 
     var tab: InspectorTab = .adjust { didSet { if tab != oldValue { tabChanged(from: oldValue) } } }
-    /// The strip tab to go back to when Crop or Markup closes.
+    /// The strip tab to go back to when Crop closes.
     @ObservationIgnored private var stripTab: InspectorTab = .adjust
 
     // Canvas
@@ -177,16 +147,6 @@ final class ImageEditorModel {
     /// Space is held: drags pan, whatever the tool.
     var spacePanning = false
 
-    // Markup
-    var markupTool: MarkupTool = .pen
-    var markupColor: RGBA = .red
-    /// Stroke width in screen points at the current zoom.
-    var markupWidth = 4.0
-    var selectedMarkupID: UUID?
-    /// The item being drawn; not in the recipe until the drag ends.
-    var draftMarkup: MarkupItem?
-    /// Ask the inspector to focus the text field (after placing text).
-    var focusMarkupText = false
     /// A text field in the inspector has focus, so single-key shortcuts stand down.
     var isEditingText = false
     /// A popover a menu command asked the toolbar to open.
@@ -194,6 +154,13 @@ final class ImageEditorModel {
 
     // Crop
     var cropAspect: CropAspect = .free
+    /// Perspective corners being dragged over the original (unit coordinates); `nil` when
+    /// not adjusting. The canvas shows the original meanwhile.
+    var perspectiveDraft: Quad?
+    /// Image › Canvas Size… is open.
+    var showingCanvasSize = false
+    /// The "Open SVG at N px" sheet is open.
+    var showingSVGSize = false
 
     // 0.3 tools. Each work package keeps its editing state in its own class (extensions
     // can't add stored properties), declared next to its commands.
@@ -224,6 +191,12 @@ final class ImageEditorModel {
 
     init(document: ImageDocument) {
         self.document = document
+        if !document.recipe.markup.isEmpty {
+            // 0.2 markup opens as layers. Not an undo step: the file is unchanged until the next edit.
+            var moved = document.recipe
+            moved.migrateMarkup()
+            document.setRecipe(moved, actionName: "", undoManager: nil)
+        }
         recipe = document.recipe
         // Undo, redo and menu commands change the document directly; follow along.
         cancellable = document.objectWillChange
@@ -232,7 +205,8 @@ final class ImageEditorModel {
         requestRender()
     }
 
-    var source: SourceImage { document.source }
+    /// The picture being edited: the original, or its perspective-corrected view.
+    var source: SourceImage { document.source.corrected(recipe.perspective) }
     var geometry: ImageGeometry { ImageGeometry(sourceSize: source.pixelSize, recipe: recipe) }
     var isEdited: Bool { !document.recipe.isIdentity }
     var canSaveInPlace: Bool { ImageCodec.canWrite(source.type) }
@@ -240,7 +214,6 @@ final class ImageEditorModel {
     private func documentChanged() {
         guard liveBase == nil, recipe != document.recipe else { return }
         recipe = document.recipe
-        if let id = selectedMarkupID, !recipe.markup.contains(where: { $0.id == id }) { selectedMarkupID = nil }
         requestRender()
         refreshThumbnailsIfVisible()
     }
@@ -319,7 +292,7 @@ final class ImageEditorModel {
         cropAspect = .free
         commit("Reset Crop") {
             $0.crop = EditRecipe.fullCrop; $0.straighten = 0; $0.quarterTurns = 0; $0.flipHorizontal = false; $0.flipVertical = false;
-            $0.resize = nil
+            $0.resize = nil; $0.perspective = nil; $0.canvasMargins = nil
         }
     }
 
@@ -365,31 +338,14 @@ final class ImageEditorModel {
         commit(recipe.stripMetadata ? "Keep Metadata" : "Remove Metadata") { $0.stripMetadata.toggle() }
     }
 
-    // MARK: Markup
-
-    var selectedMarkup: MarkupItem? {
-        guard let id = selectedMarkupID else { return nil }
-        return recipe.markup.first { $0.id == id }
-    }
-
-    func updateSelectedMarkup(_ action: String, live isLive: Bool = false, _ change: (inout MarkupItem) -> Void) {
-        guard let id = selectedMarkupID, let index = recipe.markup.firstIndex(where: { $0.id == id }) else { return }
-        let apply: (inout EditRecipe) -> Void = { recipe in
-            guard index < recipe.markup.count else { return }
-            change(&recipe.markup[index])
-        }
-        if isLive { live(apply) } else { commit(action, apply) }
-    }
-
-    func deleteSelectedMarkup() {
-        guard let id = selectedMarkupID else { return }
-        selectedMarkupID = nil
-        commit("Delete Markup") { $0.markup.removeAll { $0.id == id } }
-    }
-
-    func setMarkupColor(_ color: RGBA) {
-        markupColor = color
-        if selectedMarkup != nil { updateSelectedMarkup("Change Color") { $0.color = color } }
+    /// Source pixels → points in a picture frame of `size`. Uses the canvas while
+    /// cropping, the crop otherwise, so overlays track whatever is on screen.
+    func displayTransform(for size: CGSize) -> CGAffineTransform {
+        let g = geometry
+        let crop = tab == .crop
+        let base = crop ? g.canvasTransform : g.croppedTransform
+        let shown = crop ? g.canvasSize : g.croppedSize
+        return base.concatenating(CGAffineTransform(scaleX: size.width / max(1, shown.width), y: size.height / max(1, shown.height)))
     }
 
     // MARK: Zoom and pan
@@ -398,7 +354,8 @@ final class ImageEditorModel {
     /// canvas while cropping.
     var displayPixelSize: CGSize {
         let g = geometry
-        return tab == .crop && !comparing ? g.canvasSize : (comparing ? source.pixelSize : g.outputSize)
+        if comparing || perspectiveDraft != nil { return document.source.pixelSize }
+        return tab == .crop ? g.canvasSize : g.outputSize
     }
 
     /// Space kept clear around a fitted picture; the top leaves room for the context bar.
@@ -510,11 +467,18 @@ final class ImageEditorModel {
         guard tab != .crop, let preview, let box = Self.opaqueBounds(preview),
             box.width < Double(preview.width) || box.height < Double(preview.height)
         else { return showToast("Nothing to trim") }
-        let w = Double(preview.width), h = Double(preview.height), c = recipe.crop
+        // Preview pixels → cropped pixels, minus any canvas margins, clipped to the crop.
+        let g = geometry, out = g.croppedSize, crop = g.cropRect, m = g.margins, canvas = g.canvasSize
+        let sx = out.width / Double(preview.width), sy = out.height / Double(preview.height)
+        let inPicture = CGRect(x: box.minX * sx - m.left, y: box.minY * sy - m.top, width: box.width * sx, height: box.height * sy)
+            .intersection(CGRect(origin: .zero, size: crop.size))
+        guard !inPicture.isNull else { return showToast("Nothing to trim") }
         commit("Trim") {
             $0.crop = CGRect(
-                x: c.minX + box.minX / w * c.width, y: c.minY + box.minY / h * c.height, width: box.width / w * c.width,
-                height: box.height / h * c.height)
+                x: (crop.minX + inPicture.minX) / canvas.width, y: (crop.minY + inPicture.minY) / canvas.height,
+                width: inPicture.width / canvas.width, height: inPicture.height / canvas.height)
+            $0.canvasMargins = nil
+            $0.resize = nil
         }
     }
 
@@ -615,7 +579,6 @@ final class ImageEditorModel {
     func requestRender() {
         let canvas = tab == .crop
         var r = canvas ? recipe.withoutCrop : recipe
-        r.markup = []  // drawn live by the overlay
         r.resize = nil  // the view stretches to the output aspect
         r.stripMetadata = false
         r.guides = []
@@ -713,9 +676,9 @@ final class ImageEditorModel {
 
     private func tabChanged(from old: InspectorTab) {
         liveTextEnabled = false
+        if tab != .crop { perspectiveDraft = nil }
         if InspectorTab.strip.contains(old) { stripTab = old }
         if tab == .crop { tool = .crop } else if tool == .crop { tool = .move }
-        if tab != .markup { selectedMarkupID = nil }
         center = nil
         requestRender()
         refreshThumbnailsIfVisible()

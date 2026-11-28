@@ -20,7 +20,7 @@
                     $0.filter = .chrome; $0.filterStrength = 0.8
                 }
             case "markup":
-                tab = .markup
+                tab = .layer
                 commit("Demo") {
                     $0.markup = [
                         MarkupItem(
@@ -33,8 +33,9 @@
                             kind: .text, points: [CGPoint(x: w * 0.56, y: h * 0.78)], color: .white, lineWidth: 0, text: "Sunset here",
                             fontSize: w / 30),
                     ]
+                    $0.migrateMarkup()
                 }
-                selectedMarkupID = recipe.markup.last?.id
+                layerState.selectedID = recipe.layers.last?.id
             case "popovers":
                 // Popovers are separate windows the snapshot hook doesn't capture; draw them.
                 guard let dir = ProcessInfo.processInfo.environment["FOLIO_SNAPSHOT_DIR"] else { return }
