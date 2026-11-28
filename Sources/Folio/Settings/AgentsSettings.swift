@@ -124,8 +124,10 @@ struct AgentsSettings: View {
     private func apply(_ plan: Connect.Plan) {
         working = plan.client
         Task {
-            // `claude mcp add` is a subprocess; keep it off the main thread.
-            let result = await Task.detached { Result { try Connect.apply(plan) } }.value
+            // `claude mcp add` is a subprocess Folio waits on: on a GCD thread, not the main thread or the Swift pool.
+            let result = await withCheckedContinuation { continuation in
+                DispatchQueue.global(qos: .userInitiated).async { continuation.resume(returning: Result { try Connect.apply(plan) }) }
+            }
             working = nil
             refresh()
             switch result {
