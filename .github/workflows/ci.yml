@@ -45,7 +45,16 @@ jobs:
             fi
             for filter in $filters; do
               echo "::group::$filter"
-              swift test --skip-build --filter "$filter"
+              if [ "$filter" = FolioConvertTests.MatroskaTests ]; then
+                # One process per test, with a limit: output is buffered until exit, so a hang
+                # would otherwise hide which test it is.
+                for test in $(swift test --skip-build list | grep "^$filter/"); do
+                  echo "$test"
+                  timeout 300 swift test --skip-build --filter "$test" || { echo "::error::$test failed or hung"; exit 1; }
+                done
+              else
+                swift test --skip-build --filter "$filter"
+              fi
               echo "::endgroup::"
             done
           done
