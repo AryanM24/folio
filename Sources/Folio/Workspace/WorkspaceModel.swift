@@ -1,10 +1,11 @@
 import AppKit
+import FolioAgent
 import FolioKit
 import SwiftUI
 
 /// Where the workspace is pointed: a sidebar destination or a folder inside one.
 enum Destination: Hashable {
-    case home, recent, favorites, tools
+    case home, recent, favorites, tools, automations
     case folder(URL)
 }
 
@@ -71,6 +72,8 @@ final class WorkspaceModel {
     }
     /// The item being renamed inline, if any.
     var renaming: URL?
+    /// The files in the batch rename sheet, while it's open.
+    var renameBatch: RenameBatch?
     /// Set by the search field; menu shortcuts that would eat typing check it.
     var isSearchFocused = false
     var showsPalette = false
@@ -78,7 +81,7 @@ final class WorkspaceModel {
     /// Asked of the view to focus the search field (⌘F).
     var searchFocusRequest = 0
 
-    var isEditingText: Bool { isSearchFocused || renaming != nil || showsPalette }
+    var isEditingText: Bool { isSearchFocused || renaming != nil || showsPalette || renameBatch != nil }
 
     // MARK: Environment hooks set by the window
 
@@ -106,7 +109,7 @@ final class WorkspaceModel {
         case .home, .recent: recent
         case .favorites: favorites
         case .folder: folderItems
-        case .tools: []
+        case .tools, .automations: []
         }
     }
 
@@ -138,6 +141,7 @@ final class WorkspaceModel {
         case .recent: "Recent"
         case .favorites: "Favorites"
         case .tools: "Tools"
+        case .automations: "Automations"
         case .folder(let url): url == libraryURL ? "Library" : FileManager.default.displayName(atPath: url.path(percentEncoded: false))
         }
     }
@@ -426,9 +430,46 @@ final class WorkspaceModel {
         show(Toast(message: selectedItems.count == 1 ? "Copied path" : "Copied \(selectedItems.count) paths"))
     }
 
+    /// One item renames in place; several open the batch rename sheet, in the order shown.
     func beginRename() {
-        guard let item = selectedItems.first, selectedItems.count == 1 else { return }
+        let items = selectedItems
+        if items.count > 1 {
+            let shown = visibleItems.filter { selection.contains($0.url) }.map(\.url)
+            renameBatch = RenameBatch(urls: shown.count == items.count ? shown : items.map(\.url))
+            return
+        }
+        guard let item = items.first else { return }
         renaming = item.url
+    }
+
+    /// Applies a batch rename from ``RenameSheet`` as one Undo, with an Undo in the toast too.
+    /// Conflicts were already left out of the plan; anything that appeared since is skipped.
+    func applyRename(_ plan: [RenameItem]) {
+        let (done, failed) = BatchRename.apply(plan)
+        if !done.isEmpty {
+            let reverse = done.map { (from: $0.to, to: $0.from) }
+            undoManager?.registerUndo(withTarget: self) { model in
+                MainActor.assumeIsolated { model.move(reverse, actionName: "Rename") }
+            }
+            undoManager?.setActionName("Rename")
+            selection = Set(done.map(\.to))
+            refreshAll()
+            show(
+                Toast(message: done.count == 1 ? "Renamed 1 item" : "Renamed \(done.count) items") { [weak self] in
+                    guard let self else { return }
+                    if let undoManager, undoManager.canUndo, undoManager.undoActionName == "Rename" {
+                        undoManager.undo()
+                    } else {
+                        move(reverse, actionName: "Rename")
+                    }
+                    toast = nil
+                })
+            log.info("Renamed \(done.count) items")
+        }
+        if !failed.isEmpty {
+            let names = failed.prefix(3).map { "“\($0.item.from.lastPathComponent)”: \($0.message)" }.joined(separator: "\n")
+            Alert.show(FolioError(names), title: failed.count == 1 ? "1 item wasn't renamed" : "\(failed.count) items weren't renamed")
+        }
     }
 
     func rename(_ item: FileItem, to input: String) {

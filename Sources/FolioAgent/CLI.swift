@@ -224,6 +224,30 @@ public nonisolated enum CLI {
             help: "Usage: folio tools [--json]\n\nWith --json, includes each tool's options and choices.", flags: ["json"]
         ) { inv in emit(Agent.tools(), json: inv.has("json")) },
         Command(
+            name: "rename", summary: "Batch-rename files with tokens (preview first)",
+            help: """
+                Usage: folio rename <files…> [--template T] [--find TEXT] [--replace TEXT] [--regex] [--start N] [--apply] [--json]
+
+                Shows the before and after list. Nothing is renamed without --apply. Never overwrites:
+                a name that's taken is a conflict and that file is skipped. Extensions are kept.
+
+                  --template T     new base name, default {name}. Tokens: {name} {ext} {n} {n:3} {parent}
+                                   {created} {modified} {captured} {today} (e.g. {created:yyyyMMdd}) {pages} {duration}
+                  --find TEXT      replace this in the old name first (ignoring case)
+                  --replace TEXT   what to put instead
+                  --regex          --find is a regular expression; --replace may use $1
+                  --start N        first value of {n} (default 1)
+                  --apply          rename for real
+                  --json           print the result as JSON
+                """,
+            values: ["template", "find", "replace", "start"], flags: ["regex", "apply", "json"]
+        ) { inv in
+            let rule = RenameRule(
+                template: inv.value("template") ?? "{name}", find: inv.value("find") ?? "", replace: inv.value("replace") ?? "",
+                regex: inv.has("regex"), start: try inv.int("start") ?? 1)
+            return emit(await Agent.rename(try inv.paths(), rule: rule, dryRun: !inv.has("apply"), context: context()), json: inv.has("json"))
+        },
+        Command(
             name: "run", summary: "Run a file tool (combine PDFs, make a GIF…)",
             help: """
                 Usage: folio run <tool> <files…> [--opt key=value …] [--out DIR] [--dry-run] [--password-stdin] [--json]
