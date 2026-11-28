@@ -80,6 +80,18 @@ Rotation and flips aren't previewed in the player.
 | `media.convertMP4` | Any movie → H.264 MP4 (up to 4K, never upscaled) |
 | `media.compress` | 1080p HEVC, 720p H.264 or 480p H.264 (option) |
 | `media.makeGIF` | The first 450 frames at 10/15/24 fps, 320/480/640 px (options) |
+| `media.merge` | Two or more videos, or two or more sounds, joined end to end in the order chosen |
+
+### Merge media
+
+`media.merge` (`MediaMerge.swift`) writes "Merged.<ext>" next to the first input and never replaces an existing file. It takes the fast path first:
+
+- **Videos with matching formats** (same video codec, frame size and sound format) are joined by sample copy through `TimelineExport.concatenate` and the passthrough preset. Nothing is re-encoded, so the join is lossless and about as fast as copying the files. The output keeps the first file's container (MOV, MP4 or M4V).
+- **Videos that differ** are laid end to end on a timeline that takes its canvas and frame rate from the first clip, then encoded once as HEVC MP4 with AAC sound, the way Compress encodes. Clips of another size or shape are fitted, never stretched.
+- **Sounds** always take one AAC encode into M4A, because the passthrough preset won't write sound-only M4A.
+- Mixing videos with sounds is refused with a plain message. Use the timeline editor for that.
+
+In the app it's in the Tools view and in each file's Tools menu once two or more media files are selected. Agents call `folio_run` with `{"tool": "media.merge", "paths": [...]}`.
 
 Not built: **trim silence**. It needs a threshold UI and a non-destructive preview to be safe. The waveform peaks already exist, so it's a reasonable next step.
 

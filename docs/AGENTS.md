@@ -37,7 +37,7 @@ The server speaks MCP `2025-11-25` (and accepts `2025-06-18` and `2025-03-26`) o
 |---|---|---|
 | `folio_inspect` | What each file is, its key facts, every format it can become (with fidelity) and the `folio_run` tools that accept it | yes |
 | `folio_convert` | Convert or compress files; batch up to 500 | no |
-| `folio_run` | Run a catalog tool: combine, split, rotate, number or watermark PDFs; resize, cut out or strip images; merge CSVs; make GIFs; format JSON… | no |
+| `folio_run` | Run a catalog tool: combine, split, rotate, number or watermark PDFs; resize, cut out or strip images; merge CSVs; merge videos or sounds; make GIFs; format JSON… | no |
 | `folio_extract` | A document, PDF or spreadsheet as Markdown or text, paginated | yes |
 | `folio_preview` | A PNG (≤ 768 px) of a PDF page, image, video frame or document | yes |
 | `folio_formats` | Every supported pair, the quality levels and the tool ids | yes |
