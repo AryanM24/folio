@@ -23,6 +23,8 @@ To measure it yourself, run `log stream --predicate 'subsystem == "app.folio" AN
 - **Player:** `AVPlayerView` with floating controls for video and inline controls for audio. AVKit provides Picture in Picture, AirPlay, chapters, subtitle and audio-track menus, full screen, timecodes and the trim bar.
 - **Audio files:** a waveform card. Click to seek, drag to select. The waveform is computed off the main thread with `AVAssetReader` (mono, 8 kHz, 2000 peaks) and cached in `~/Library/Caches/app.folio/Waveforms`. The cache key is the file's path, size and modification date.
 - **Video files:** a filmstrip of 12 thumbnails under the player. Click one to jump there.
+- **MIDI files** (`.mid`, `.midi`, `.smf`): AVPlayer can't play them, so they play through `AVMIDIPlayer` with the system General MIDI instruments. A small row has play/pause (Space), the position and a timecode; there's no waveform.
+- **Subtitles menu** (status bar, video only): choose one of the file's subtitle tracks or Off, or pick an SRT, VTT or ASS file. **Add Subtitles File…** writes a copy with it as a soft track players can switch on and off; **Burn In Subtitles…** writes a re-encoded copy with the text drawn into the picture. Both save "<name> subtitled" as MP4 when the source is MP4 or M4V, otherwise MOV, and never change the original.
 - **Inspector (Hero surface):** duration, size, overall bitrate, codecs, resolution after rotation, frame rate, channels, sample rate, creation date and location (ISO 6709 metadata). Below those: Selection, Edits and Export.
 - **Status bar:** the selection, a note when edits are pending, and "Saved … · Show in Finder" after an export.
 - **Progress HUD** for every export, with Cancel (also Esc). A cancelled or failed export leaves no file behind and never replaces an existing one. Output is written to a temporary file on the same volume and swapped in at the end.
@@ -37,6 +39,7 @@ To measure it yourself, run `log stream --predicate 'subsystem == "app.folio" AN
 | I / O | Set the in or out point |
 | ⌘T | Trim with handles (AVPlayerView's trim bar). Clicking Trim makes the handles the selection. |
 | ⇧⌘E | Export… |
+| ⌥⌘E | Edit in Timeline: opens the file in a new [video project](video.md) |
 
 The player view handles the plain keys. They aren't menu key equivalents, so other editors keep their keys. The **Media** menu (`MediaCommands`) lists every command with its key in the title.
 
@@ -81,6 +84,7 @@ Rotation and flips aren't previewed in the player.
 | `media.compress` | 1080p HEVC, 720p H.264 or 480p H.264 (option) |
 | `media.makeGIF` | The first 450 frames at 10/15/24 fps, 320/480/640 px (options) |
 | `media.merge` | Two or more videos, or two or more sounds, joined end to end in the order chosen |
+| `media.upscale` | Video 2×, up to 1920×1080 in and 4K out, as HEVC with the original sound copied. Apple's super-resolution model on macOS 26, otherwise Lanczos and sharpening. In `IntelligenceTools.all`; see [intelligence.md](intelligence.md#video-upscaling) |
 
 ### Merge media
 
@@ -115,7 +119,7 @@ Not built: **trim silence**. It needs a threshold UI and a non-destructive previ
 
 ## Tests
 
-`Tests/FolioMediaTests` has 33 tests. Pure logic is covered: preset and container mapping, transforms, speed scaling, range clamping and in/out points, timecodes, waveform downsampling (batch and streaming), GIF timing, codec and location parsing, the shuttle and the key map. End-to-end tests run on media generated in the test (an H.264 clip via `AVAssetWriter`, a sine WAV via `AVAudioFile`): passthrough trim, lossless rotation, 2× speed, WAV and M4A export, the error for exporting audio from a silent video, GIF frame count and delay, and still-frame resolution.
+`Tests/FolioMediaTests/FolioMediaTests.swift` has 33 tests for the player (`MediaMergeTests.swift` covers merge; the `Timeline*Tests` files cover the [timeline editor](video.md)). Pure logic is covered: preset and container mapping, transforms, speed scaling, range clamping and in/out points, timecodes, waveform downsampling (batch and streaming), GIF timing, codec and location parsing, the shuttle and the key map. End-to-end tests run on media generated in the test (an H.264 clip via `AVAssetWriter`, a sine WAV via `AVAudioFile`): passthrough trim, lossless rotation, 2× speed, WAV and M4A export, the error for exporting audio from a silent video, GIF frame count and delay, and still-frame resolution.
 
 ## Known gaps
 
