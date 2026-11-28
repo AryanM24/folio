@@ -15,24 +15,39 @@ public nonisolated enum VideoConverter: FamilyConverter {
     public static let family: Format.Family = .video
 
     static let containers: [Format] = [.mp4, .mov, .m4v]
+    /// Containers Folio writes as well as reads.
+    static let writable: [Format] = containers + [.threegp]
+    /// Containers AVFoundation reads but can't write (MPEG-TS, MPEG-PS, DV): everything is remuxed or re-encoded out of them.
+    static let readOnly: [Format] = [.ts, .mpg, .dv]
 
     /// Sources AVFoundation can't open: their own converter demuxes them.
     static func delegate(_ format: Format) -> (any FamilyConverter.Type)? {
         [.mkv, .webm].contains(format) ? MatroskaConverter.self : nil
     }
 
+    /// VP9 in MP4/MOV decodes only once this has run; the app's player calls it too.
+    public static func registerDecoders() { MatroskaConverter.registerDecoders }
+
     public static func targets(from source: Format) -> [Target] {
         if let delegate = delegate(source) { return delegate.targets(from: source) }
-        guard containers.contains(source) else { return [] }
+        guard writable.contains(source) || readOnly.contains(source) else { return [] }
         let compress = Target(
             to: source, fidelity: .lossy, losslessAvailable: false, drops: ["metadata"],
             notes: "Re-encodes with hardware HEVC; a file that's already compact is kept as is.")
-        let remux = containers.filter { $0 != source }.map {
+        let remux = writable.filter { $0 != source }.map {
             Target(
                 to: $0, fidelity: .lossless, losslessAvailable: true,
-                notes: "Remuxes without re-encoding when the codecs fit; otherwise re-encodes to HEVC.")
+                notes: $0 == .threegp
+                    ? "Remuxes when the codecs fit; otherwise re-encodes to H.264, which old phones play."
+                    : "Remuxes without re-encoding when the codecs fit; otherwise re-encodes to HEVC.")
         }
-        return [compress] + remux + [
+        let subtitles = [Format.srt, .vtt].map {
+            Target(to: $0, fidelity: .lossless, losslessAvailable: true, drops: ["video", "audio"], notes: "The first subtitle track's text.")
+        }
+        return (writable.contains(source) ? [compress] : []) + remux + [
+            Target(
+                to: .prores, fidelity: .visuallyLossless, losslessAvailable: false, drops: ["metadata"],
+                notes: "ProRes 422 in a .mov, for editing: a big file that's light to decode."),
             Target(
                 to: .m4a, fidelity: .lossless, losslessAvailable: true, drops: ["video"],
                 notes: "Copies AAC sound as is; other codecs are encoded to AAC."),
@@ -40,16 +55,19 @@ public nonisolated enum VideoConverter: FamilyConverter {
             Target(
                 to: .gif, fidelity: .lossy, losslessAvailable: false, drops: ["audio", "anything after 10 s"],
                 notes: "480 px at 15 fps (small: 320 px at 10 fps)."),
-        ]
+        ] + subtitles
     }
 
     public static func convert(_ job: Job) async throws -> Outcome {
         if let delegate = delegate(job.source) { return try await delegate.convert(job) }
+        registerDecoders()
+        if job.target == .srt || job.target == .vtt { return try await SubtitleConverter.extractTrack(job) }
         let asset = AVURLAsset(url: job.input)
         let info = try await Info.load(asset)
         switch job.target {
         case .gif: return try await gif(job, asset, info)
         case .m4a, .wav: return try await extractAudio(job, asset, info)
+        case .prores: return try await transcode(job, asset, info)
         default: break
         }
         let downscale = job.maxDimension.map { Double($0) < max(info.size.width, info.size.height) } ?? false
@@ -71,6 +89,7 @@ public nonisolated enum VideoConverter: FamilyConverter {
 
     public static func inspect(_ url: URL, format: Format) async throws -> [String: JSONValue] {
         if let delegate = delegate(format) { return try await delegate.inspect(url, format: format) }
+        registerDecoders()
         let info = try await Info.load(AVURLAsset(url: url))
         var meta: [String: JSONValue] = [
             "duration_s": .double((info.duration * 1000).rounded() / 1000), "has_audio": .bool(info.audio != nil),
@@ -89,8 +108,8 @@ public nonisolated enum VideoConverter: FamilyConverter {
     public static func resource(for job: Job) -> Resource {
         if let delegate = delegate(job.source) { return delegate.resource(for: job) }
         return switch job.target {
-        case .m4a, .wav: .io
-        case .gif: .videoEncode
+        case .m4a, .wav, .srt, .vtt: .io
+        case .gif, .prores: .videoEncode
         default:
             job.quality == .lossless
                 || (job.target != job.source && job.quality == .balanced && job.maxBytes == nil && job.maxDimension == nil)
@@ -359,14 +378,25 @@ public nonisolated enum VideoConverter: FamilyConverter {
         } else {
             properties[AVVideoQualityKey] = small ? 0.4 : 0.55
         }
+        // ProRes takes no compression properties; 3GP gets H.264, at a bit rate since not every H.264 encoder takes a quality.
+        let codec: AVVideoCodecType = job.target == .prores ? .proRes422 : job.target == .threegp ? .h264 : .hevc
+        let codecLabel = codec == .proRes422 ? "prores" : codec == .h264 ? "h264" : "hevc"
+        if codec == .h264, properties[AVVideoQualityKey] != nil {
+            properties[AVVideoQualityKey] = nil
+            properties[AVVideoAverageBitRateKey] = Int(Double(width * height) * fps * (small ? 0.06 : 0.1))
+        }
+        var videoSettings: [String: Any] = [AVVideoCodecKey: codec, AVVideoWidthKey: width, AVVideoHeightKey: height]
+        if codec != .proRes422 { videoSettings[AVVideoCompressionPropertiesKey] = properties }
+        guard writer.canApply(outputSettings: videoSettings, forMediaType: .video) else {
+            throw ConvertError(.unsupportedPair, "This Mac can't encode \(codecLabel) at \(width)×\(height).")
+        }
+        if codec == .proRes422 {
+            // About 147 Mbit/s at 1080p30 for 422 (Apple's ProRes white paper), scaled by pixels and frame rate.
+            estimate = Int64(Double(width * height) * fps * 2.4 / 8 * max(info.duration, 1))
+        }
         try preflight(job, bytes: estimate)
 
-        let videoIn = AVAssetWriterInput(
-            mediaType: .video,
-            outputSettings: [
-                AVVideoCodecKey: AVVideoCodecType.hevc, AVVideoWidthKey: width, AVVideoHeightKey: height,
-                AVVideoCompressionPropertiesKey: properties,
-            ])
+        let videoIn = AVAssetWriterInput(mediaType: .video, outputSettings: videoSettings)
         videoIn.expectsMediaDataInRealTime = false
         videoIn.transform = info.transform
         writer.add(videoIn)
@@ -441,7 +471,7 @@ public nonisolated enum VideoConverter: FamilyConverter {
         }
 
         var details: [String: JSONValue] = [
-            "video_codec": "hevc", "width": .int(Int64(width)), "height": .int(Int64(height)), "fps": .double((fps * 100).rounded() / 100),
+            "video_codec": .string(codecLabel), "width": .int(Int64(width)), "height": .int(Int64(height)), "fps": .double((fps * 100).rounded() / 100),
             "hardware": true, "frames": .int(Int64(frames)),
             "estimated_s": .double((estimatedSeconds(duration: duration, fps: fps, width: width, height: height) * 10).rounded() / 10),
         ]
@@ -622,6 +652,7 @@ public nonisolated enum VideoConverter: FamilyConverter {
         switch format {
         case .mp4: .mp4
         case .m4v: .m4v
+        case .threegp: .mobile3GPP
         case .m4a: .m4a
         case .wav: .wav
         default: .mov

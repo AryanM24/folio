@@ -76,10 +76,38 @@ struct VideoConverterTests {
     @Test("Targets: containers, extract audio, GIF; lossless only for container changes and audio")
     func targets() {
         let mov = VideoConverter.targets(from: .mov)
-        #expect(Set(mov.map(\.to)) == [.mov, .mp4, .m4v, .m4a, .wav, .gif])
+        #expect(Set(mov.map(\.to)) == [.mov, .mp4, .m4v, .threegp, .prores, .m4a, .wav, .gif, .srt, .vtt])
         #expect(mov.first { $0.to == .mp4 }?.losslessAvailable == true)
         #expect(mov.first { $0.to == .mov }?.losslessAvailable == false)
         #expect(mov.first { $0.to == .gif }?.losslessAvailable == false)
+    }
+
+    @Test("Native sources (ts, mpg, 3gp, dv) convert out; only 3gp is also written")
+    func nativeSources() {
+        for source in [Format.ts, .mpg, .threegp, .dv] {
+            let targets = VideoConverter.targets(from: source).map(\.to)
+            #expect(targets.contains(.mp4) && targets.contains(.mov) && targets.contains(.prores), "\(source)")
+            #expect(targets.contains(source) == (source == .threegp), "\(source) in place")
+        }
+        #expect(Format.detect(URL(fileURLWithPath: "/x/clip.m2ts")) == .ts)
+        #expect(VideoConverter.fileType(.threegp) == .mobile3GPP)
+    }
+
+    @Test("mov → ProRes 422, and mov → 3gp as H.264")
+    func proresAnd3GP() async throws {
+        let dir = try Fixture.folder()
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let mov = dir.appending(path: "clip.mov")
+        try await Fixture.clip(mov, seconds: 1)
+        let prores = await Engine.run(ConvertRequest(inputs: [mov], target: .prores, verify: true)).results[0]
+        #expect(prores.status == .ok, "\(String(describing: prores.error))")
+        #expect(prores.details["video_codec"] == "prores")
+        #expect(prores.verification?.passed == true)
+        #expect(VideoConverter.resource(for: job(mov, .prores)) == .videoEncode)
+
+        let phone = await Engine.run(ConvertRequest(inputs: [mov], target: .threegp, quality: .small)).results[0]
+        #expect(phone.status == .ok, "\(String(describing: phone.error))")
+        #expect(phone.details["video_codec"] == "h264")
     }
 
     @Test("mov → mp4 remuxes losslessly, verified by hashing every sample")
