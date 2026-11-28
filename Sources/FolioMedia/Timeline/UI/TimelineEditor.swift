@@ -13,8 +13,8 @@ struct EditorActivity: Identifiable {
     var task: Task<Void, Never>?
 }
 
-/// What a recording would capture. Capture (voice-over, screen and camera) ships in a later
-/// package; until it sets `TimelineEditor.onRecord`, the Record menu items stay disabled.
+/// What a recording captures. `Timeline/Capture` sets `TimelineEditor.onRecord`; until it's
+/// set (as in tests), the Record menu items stay disabled.
 enum RecordingKind: String, CaseIterable, Sendable {
     case voiceOver, screen, camera
 
@@ -71,7 +71,7 @@ final class TimelineEditor {
     /// Off in tests: no player item is built after edits.
     var livePreview = true
     /// The hook capture plugs into: called with what to record and the playhead, where the
-    /// recording should land. `nil` until capture ships, which disables the Record menu.
+    /// recording should land. `nil` disables the Record menu.
     var onRecord: ((RecordingKind, Time) -> Void)?
     weak var window: NSWindow?
 

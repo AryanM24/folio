@@ -68,14 +68,9 @@ public struct TimelineCommands: Commands {
         Button("Import Media…") { editor?.chooseMedia() }
             .keyboardShortcut("i")
         Menu("Record") {
-            // Capture ships in a later update; it sets `TimelineEditor.onRecord`.
             ForEach(RecordingKind.allCases, id: \.self) { kind in
                 Button(kind.title) { editor?.record(kind) }
                     .disabled(editor?.onRecord == nil)
-            }
-            if editor?.onRecord == nil {
-                Divider()
-                Text("Recording is coming in a later update")
             }
         }
         Button("Export…") { editor?.showsExport = true }

@@ -259,7 +259,7 @@ extension TimelineEditor {
 
     // MARK: Recording
 
-    /// The Record menu. Capture isn’t built yet: the items stay disabled until `onRecord` is set.
+    /// The Record menu: opens the record panel (`Timeline/Capture`) for this window.
     func record(_ kind: RecordingKind) {
         guard let onRecord else { return NSSound.beep() }
         onRecord(kind, playhead)
