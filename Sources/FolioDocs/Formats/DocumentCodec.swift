@@ -34,6 +34,8 @@ public nonisolated enum DocumentCodec {
             return (NSMutableAttributedString(attributedString: Markdown.attributedString(from: decode(data))), [:])
         case .txt:
             return (NSMutableAttributedString(string: decode(data), attributes: TextStyle.body.attributes()), [:])
+        case .epub:
+            throw FolioError("EPUB books open through the converter: convert the book to read it here.")
         case .pdf:
             throw FolioError("PDFs open in Folio's PDF editor. To get the text, open the PDF and copy it.")
         default:
@@ -50,6 +52,7 @@ public nonisolated enum DocumentCodec {
             }
             let mutable = NSMutableAttributedString(attributedString: text)
             if format == .docx { DocxStyles.apply(docx: data, to: mutable) }
+            if format == .html || format == .webarchive { stripTextMarkers(mutable) }
             ListFormatting.normalizeImportedLists(in: mutable)
             return (mutable, attributes as? Attributes ?? [:])
         }
@@ -82,6 +85,8 @@ public nonisolated enum DocumentCodec {
             return Data(Markdown.string(from: text).utf8)
         case .txt:
             return Data(plainText(text).utf8)
+        case .epub:
+            return try EPUB.data(from: text, title: attributes[.title] as? String ?? "Untitled")
         case .pdf, .rtfd:
             throw FolioError("\(format.title) can't be written as a single file here.")
         default:
@@ -113,6 +118,22 @@ public nonisolated enum DocumentCodec {
             out += line
         }
         return out
+    }
+
+    /// The WebKit importer writes "\t•\t" into each list item even where the system draws
+    /// markers itself (macOS 26), which doubles them; this removes the text copy.
+    static func stripTextMarkers(_ text: NSMutableAttributedString) {
+        guard !ListFormatting.markersInContent else { return }
+        let ns = text.string as NSString
+        var ranges: [NSRange] = []
+        ns.enumerateSubstrings(in: NSRange(location: 0, length: ns.length), options: [.byParagraphs, .substringNotRequired]) {
+            _, range, _, _ in ranges.append(range)
+        }
+        for range in ranges.reversed() where range.length > 0 {
+            let style = text.attribute(.paragraphStyle, at: range.location, effectiveRange: nil) as? NSParagraphStyle
+            let n = ListFormatting.markerLength(in: text.string as NSString, at: range.location, isList: !(style?.textLists.isEmpty ?? true))
+            if n > 0 { text.deleteCharacters(in: NSRange(location: range.location, length: n)) }
+        }
     }
 
     /// UTF-8 when valid, otherwise Windows Latin 1 (what most legacy .txt files are).
