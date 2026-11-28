@@ -55,7 +55,7 @@ What's kept: SRT and VTT keep every number, timing, cue identifier and header; e
 
 ## Tables from scans
 
-`DocumentTables` runs Vision's `RecognizeDocumentsRequest` (macOS 26) on an image or each PDF page rendered at 200 dpi. Tables become grids (a merged cell's text goes in its top-left slot) and are written through FolioSheets' codecs: one sheet per table in xlsx, or stacked with a blank row between in CSV. Numbers stay numbers; anything that would read as a formula is kept as text. The same reader turns scanned PDFs into Markdown for `folio_extract`: headings, paragraphs, lists and GitHub tables in reading order. Before macOS 26 the tool says it needs macOS 26, and `folio_extract` falls back to plain OCR text.
+`DocumentTables` runs Vision's `RecognizeDocumentsRequest` (macOS 26) on an image or each PDF page rendered at 200 dpi. Tables become grids (a merged cell's text goes in its top-left slot) and are written through FolioSheets' codecs: one sheet per table in xlsx, or stacked with a blank row between in CSV. Numbers stay numbers, negative ones included. Scanned text is untrusted, so any cell starting with `=`, `+`, `-`, `@`, a tab or a carriage return (other than a plain number) gets an apostrophe in CSV and is stored as text in xlsx, and can't open as a live formula (`TableSheet.defused` in FolioSheets). The same reader turns scanned PDFs into Markdown for `folio_extract`: headings, paragraphs, lists and GitHub tables in reading order. Before macOS 26 the tool says it needs macOS 26, and `folio_extract` falls back to plain OCR text.
 
 ## Video upscaling
 

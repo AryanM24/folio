@@ -93,8 +93,9 @@ public nonisolated enum DocumentTables {
 
     static func workbookData(_ tables: [[[String]]], csv: Bool) throws -> Data {
         if csv {
+            // Scanned text is untrusted: no cell may open as a live formula.
             let rows = tables.enumerated().flatMap { index, table in (index > 0 ? [[]] : []) + table }
-            return Data(CSVCodec.write(rows: rows).utf8)
+            return Data(CSVCodec.write(rows: rows.map { $0.map(TableSheet.defused) }).utf8)
         }
         let sheets = tables.enumerated().map { index, rows in
             // Numbers stay numbers; anything that would read as a formula stays text.
@@ -103,9 +104,11 @@ public nonisolated enum DocumentTables {
         return try SpreadsheetFormat.xlsx.write(Workbook(sheets: sheets), values: [:])
     }
 
-    /// OCR text as a cell input: kept as typed, except that "=…" and "'…" are forced to text.
+    /// OCR text as a cell input: kept as typed, except that formula-like starts (`TableSheet.defused`)
+    /// and a leading apostrophe are forced to text. Plain numbers, negative ones included, stay numbers.
     static func cellInput(_ text: String) -> String {
-        text.hasPrefix("=") || text.hasPrefix("'") ? TableSheet.text(text) : text
+        let safe = TableSheet.defused(text)
+        return safe != text ? safe : text.hasPrefix("'") ? TableSheet.text(text) : text
     }
 
     // MARK: Markdown

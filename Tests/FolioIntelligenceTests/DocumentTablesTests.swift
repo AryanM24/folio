@@ -60,6 +60,29 @@ struct DocumentTablesTests {
         #expect(csv.components(separatedBy: .newlines).filter { !$0.isEmpty } == ["a,b", "c"])
     }
 
+    /// Scanned text is untrusted: nothing in it may open as a live formula (CSV injection), but
+    /// signed amounts stay numbers.
+    @Test func scannedCellsNeverBecomeFormulas() throws {
+        let attack = ["=1+1", "@SUM(A1)", "-12.5", "+cmd|' /C calc'!A0", "+3", "\tx", "plain"]
+        #expect(attack.map(TableSheet.defused) == ["'=1+1", "'@SUM(A1)", "-12.5", "'+cmd|' /C calc'!A0", "+3", "'\tx", "plain"])
+
+        let csv = String(decoding: try DocumentTables.workbookData([[attack]], csv: true), as: UTF8.self)
+        let cells = CSVCodec.rows(csv, delimiter: UInt8(ascii: ","))[0]
+        #expect(cells == ["'=1+1", "'@SUM(A1)", "-12.5", "'+cmd|' /C calc'!A0", "+3", "'\tx", "plain"])
+
+        let sheet = try SpreadsheetFormat.xlsx.read(try DocumentTables.workbookData([[attack]], csv: false)).sheets[0]
+        for (c, text) in attack.enumerated() {
+            let input = sheet[CellRef(row: 0, col: c)]
+            if ["-12.5", "+3", "plain"].contains(text) {
+                #expect(input == text || Double(input) == Double(text))  // "+3" is saved as the number 3
+            } else {
+                #expect(!input.hasPrefix("="), "\(text) became a formula")
+                #expect(input.hasPrefix("'") || CellValue.literal(input) == .text(input), "\(text) isn't text")
+            }
+        }
+        #expect(sheet[CellRef(row: 0, col: 2)] == "-12.5")
+    }
+
     @Test(.enabled(if: DocumentTables.isAvailable, "needs macOS 26"), .timeLimit(.minutes(2)))
     func readsAPrintedTable() async throws {
         let page = try await DocumentTables.read(Self.tableImage())
