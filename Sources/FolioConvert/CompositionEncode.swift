@@ -300,9 +300,11 @@ public nonisolated enum CompositionEncoder {
                 return frames
             }
         } onCancel: {
-            cancel.value.cancelReading()
+            // Nothing here: the pumps stop themselves on cancellation. Cancelling the reader from this
+            // thread while a pump is inside copyNextSampleBuffer crashes in CoreMedia.
         }
         if Task.isCancelled {
+            reader.cancelReading()
             writer.cancelWriting()
             throw CancellationError()
         }
@@ -410,9 +412,11 @@ extension CompositionEncoder {
                 }
             }
         } onCancel: {
-            cancel.value.cancelReading()
+            // Nothing here: the pumps stop themselves on cancellation. Cancelling the reader from this
+            // thread while a pump is inside copyNextSampleBuffer crashes in CoreMedia.
         }
         if Task.isCancelled {
+            reader.cancelReading()
             writer.cancelWriting()
             throw CancellationError()
         }

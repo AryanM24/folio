@@ -452,9 +452,11 @@ public nonisolated enum VideoConverter: FamilyConverter {
                 return frames
             }
         } onCancel: {
-            cancel.value.cancelReading()
+            // Nothing here: the pumps stop themselves on cancellation. Cancelling the reader from this
+            // thread while a pump is inside copyNextSampleBuffer crashes in CoreMedia.
         }
         if Task.isCancelled {
+            reader.cancelReading()
             writer.cancelWriting()
             throw CancellationError()
         }
@@ -544,24 +546,28 @@ public nonisolated enum VideoConverter: FamilyConverter {
                 try? await Task.sleep(for: .milliseconds(100))
             }
         }
-        await withCheckedContinuation { (done: CheckedContinuation<Void, Never>) in
-            state.wait(done)
-            io.value.1.requestMediaDataWhenReady(on: queue) {
-                let (output, input) = io.value
-                while !state.finished, input.isReadyForMoreMediaData {
-                    guard let buffer = output.copyNextSampleBuffer() else {
-                        input.markAsFinished()
-                        state.finish()
-                        return
+        await withTaskCancellationHandler {
+            await withCheckedContinuation { (done: CheckedContinuation<Void, Never>) in
+                state.wait(done)
+                io.value.1.requestMediaDataWhenReady(on: queue) {
+                    let (output, input) = io.value
+                    while !state.finished, input.isReadyForMoreMediaData {
+                        guard let buffer = output.copyNextSampleBuffer() else {
+                            input.markAsFinished()
+                            state.finish()
+                            return
+                        }
+                        guard keep(buffer, state) else { continue }
+                        guard input.append(buffer) else {
+                            state.finish()  // the writer failed; the caller reads its error
+                            return
+                        }
+                        state.appended += 1
                     }
-                    guard keep(buffer, state) else { continue }
-                    guard input.append(buffer) else {
-                        state.finish()  // the writer failed; the caller reads its error
-                        return
-                    }
-                    state.appended += 1
                 }
             }
+        } onCancel: {
+            state.finish()
         }
         watchdog.cancel()
         // The watchdog can finish the pump while a callback is still reading on `queue`; wait for it,
