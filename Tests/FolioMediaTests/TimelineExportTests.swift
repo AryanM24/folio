@@ -66,6 +66,11 @@ struct TimelineExportTests {
         #expect(ass.hasPrefix("[Script Info]\nScriptType: v4.00+\nPlayResX: 1920\nPlayResY: 1080"))
         #expect(ass.contains("Style: Default,Helvetica,54,"))
         #expect(ass.contains("Dialogue: 0,0:00:01.50,0:00:02.25,Default,,0,0,0,,One\\NTwo"))
+        // A comma in the font name would shift every later Style field.
+        var style = CaptionStyle()
+        style.text.fontName = "Evil, Font"
+        let styled = CaptionFiles.ass([cue(0, 1000, "x")], canvas: CanvasSize(width: 1920, height: 1080), style: style)
+        #expect(styled.contains("Style: Default,Evil Font,54,"))
     }
 
     @Test func projectGivesSubtitlesAndChapters() throws {

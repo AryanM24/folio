@@ -96,4 +96,54 @@ struct FontConverterTests {
         let face = FontConverter.Face(flavor: 0x0001_0000, tables: ["name": Data()])
         #expect(throws: ConvertError.self) { try FontConverter.woff2(face) }
     }
+
+    /// A collection of `count` faces that all point at one table directory built from `face`.
+    func collection(of face: FontConverter.Face, count: Int) -> Data {
+        let tags = face.tables.keys.sorted()
+        let directory = 12 + count * 4
+        var out = Data("ttcf".utf8)
+        out.append(be: 0x0001_0000)
+        out.append(be: UInt32(count))
+        for _ in 0..<count { out.append(be: UInt32(directory)) }
+        out.append(be: face.flavor)
+        out.append(be16: UInt16(tags.count))
+        out.append(contentsOf: [UInt8](repeating: 0, count: 6))
+        var offset = directory + 12 + tags.count * 16
+        for tag in tags {
+            let table = face.tables[tag]!
+            out.append(be: FontConverter.tagValue(tag))
+            out.append(be: 0)
+            out.append(be: UInt32(offset))
+            out.append(be: UInt32(table.count))
+            offset += FontConverter.padded(table).count
+        }
+        for tag in tags { out.append(FontConverter.padded(face.tables[tag]!)) }
+        return out
+    }
+
+    @Test("Faces with the same PostScript name get their own files, and share their tables in memory")
+    func duplicateNames() async throws {
+        let folder = try scratchFolder()
+        let arial = try FontConverter.read(Self.arial, as: .ttf)[0]
+        let ttc = folder.appending(path: "twins.ttc")
+        try collection(of: arial, count: 3).write(to: ttc)
+        let faces = try FontConverter.read(ttc, as: .ttc)
+        let glyf = faces.map { $0.tables["glyf"]!.withUnsafeBytes { Int(bitPattern: $0.baseAddress) } }
+        #expect(Set(glyf).count == 1)
+        let result = await convert(ttc, to: .ttf, into: folder.appending(path: "out"))
+        #expect(result.status == .ok, "\(String(describing: result.error))")
+        let files = try FileManager.default.contentsOfDirectory(atPath: try output(result).path).sorted()
+        #expect(files == ["ArialMT 2.ttf", "ArialMT 3.ttf", "ArialMT.ttf"])
+    }
+
+    @Test("A collection whose faces repeat one big table is refused before it's written out")
+    func amplifiedCollection() async throws {
+        let folder = try scratchFolder()
+        let face = FontConverter.Face(flavor: 0x0001_0000, tables: ["glyf": Data(count: 2 << 20), "maxp": Data(count: 6)])
+        let ttc = folder.appending(path: "bomb.ttc")
+        try collection(of: face, count: 999).write(to: ttc)
+        #expect(throws: ConvertError.self) { try FontConverter.read(ttc, as: .ttc) }
+        let result = await convert(ttc, to: .ttf, into: folder.appending(path: "out"))
+        #expect(result.error?.code == .tooLarge)
+    }
 }
