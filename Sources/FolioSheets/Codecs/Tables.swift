@@ -9,6 +9,17 @@ public nonisolated enum TableSheet {
         return "'" + s
     }
 
+    /// Untrusted text (OCR, scraped tables) made safe to open in Excel or Numbers: a leading `=`, `+`,
+    /// `-`, `@`, tab or CR gets an apostrophe, so it can't run as a formula (CSV injection). Plain
+    /// numbers such as "-12.5" or "+3" are left alone so amounts stay numbers. In a cell input the
+    /// apostrophe marks text; in a CSV it is written literally, which is what spreadsheet apps expect.
+    /// Not applied to a person's own CSV on save, which must keep exactly what they typed.
+    public static func defused(_ s: String) -> String {
+        guard let first = s.unicodeScalars.first, "=+-@\t\r".unicodeScalars.contains(first) else { return s }
+        if first != "=", first != "@", s.wholeMatch(of: /[+-]\d+([.,]\d+)*/) != nil { return s }
+        return "'" + s
+    }
+
     public static func number(_ n: Double) -> String { n.isFinite ? CellValue.plainNumberText(n) : text(String(n)) }
 
     /// A sheet from rows of cell inputs; row 0 is usually the header.
