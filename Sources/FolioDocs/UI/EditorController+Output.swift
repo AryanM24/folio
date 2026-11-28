@@ -7,7 +7,7 @@ nonisolated private let log = Log.make("Docs")
 /// Export, Print and the system panels the editor opens.
 extension DocumentEditorController {
     /// File name without extension, for export suggestions.
-    private var baseName: String {
+    var baseName: String {
         let window = textView?.window
         return window?.representedURL?.deletingPathExtension().lastPathComponent
             ?? window?.title.split(separator: ".").first.map(String.init)

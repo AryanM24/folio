@@ -11,6 +11,8 @@ Code: `Sources/FolioIntelligence/`. The editors show its panels (`Sources/FolioP
 | Summary, key points, dates, people, amounts | PDF and document toolbar › Summary | macOS 26 and Apple Intelligence turned on |
 | Ask about this document | Summary panel | macOS 26 and Apple Intelligence |
 | Suggest names | Batch rename sheet (`SmartNames.suggestNames(for:)`) | macOS 26 and Apple Intelligence |
+| Translate a document or PDF | PDF and document toolbar › Translate | macOS 15 or later; the system offers to download a language |
+| Translate files (documents, PDFs, SRT, VTT, text, Markdown) | Tools › Translate, `docs.translate` | macOS 26, with the languages already downloaded |
 
 When something can't run, the panel says why in one sentence ("Turn on Apple Intelligence in System Settings to use this.") instead of hiding the button. Agents get a stable error code: `UNAVAILABLE` or `LANGUAGE_NOT_INSTALLED`, with a hint.
 
@@ -38,6 +40,15 @@ let provider: (([URL]) async throws -> [URL: String])? =
 ```
 
 `suggestNames(for:)` reads up to 2,500 characters of each file (a PDF's text layer or OCR of its first pages, a document's text, a text file, or the text in an image), asks for a `SuggestedName`, and returns a base name per file: no extension, no `/` or `:`, underscores turned into spaces, at most 80 characters. Files with nothing readable, or that the model declines, are left out of the dictionary, so the sheet keeps their current name. It throws `IntelligenceError` (`.unavailable`) when the model can't run, and stops on cancellation. `SmartNames.unavailableReason` is the tooltip for a disabled button.
+
+## Translation
+
+`Translator` uses Apple's Translation framework. The source language is detected with `NLLanguageRecognizer`.
+
+- **In the editors** the Translate panel uses SwiftUI's `.translationTask`, which works on macOS 15 and shows the system's download prompt when a language is missing. It saves a copy as DOCX.
+- **Tools and agents** have no window for that prompt, so they need macOS 26's `TranslationSession(installedSource:target:)`. When the languages aren't downloaded yet they fail with `LANGUAGE_NOT_INSTALLED` and a hint: download them in System Settings › General › Language & Region › Translation Languages, or translate once in the editor.
+
+What's kept: SRT and VTT keep every number, timing, cue identifier and header; each cue's text is translated as one line. Text and Markdown keep heading, list and quote markers. Documents are translated paragraph by paragraph and keep each paragraph's style (headings, lists, alignment, fonts); formatting inside a paragraph, such as one bold word, isn't kept, because translating runs separately breaks sentences. RTF stays RTF; DOCX, DOC, ODT and PDFs become DOCX. Laying translated text back into a PDF's layout isn't attempted. Output is "Name (French).ext" next to the input.
 
 ## Concurrency
 

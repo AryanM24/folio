@@ -230,6 +230,10 @@ public nonisolated struct ConvertError: Error, Codable, Sendable, LocalizedError
         case tooLarge = "TOO_LARGE"
         case verificationFailed = "VERIFICATION_FAILED"
         case cancelled = "CANCELLED"
+        /// An on-device model or macOS 26 API isn't available here (FolioIntelligence).
+        case unavailable = "UNAVAILABLE"
+        /// A translation language isn't downloaded; the hint says where to get it.
+        case languageNotInstalled = "LANGUAGE_NOT_INSTALLED"
         case `internal` = "INTERNAL"
     }
 
