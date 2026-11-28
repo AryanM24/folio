@@ -130,6 +130,23 @@ import Testing
     }
 }
 
+@Suite struct LazyFrameTests {
+    @Test func framesDecodeOnDemandAndStreamThroughTheEncoder() throws {
+        let frames = [0.0, 1.0].map { _ in AnimatedImage.Frame(image: TestImages.cgImage(width: 40, height: 30), delay: 0.25) }
+        let gif = try AnimatedImage(frames: frames, loopCount: 0).encoded(as: .gif)
+        let read = try AnimatedImage(data: gif)
+        #expect(try read.frames.count == 2 && read.frames[1].decoded().width == 40)
+        var seen = 0
+        let halved = try read.encoded(as: .gif) { image in
+            seen += 1
+            return image.cropping(to: CGRect(x: 0, y: 0, width: 20, height: 15))!
+        }
+        #expect(seen == 2)
+        let back = try AnimatedImage(data: halved)
+        #expect(back.frames.count == 2 && back.frames[0].image.width == 20 && abs(back.frames[1].delay - 0.25) < 0.01)
+    }
+}
+
 @Suite struct CanvasSizeTests {
     let source = try! SourceImage(data: TestImages.data(.png))
 
