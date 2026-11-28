@@ -118,6 +118,18 @@ import Testing
     }
 }
 
+@Suite struct SVGSizeTests {
+    @Test func svgKeepsItsDocumentToRedrawAtAnotherSize() throws {
+        let svg = Data(
+            #"<svg xmlns="http://www.w3.org/2000/svg" width="200" height="100"><rect width="200" height="100" fill="red"/></svg>"#.utf8)
+        let first = try SourceImage(data: svg)
+        #expect(first.svgData == svg && first.pixelSize == CGSize(width: 2048, height: 1024))
+        let again = try SourceImage(data: first.svgData!, svgLongEdge: 512)
+        #expect(again.pixelSize == CGSize(width: 512, height: 256) && again.type == .svg)
+        #expect(try SourceImage(data: TestImages.data(.png)).svgData == nil)
+    }
+}
+
 @Suite struct CanvasSizeTests {
     let source = try! SourceImage(data: TestImages.data(.png))
 

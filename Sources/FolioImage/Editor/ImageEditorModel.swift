@@ -159,6 +159,8 @@ final class ImageEditorModel {
     var perspectiveDraft: Quad?
     /// Image › Canvas Size… is open.
     var showingCanvasSize = false
+    /// The "Open SVG at N px" sheet is open.
+    var showingSVGSize = false
 
     // 0.3 tools. Each work package keeps its editing state in its own class (extensions
     // can't add stored properties), declared next to its commands.

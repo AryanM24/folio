@@ -43,6 +43,7 @@ public struct ImageCommands: Commands {
         Divider()
         Button("Image Size…") { editor?.tool = .crop }.keyboardShortcut("i", modifiers: [.command, .option])
         Button("Canvas Size…") { editor?.showingCanvasSize = true }
+        Button("SVG Size…") { editor?.showingSVGSize = true }.disabled(editor?.canResizeSVG != true)
         Button("Trim Transparent Edges") { editor?.trimTransparentEdges() }
         Button("Rotate Left") { editor?.rotateLeft() }.keyboardShortcut("l")
         Button("Rotate Right") { editor?.rotateRight() }.keyboardShortcut("r")
