@@ -53,6 +53,7 @@ public struct ImageEditorView: View {
                 model.applyDemoStateIfRequested()
             #endif
         }
+        .sheet(isPresented: Bindable(model).showingCanvasSize) { CanvasSizeSheet(model: model) }
         .onChange(of: undoManager) { model.undoManager = undoManager }
         .onChange(of: displayScale) { model.backingScale = displayScale }
         .task {

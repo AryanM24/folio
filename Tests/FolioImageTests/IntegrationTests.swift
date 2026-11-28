@@ -56,6 +56,42 @@ import Testing
     }
 }
 
+@Suite struct CanvasSizeTests {
+    let source = try! SourceImage(data: TestImages.data(.png))
+
+    @Test func growingAddsTransparentSpaceAtTheAnchor() throws {
+        var recipe = EditRecipe()
+        recipe.applyCanvasSize(width: 600, height: 300, anchor: .zero, sourceSize: source.pixelSize)
+        #expect(recipe.canvasMargins == CanvasMargins(right: 200))
+        let out = try RenderPipeline.render(source, recipe: recipe, final: true)
+        #expect(out.width == 600 && out.height == 300)
+        #expect(TestImages.pixel(out, x: 500, y: 150).a == 0)
+        #expect(TestImages.pixel(out, x: 10, y: 10).r > 245, "the picture stays at the top left")
+        recipe.rotateClockwise()
+        #expect(recipe.canvasMargins == CanvasMargins(bottom: 200), "margins turn with the picture")
+    }
+
+    @Test func shrinkingCropsAndKeepsResizeScale() throws {
+        var recipe = EditRecipe()
+        recipe.resize = PixelSize(width: 200, height: 150)
+        recipe.applyCanvasSize(width: 200, height: 150, anchor: .zero, sourceSize: source.pixelSize)
+        #expect(recipe.canvasMargins == nil)
+        #expect(recipe.resize == PixelSize(width: 100, height: 75))
+        recipe.resize = nil
+        let out = try RenderPipeline.render(source, recipe: recipe, final: true)
+        #expect(out.width == 200 && out.height == 150)
+        #expect(TestImages.mean(out).b > 245, "the white top-left quarter")
+    }
+
+    @Test func straightenedPicturesKeepClearMargins() throws {
+        var recipe = EditRecipe()
+        recipe.straighten = 10
+        recipe.applyCanvasSize(width: 500, height: 300, anchor: CGPoint(x: 1, y: 0.5), sourceSize: source.pixelSize)
+        let out = try RenderPipeline.render(source, recipe: recipe, final: true)
+        #expect(out.width == 500 && TestImages.pixel(out, x: 20, y: 150).a == 0)
+    }
+}
+
 @Suite struct PerspectiveTests {
     let source = try! SourceImage(data: TestImages.data(.png))
 
