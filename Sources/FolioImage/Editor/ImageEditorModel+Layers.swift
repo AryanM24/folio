@@ -10,6 +10,8 @@ import UniformTypeIdentifiers
 @Observable
 final class LayerEditingState {
     var selectedID: UUID?
+    /// Groups folded shut in the Layers panel.
+    var collapsed: Set<UUID> = []
 }
 
 // Each command is one undo step through `commit(_:_:)`. Commands find layers at any
@@ -172,6 +174,27 @@ extension ImageEditorModel {
             let at = destination - source.filter { $0 < destination }.count
             rest.insert(contentsOf: moving, at: min(max(0, at), rest.count))
             recipe.layers = rest
+        }
+    }
+
+    /// Move the layer with `id` to sit just above `anchor`, in whatever group holds the
+    /// anchor, or to the bottom of the stack when `anchor` is `nil`. It stays where it is
+    /// on the canvas: its transform is re-expressed in the new group's space.
+    func moveLayer(_ id: UUID, above anchor: UUID?) {
+        guard id != anchor, let moving = recipe.layers.layer(id) else { return }
+        if let anchor, [moving].layer(anchor) != nil { return }  // not into itself
+        commit("Move Layer") { recipe in
+            guard let world = recipe.layers.transformChain(to: id) else { return }
+            recipe.layers.withParent(of: id) { list, index in list.remove(at: index) }
+            var layer = moving
+            guard let anchor, let target = recipe.layers.layer(anchor), let chain = recipe.layers.transformChain(to: anchor) else {
+                layer.transform = world
+                recipe.layers.insert(layer, at: 0)
+                return
+            }
+            let parents = target.transform.inverted().concatenating(chain)
+            layer.transform = world.concatenating(parents.inverted())
+            recipe.layers.withParent(of: anchor) { list, index in list.insert(layer, at: index + 1) }
         }
     }
 
