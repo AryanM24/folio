@@ -7,7 +7,7 @@ import json, sys
 
 FAMILIES = [
     ("pdf", "PDF", "pdf ai"),
-    ("document", "Documents, ebooks and mail", "docx doc rtf odt html md txt rtfd webarchive epub eml mbox pptx"),
+    ("document", "Documents, ebooks and mail", "docx doc rtf odt html md txt rtfd webarchive epub eml mbox pptx pages key numbers"),
     ("spreadsheet", "Spreadsheets and data", "xlsx xls ods csv tsv json jsonl sqlite ics vcf gpx kml geojson plist xml toml json5"),
     ("image", "Images", "png jpeg heic avif tiff gif bmp jp2 webp jxl raw psd ico icns exr hdr tga pbm apng heics svg dds eps"),
     ("audio", "Audio", "m4a alac flac wav aiff mp3 ogg opus caf aac ac3 w64 m4b mid"),
