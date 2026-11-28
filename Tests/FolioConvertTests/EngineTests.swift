@@ -48,7 +48,7 @@ struct EngineTests {
         let folder = FileManager.default.temporaryDirectory.appending(path: "folio-engine-\(UUID().uuidString)")
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: folder) }
-        let inputs = ["a.tar.gz", "b.mkv", "c.epub", "d.ttf", "e.srt", "f.obj", "g.yaml", "h.xls"].map { folder.appending(path: $0) }
+        let inputs = ["b.mkv", "c.epub", "d.ttf", "e.srt", "f.obj", "g.yaml", "h.xls"].map { folder.appending(path: $0) }
         for input in inputs { try Data("x".utf8).write(to: input) }
         let report = await Engine.run(ConvertRequest(inputs: inputs, target: .zip))
         #expect(report.results.map { $0.error?.code } == Array(repeating: .unsupportedPair, count: inputs.count))

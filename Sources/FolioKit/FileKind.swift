@@ -14,7 +14,7 @@ public nonisolated enum FileKind: String, CaseIterable, Identifiable, Sendable {
     case media
     /// Zip, tar, 7z, rar, iso…: browsed and extracted, never edited.
     case archive
-    /// Read-only Quick Look for files Folio can't edit: iWork, PowerPoint, fonts, 3D, Illustrator, EPS.
+    /// Read-only Quick Look for files Folio can’t edit: iWork, PowerPoint, fonts, 3D, EPS.
     case preview
 
     public var id: String { rawValue }
@@ -51,7 +51,7 @@ public nonisolated enum FileKind: String, CaseIterable, Identifiable, Sendable {
     /// default for new, untitled documents (File › New).
     public var readableTypes: [UTType] {
         switch self {
-        case .pdf: [.pdf]
+        case .pdf: [.pdf, .illustrator]  // Illustrator files with PDF compatibility (the default) open as PDFs
         case .document: [.docx, .rtf, .rtfd, .odt, .html, .webArchive, .doc, .epub, .eml, .mbox]
         case .spreadsheet: [.xlsx, .commaSeparatedText, .tabSeparatedText, .ods, .xls, .sqlite, .ics, .vCard]
         case .image:
@@ -69,7 +69,7 @@ public nonisolated enum FileKind: String, CaseIterable, Identifiable, Sendable {
         case .preview:
             [
                 .pages, .pagesPackage, .numbers, .numbersPackage, .keynote, .keynotePackage, .pptx, .ppt, .odp, .font, .usdz, .usd,
-                .obj, .stl, .ply, .illustrator, .eps,
+                .obj, .stl, .ply, .eps,
             ]
         }
     }

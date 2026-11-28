@@ -19,7 +19,7 @@ struct FileKindTests {
             ("song.ogg", .media), ("clip.webm", .media), ("captions.vtt", .code), ("map.geojson", .code),
             ("files.zip", .archive), ("logs.tgz", .archive), ("disk.iso", .archive), ("src.7z", .archive),
             ("deck.pptx", .preview), ("report.pages", .preview), ("font.ttf", .preview), ("scene.usda", .preview),
-            ("part.stl", .preview), ("logo.ai", .preview), ("figure.eps", .preview),
+            ("part.stl", .preview), ("logo.ai", .pdf), ("figure.eps", .preview),
         ])
     func mapsExtension(name: String, expected: FileKind) {
         let type = UTType(filenameExtension: (name as NSString).pathExtension)!

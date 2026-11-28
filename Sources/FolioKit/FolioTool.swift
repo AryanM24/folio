@@ -64,7 +64,8 @@ public nonisolated struct FolioTool: Identifiable, Sendable {
     }
 
     public func accepts(_ url: URL) -> Bool {
-        guard let type = UTType(filenameExtension: url.pathExtension) else { return false }
+        // A folder has no extension; it is still an item (archive.create packs folders).
+        guard let type = UTType(filenameExtension: url.pathExtension) ?? (url.hasDirectoryPath ? .folder : nil) else { return false }
         return inputTypes.contains { type.conforms(to: $0) }
     }
 }
