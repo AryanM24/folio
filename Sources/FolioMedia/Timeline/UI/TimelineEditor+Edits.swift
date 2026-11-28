@@ -248,6 +248,46 @@ extension TimelineEditor {
         }
     }
 
+    /// Files dragged onto the timeline (from the bin or Finder) land at `time`. Files already
+    /// in the project are reused; others are imported first.
+    func drop(_ urls: [URL], at time: Time, track: Int?) async {
+        var sources: [MediaSource] = []
+        var imported: [MediaSource] = []
+        for url in urls {
+            // A missing file isn't reused: importing it fails and says so, like the bin's + button refusing it.
+            if let known = project.sources.first(where: { $0.path == url.path(percentEncoded: false) }), known.resolve() != .missing {
+                sources.append(known)
+                continue
+            }
+            do {
+                let source = try await MediaImport.source(for: url)
+                sources.append(source)
+                imported.append(source)
+            } catch {
+                report(error, title: "Couldn’t import “\(url.lastPathComponent)”")
+            }
+        }
+        place(sources, adding: imported, at: time, track: track)
+    }
+
+    /// Inserts `sources` end to end at `time`, pushing later clips along, as one undo step.
+    /// Each goes on track index `track` when it suits it (pictures on a visual track, sound
+    /// on audio), otherwise where `place(_:)` would put it. `imported` join the bin.
+    func place(_ sources: [MediaSource], adding imported: [MediaSource] = [], at time: Time, track: Int?) {
+        guard !sources.isEmpty else { return }
+        perform(sources.count == 1 ? "Add Clip" : "Add Clips") { p in
+            p.sources += imported
+            var at = time
+            for source in sources {
+                let fits = track.map { p.tracks.indices.contains($0) && p.tracks[$0].kind.isVisual == (source.kind != .audio) } ?? false
+                let lane = fits ? p.tracks[track!].id : Self.lane(for: source, in: &p)
+                let clip = Clip(source: source, frameRate: p.frameRate)
+                try p.insert([clip], at: at, track: lane)
+                at = at + clip.duration
+            }
+        }
+    }
+
     /// Pictures go on V1, sound on the first audio track (made if there’s none).
     private static func lane(for source: MediaSource, in p: inout Project) -> TrackID {
         guard source.kind == .audio else { return p.tracks[0].id }
