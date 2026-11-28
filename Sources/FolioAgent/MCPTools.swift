@@ -78,9 +78,60 @@ public nonisolated struct Arguments: Sendable {
     }
 }
 
-/// The six tools Folio exposes. Descriptions are the prompt, so they say what's safe.
+/// The tools Folio exposes. Descriptions are the prompt, so they say what's safe.
 public nonisolated enum MCPTools {
-    public static let all: [MCPTool] = [inspect, convert, run, extract, preview, formats]
+    public static let all: [MCPTool] = [inspect, convert, run, extract, preview, formats, rename]
+
+    // MARK: folio_rename
+
+    static let rename = MCPTool(
+        name: "folio_rename",
+        definition: definition(
+            "folio_rename", title: "Rename files",
+            description:
+                "Batch-rename local files in place with a token template, find and replace, or a regex. A dry run by default: it returns the before and after list and renames nothing until dry_run is false. Never overwrites (a name that's taken is reported as a conflict and skipped), never moves files to another folder, keeps each extension, and only touches allowed folders. Tokens: {name} {ext} {n} {n:3} {parent} {created} {modified} {captured} {today} (dates take a format, e.g. {created:yyyyMMdd}) {pages} {duration}.",
+            input: [
+                "type": "object",
+                "properties": [
+                    "paths": pathsSchema,
+                    "template": ["type": "string", "default": "{name}", "description": "The new base name; the extension is kept."],
+                    "find": ["type": "string", "description": "Text to replace in the old name (ignoring case), before the template."],
+                    "replace": ["type": "string", "default": ""],
+                    "regex": ["type": "boolean", "default": false, "description": "find is a regular expression; replace may use $1."],
+                    "start": ["type": "integer", "default": 1, "description": "First value of {n}."],
+                    "dry_run": ["type": "boolean", "default": true],
+                ],
+                "required": ["paths"],
+            ],
+            output: [
+                "type": "object",
+                "properties": [
+                    "renames": [
+                        "type": "array",
+                        "items": [
+                            "type": "object",
+                            "properties": [
+                                "from": ["type": "string"], "to": ["type": "string"], "reason": ["type": "string"],
+                                "status": [
+                                    "type": "string", "enum": ["planned", "renamed", "unchanged", "conflict", "invalid", "failed"],
+                                ],
+                                "error": errorSchema,
+                            ],
+                            "required": ["from", "status"],
+                        ],
+                    ],
+                    "summary": ["type": "object"], "dry_run": ["type": "boolean"],
+                ],
+                "required": ["renames", "summary", "dry_run"],
+            ],
+            readOnly: false, idempotent: false)
+    ) { args, context in
+        let rule = RenameRule(
+            template: try args.string("template") ?? "{name}", find: try args.string("find") ?? "",
+            replace: try args.string("replace") ?? "", regex: try args.bool("regex") ?? false,
+            start: try args.int("start", in: -1_000_000...1_000_000_000) ?? 1)
+        return await Agent.rename(try args.paths(), rule: rule, dryRun: try args.bool("dry_run") ?? true, context: context)
+    }
 
     static let pathsSchema: JSONValue = [
         "type": "array", "items": ["type": "string"], "minItems": 1, "maxItems": .int(Int64(Agent.maxFiles)),

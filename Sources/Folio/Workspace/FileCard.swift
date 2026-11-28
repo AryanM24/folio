@@ -147,6 +147,8 @@ struct BulkActionBar: View {
                 model.toggleFavorite()
             }
             .help("Favorite ⌘L")
+            Button("Rename", systemImage: "character.cursor.ibeam") { model.beginRename() }
+                .help("Rename all ⌥⌘R")
             MoveMenu(model: model)
             ShareLink(items: items.map(\.url)) { Label("Share", systemImage: "square.and.arrow.up") }
                 .help("Share")

@@ -32,9 +32,7 @@ struct FileMenu: View {
             Button("Quick Look") { select { model.quickLook() } }
         }
         Divider()
-        if items.count == 1 {
-            Button("Rename") { select { model.beginRename() } }
-        }
+        Button(items.count == 1 ? "Rename" : "Rename \(items.count) Items…") { select { model.beginRename() } }
         Button("Duplicate") { select { model.duplicate() } }
         if !files.isEmpty {
             Button(files.allSatisfy(\.isFavorite) ? "Remove from Favorites" : "Add to Favorites") {
