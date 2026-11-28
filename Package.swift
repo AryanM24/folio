@@ -34,7 +34,7 @@ func editor(_ name: String, dependencies extra: [Target.Dependency] = []) -> Tar
 /// One suite per module, plus `FolioTests` for the app target's pure logic (workspace
 /// sorting, search, naming), which `@testable import Folio` reaches.
 let testTargets: [Target] =
-    (["FolioKit"] + editors + ["Folio"]).map { name in
+    (["FolioKit"] + editors + ["FolioIntelligence", "Folio"]).map { name in
         .testTarget(
             name: "\(name)Tests", dependencies: [.target(name: name)] + (name == "FolioArchive" ? ["CArchive"] : []),
             swiftSettings: uiSettings)
@@ -59,30 +59,35 @@ let package = Package(
     targets: [
         .executableTarget(
             name: "Folio",
-            dependencies: ["FolioKit", "FolioConvert", "FolioAgent"] + editors.map { .target(name: $0) },
+            dependencies: ["FolioKit", "FolioConvert", "FolioAgent", "FolioIntelligence"] + editors.map { .target(name: $0) },
             swiftSettings: uiSettings
         ),
         // `folio`: the command-line tool and local MCP server. One binary, both jobs.
         .executableTarget(name: "FolioCLI", dependencies: ["FolioAgent"], swiftSettings: engineSettings),
         .target(
             name: "FolioAgent",
-            dependencies: ["FolioConvert", "FolioKit"] + editors.map { .target(name: $0) },
+            dependencies: ["FolioConvert", "FolioKit", "FolioIntelligence"] + editors.map { .target(name: $0) },
             swiftSettings: engineSettings
         ),
         .target(
             name: "FolioConvert",
-            dependencies: ["FolioKit", "FolioDocs", "FolioSheets", "FolioCode", "FolioImage", "CArchive"],
+            dependencies: ["FolioKit", "FolioDocs", "FolioSheets", "FolioCode", "FolioImage", "FolioIntelligence", "CArchive"],
             swiftSettings: engineSettings
         ),
         .target(name: "FolioKit", swiftSettings: uiSettings),
-        editor("FolioPDF"),
-        editor("FolioDocs"),
+        editor("FolioPDF", dependencies: ["FolioIntelligence"]),
+        editor("FolioDocs", dependencies: ["FolioIntelligence"]),
         editor("FolioSheets", dependencies: [.product(name: "ZIPFoundation", package: "ZIPFoundation")]),
         editor("FolioImage"),
         editor("FolioCode"),
         editor("FolioMedia", dependencies: ["FolioConvert"]),
         editor("FolioArchive", dependencies: ["CArchive", "FolioConvert"]),
         editor("FolioPreview", dependencies: ["FolioConvert"]),
+        // On-device AI (Foundation Models, Translation, Vision documents, VideoToolbox super
+        // resolution). macOS 26 APIs sit behind #available and are weak-linked; platforms stay .v15.
+        // Shared by the PDF and document inspectors, the engine's folio_extract and the catalog.
+        .target(
+            name: "FolioIntelligence", dependencies: ["FolioKit", "FolioSheets", "FolioImage"], swiftSettings: uiSettings),
         // The system libarchive (/usr/lib/libarchive.2.dylib). The SDK ships no headers, so
         // `shim.h` declares only the functions Folio calls.
         .systemLibrary(name: "CArchive"),

@@ -1,3 +1,4 @@
+import FolioIntelligence
 import FolioKit
 import PDFKit
 import SwiftUI
@@ -44,6 +45,10 @@ struct PDFWindowToolbar: ToolbarContent {
             Button("Properties", systemImage: "info.circle") { model.showingInfo.toggle() }
                 .help("Document properties ⌥⌘I")
                 .popover(isPresented: $model.showingInfo, arrowEdge: .bottom) { DocumentInfoView(model: model) }
+
+            Button("Summary", systemImage: "text.alignleft") { model.showingSummary.toggle() }
+                .help("Summarize this PDF and ask about it")
+                .popover(isPresented: $model.showingSummary, arrowEdge: .bottom) { SummaryPanel { model.plainText } }
 
             Menu {
                 ExportMenuItems(model: model)
