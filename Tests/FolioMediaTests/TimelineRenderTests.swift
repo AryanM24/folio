@@ -235,7 +235,8 @@ private struct FakeAnalysis: RenderAnalysis {
         #expect(render.duration == CMTime(value: 2, timescale: 1))
         #expect(render.renderSize == CGSize(width: 320, height: 180))
         #expect(near(pixel(try await frame(render, at: 0.5), 0.5, 0.5), [1, 0, 0]))
-        #expect(near(pixel(try await frame(render, at: 1.5), 0.5, 0.5), [0, 0, 1]))
+        let bluePixel = pixel(try await frame(render, at: 1.5), 0.5, 0.5)
+        #expect(near(bluePixel, [0, 0, 1]), "got \(bluePixel)")
         // Butted clips without a transition share one composition track (plus the empty base track).
         #expect(try await render.composition.loadTracks(withMediaType: .video).count == 2)
     }
