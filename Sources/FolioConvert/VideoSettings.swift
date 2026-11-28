@@ -4,7 +4,7 @@ import VideoToolbox
 nonisolated enum VideoSettings {
     /// `output`, or the nearest settings the encoder accepts. When the hardware encoder is busy,
     /// AVFoundation falls back to software encoders that refuse some optional keys (speed priority,
-    /// data-rate caps, a quality target for H.264), and creating the input with them throws an
+    /// data-rate caps, a quality target for H.264, ProRes's frame-rate hint), and creating the input with them throws an
     /// Objective-C exception that would crash the app. Drops those keys in order, swapping a quality
     /// target for `fallbackBitRate`; `nil` when even the plain settings don't apply.
     static func fitted(_ output: [String: Any], writer: AVAssetWriter, fallbackBitRate: Int) -> [String: Any]? {
@@ -19,6 +19,8 @@ nonisolated enum VideoSettings {
                 p[AVVideoQualityKey] = nil
                 p[AVVideoAverageBitRateKey] = p[AVVideoAverageBitRateKey] ?? fallbackBitRate
             },
+            // Only a hint, and the software ProRes encoder refuses it.
+            { $0[AVVideoExpectedSourceFrameRateKey] = nil },
         ]
         for step in steps {
             step(&properties)
