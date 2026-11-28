@@ -162,6 +162,15 @@ public enum PDFTools {
             // In the app: a copy of the revision with the changes marked, for review.
             try await Background.run { [try PDFToolJobs.changesPDF(inputs)] }
         },
+        FolioTool(
+            id: "pdf.scan", title: "Scan to PDF", subtitle: "Photos of documents to one flat, searchable PDF",
+            symbol: "doc.viewfinder", inputTypes: [.image],
+            options: [
+                .init(id: "filter", label: "Look", choices: Scanner.Filter.allCases.map { ($0.rawValue, $0.title) }, defaultValue: "color")
+            ]
+        ) { inputs, options in
+            [try await PDFToolJobs.scan(inputs, filter: Scanner.Filter(rawValue: options["filter"] ?? "") ?? .color)]
+        },
     ]
 }
 
@@ -288,6 +297,13 @@ nonisolated enum PDFToolJobs {
         let (original, revision, result) = try comparison(inputs)
         let marked = PDFComparer.changesDocument(original: original, revision: revision, result: result)
         return try write(marked, nextTo: inputs[1], name: "\(inputs[1].deletingPathExtension().lastPathComponent) changes")
+    }
+
+    /// "<image> scan.pdf" (or "Scan.pdf" for several images): one page per image, in order.
+    static func scan(_ inputs: [URL], filter: Scanner.Filter) async throws -> URL {
+        let document = Unchecked(value: try await Scanner.document(from: inputs, filter: filter))
+        let name = inputs.count == 1 ? "\(inputs[0].deletingPathExtension().lastPathComponent) scan" : "Scan"
+        return try await Background.run { try write(document.value, nextTo: inputs[0], name: name) }
     }
 
     /// Loads `input`, applies `change`, writes "<name> <suffix>.pdf".

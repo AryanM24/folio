@@ -74,6 +74,7 @@ final class PDFEditorModel {
     var showingProtect = false
     var showingRedact = false
     var showingHeaders = false
+    var showingScan = false
     /// The open comparison, shown as a sheet (see ``CompareView``).
     var comparison: CompareSession?
     /// True until the password is entered for a locked PDF.

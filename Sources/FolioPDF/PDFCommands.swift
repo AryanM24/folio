@@ -54,6 +54,7 @@ public struct PDFCommands: Commands {
                 .keyboardShortcut("n", modifiers: [.option, .command])
             Button("Insert Pages from File…") { run { await $0.insertPagesFromFile() } }
                 .keyboardShortcut("n", modifiers: [.shift, .option, .command])
+            Button("Insert Scanned Pages…") { editor?.showingScan = true }
             Button("Duplicate Pages") { editor?.duplicateSelectedPages() }
                 .keyboardShortcut("d", modifiers: [.option, .command])
             Button("Delete Pages") { editor?.deleteSelectedPages() }
