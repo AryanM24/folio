@@ -123,7 +123,10 @@ struct CompareView: View {
         switch change.onlyIn {
         case "original": "Only in the original"
         case "revision": "Only in this PDF"
-        default: change.changed < 0.001 ? "Under 0.1% of the page changed" : "\((change.changed * 100).formatted(.number.precision(.fractionLength(1))))% of the page changed"
+        default:
+            change.changed < 0.001
+                ? "Under 0.1% of the page changed"
+                : "\((change.changed * 100).formatted(.number.precision(.fractionLength(1))))% of the page changed"
         }
     }
 }

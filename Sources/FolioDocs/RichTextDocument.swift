@@ -1,5 +1,5 @@
 import AppKit
-public import FolioKit
+import FolioKit
 import OSLog
 public import SwiftUI
 public import UniformTypeIdentifiers

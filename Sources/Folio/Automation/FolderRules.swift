@@ -126,7 +126,9 @@ nonisolated enum RuleMatcher {
                 }
             return wanted.map { type.conforms(to: $0) } ?? false
         case .extension:
-            let list = value.lowercased().split(separator: ",").map { $0.trimmingCharacters(in: .whitespaces).trimmingCharacters(in: ["."]) }
+            let list = value.lowercased().split(separator: ",").map {
+                $0.trimmingCharacters(in: .whitespaces).trimmingCharacters(in: ["."])
+            }
             return list.contains(file.url.pathExtension.lowercased())
         case .name:
             return glob(value, matches: file.url.lastPathComponent)

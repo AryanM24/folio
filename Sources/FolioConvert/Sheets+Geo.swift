@@ -13,8 +13,10 @@ nonisolated enum GeoTable {
         var type = "waypoint"
         var name = "", lat = "", lon = "", ele = "", time = "", track = "", segment = "", description = ""
         var row: [String] {
-            [TableSheet.text(type), TableSheet.text(name), lat, lon, ele, TableSheet.text(time), TableSheet.text(track), segment,
-             TableSheet.text(description)]
+            [
+                TableSheet.text(type), TableSheet.text(name), lat, lon, ele, TableSheet.text(time), TableSheet.text(track), segment,
+                TableSheet.text(description),
+            ]
         }
     }
 
@@ -25,7 +27,9 @@ nonisolated enum GeoTable {
     /// Only a number goes into a coordinate cell; anything else would break the output file.
     static func number(_ s: String?) -> String {
         let t = (s ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
-        return Double(t) != nil ? t : ""
+        // Double also parses "nan", "inf" and hex floats, which GPX, KML and GeoJSON can't carry.
+        guard let value = Double(t), value.isFinite, !t.lowercased().contains("x") else { return "" }
+        return t
     }
 
     // MARK: Reading
@@ -40,7 +44,9 @@ nonisolated enum GeoTable {
 
     static func document(_ data: Data, _ format: Format) throws -> XMLElement {
         // No external entities: the parser only ever sees this file.
-        guard let doc = try? XMLDocument(data: data, options: [.nodePreserveCDATA, .nodeLoadExternalEntitiesNever]), let root = doc.rootElement() else {
+        guard let doc = try? XMLDocument(data: data, options: [.nodePreserveCDATA, .nodeLoadExternalEntitiesNever]),
+            let root = doc.rootElement()
+        else {
             throw ConvertError(.corruptInput, "This isn't a readable \(format.title) file.")
         }
         return root
@@ -84,7 +90,10 @@ nonisolated enum GeoTable {
                 switch tag {
                 case "Point":
                     for c in coordinates(child(e, "coordinates")) {
-                        points.append(Point(name: pm.name, lat: number(c[1]), lon: number(c[0]), ele: number(c.count > 2 ? c[2] : ""), description: pm.description))
+                        points.append(
+                            Point(
+                                name: pm.name, lat: number(c[1]), lon: number(c[0]), ele: number(c.count > 2 ? c[2] : ""),
+                                description: pm.description))
                     }
                     return
                 case "LineString", "LinearRing":
@@ -92,8 +101,10 @@ nonisolated enum GeoTable {
                     let name = pm.name.isEmpty ? "Track \(lines)" : pm.name
                     for c in coordinates(child(e, "coordinates")) {
                         points.append(
-                            Point(type: "trackpoint", lat: number(c[1]), lon: number(c[0]), ele: number(c.count > 2 ? c[2] : ""), track: name, segment: "1",
-                                  description: pm.description))
+                            Point(
+                                type: "trackpoint", lat: number(c[1]), lon: number(c[0]), ele: number(c.count > 2 ? c[2] : ""), track: name,
+                                segment: "1",
+                                description: pm.description))
                     }
                     return
                 default: break
@@ -137,8 +148,9 @@ nonisolated enum GeoTable {
         }
         func geometry(_ g: [String: Any]?, properties: [String: Any]) {
             guard let g else { return }
-            var base = Point(name: text(properties["name"] ?? properties["title"]), time: text(properties["time"]),
-                             description: text(properties["description"] ?? properties["desc"]))
+            var base = Point(
+                name: text(properties["name"] ?? properties["title"]), time: text(properties["time"]),
+                description: text(properties["description"] ?? properties["desc"]))
             let times = (properties["coordTimes"] as? [Any]) ?? (properties["times"] as? [Any]) ?? []
             switch g["type"] as? String {
             case "Point":
@@ -212,8 +224,10 @@ nonisolated enum GeoTable {
     }
 
     static func xml(_ s: String) -> String {
-        s.replacingOccurrences(of: "&", with: "&amp;").replacingOccurrences(of: "<", with: "&lt;").replacingOccurrences(of: ">", with: "&gt;")
-            .replacingOccurrences(of: "\"", with: "&quot;")
+        s.replacingOccurrences(of: "&", with: "&amp;").replacingOccurrences(of: "<", with: "&lt;").replacingOccurrences(
+            of: ">", with: "&gt;"
+        )
+        .replacingOccurrences(of: "\"", with: "&quot;")
     }
 
     static func gpx(_ points: [Point]) -> String {
@@ -281,7 +295,8 @@ nonisolated enum GeoTable {
             if !p.time.isEmpty { props.append("\"time\":\(q(p.time))") }
             if !p.description.isEmpty { props.append("\"description\":\(q(p.description))") }
             features.append(
-                "{\"type\":\"Feature\",\"properties\":{\(props.joined(separator: ","))},\"geometry\":{\"type\":\"Point\",\"coordinates\":\(coord(p))}}")
+                "{\"type\":\"Feature\",\"properties\":{\(props.joined(separator: ","))},\"geometry\":{\"type\":\"Point\",\"coordinates\":\(coord(p))}}"
+            )
         }
         for type in ["routepoint", "trackpoint"] {
             for track in groups(points, type: type) {

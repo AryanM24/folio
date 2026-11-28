@@ -85,7 +85,8 @@ nonisolated enum MailConverter: FamilyConverter {
         var names = Set<String>()
         var entries: [ZipArchive.Entry] = []
         for attachment in message.attachments {
-            entries.append(ZipArchive.Entry(path: unique(safeName(attachment.name, fallback: "attachment"), in: &names), data: attachment.data))
+            entries.append(
+                ZipArchive.Entry(path: unique(safeName(attachment.name, fallback: "attachment"), in: &names), data: attachment.data))
         }
         try ZipArchive.archive(entries).write(to: output)
         return Outcome(fidelity: .lossless, method: "extract", details: ["attachments": .int(Int64(entries.count))])

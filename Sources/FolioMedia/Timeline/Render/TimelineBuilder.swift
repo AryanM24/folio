@@ -233,7 +233,8 @@ nonisolated final class TimelineBuilder: Sendable {
                         let picture = pictureURL == url ? loaded : try? await load(pictureURL, source: source)
                         guard let m = picture, m.video != nil else { break }
                         let reversed = await reversedMedia(clip, source: source, analysis: analysis, pending: &pending)
-                        piece.segments = segments(clip.reframed(to: window, keepEdges: true), media: m, reversed: reversed, sound: false, frame: frame)
+                        piece.segments = segments(
+                            clip.reframed(to: window, keepEdges: true), media: m, reversed: reversed, sound: false, frame: frame)
                         piece.orientation = m.orientation
                         piece.clip = layerClip
                     }
@@ -266,7 +267,8 @@ nonisolated final class TimelineBuilder: Sendable {
                         do {
                             luts[reference.path] = try CubeLUT(contentsOf: URL(filePath: reference.path))
                         } catch {
-                            Self.log.error("Couldn't read LUT \(reference.path, privacy: .private): \(error.localizedDescription, privacy: .public)")
+                            Self.log.error(
+                                "Couldn't read LUT \(reference.path, privacy: .private): \(error.localizedDescription, privacy: .public)")
                         }
                     }
                     if piece.content != nil || !piece.segments.isEmpty { visual.append(piece) }
@@ -291,9 +293,11 @@ nonisolated final class TimelineBuilder: Sendable {
                 guard !pieces.isEmpty else { continue }
                 let mix = AudioMixBuilder.Piece(
                     trackID: kCMPersistentTrackID_Invalid, window: window, clip: clip, trackVolume: track.volume, ducking: track.ducking,
-                    fadeUp: transitionIn?.1, fadeDown: transitionOut?.1 ?? next?.transitionIn.flatMap { t in
-                        t.duration > .zero ? TimeRange(start: clip.end - t.duration * Rational(1, 2), duration: t.duration) : nil
-                    })
+                    fadeUp: transitionIn?.1,
+                    fadeDown: transitionOut?.1
+                        ?? next?.transitionIn.flatMap { t in
+                            t.duration > .zero ? TimeRange(start: clip.end - t.duration * Rational(1, 2), duration: t.duration) : nil
+                        })
                 let pitch: AVAudioTimePitchAlgorithm = clip.retime.preservesPitch || clip.retime.isIdentity ? .spectral : .varispeed
                 audio.append(AudioPiece(segments: pieces, mix: mix, pitch: pitch))
             }
@@ -308,7 +312,8 @@ nonisolated final class TimelineBuilder: Sendable {
             let slot =
                 videoPool.firstIndex { $0.end <= piece.window.start }
                 ?? {
-                    videoPool.append((composition.addMutableTrack(withMediaType: .video, preferredTrackID: kCMPersistentTrackID_Invalid)!, .zero))
+                    videoPool.append(
+                        (composition.addMutableTrack(withMediaType: .video, preferredTrackID: kCMPersistentTrackID_Invalid)!, .zero))
                     return videoPool.count - 1
                 }()
             do {
@@ -327,7 +332,10 @@ nonisolated final class TimelineBuilder: Sendable {
                 audioPool.firstIndex { $0.end <= piece.mix.window.start && $0.pitch == piece.pitch }
                 ?? {
                     audioPool.append(
-                        (composition.addMutableTrack(withMediaType: .audio, preferredTrackID: kCMPersistentTrackID_Invalid)!, .zero, piece.pitch))
+                        (
+                            composition.addMutableTrack(withMediaType: .audio, preferredTrackID: kCMPersistentTrackID_Invalid)!, .zero,
+                            piece.pitch
+                        ))
                     return audioPool.count - 1
                 }()
             do {
@@ -363,7 +371,8 @@ nonisolated final class TimelineBuilder: Sendable {
         videoComposition.frameDuration = project.frameRate.cmFrameDuration
         let scale = min(1, max(0.1, options.scale))
         videoComposition.renderSize = CGSize(
-            width: max(2, Int(Double(settings.canvas.width) * scale) / 2 * 2), height: max(2, Int(Double(settings.canvas.height) * scale) / 2 * 2))
+            width: max(2, Int(Double(settings.canvas.width) * scale) / 2 * 2),
+            height: max(2, Int(Double(settings.canvas.height) * scale) / 2 * 2))
         videoComposition.instructions = instructions
         (videoComposition.colorPrimaries, videoComposition.colorTransferFunction, videoComposition.colorYCbCrMatrix) =
             settings.colorSpace.videoColorProperties
@@ -500,7 +509,9 @@ nonisolated final class TimelineBuilder: Sendable {
         return zip(times, times.dropFirst()).map { a, b in
             var items: [FrameItem] = []
             for index in order {
-                let active = byTrack[index]!.filter { $0.window.start < b && $0.window.end > a }.sorted { $0.window.start < $1.window.start }
+                let active = byTrack[index]!.filter { $0.window.start < b && $0.window.end > a }.sorted {
+                    $0.window.start < $1.window.start
+                }
                 if active.count >= 2 {
                     let (x, y) = (active[active.count - 2], active[active.count - 1])
                     if case let (t, w, true)? = y.transitionIn, w.contains(a) {

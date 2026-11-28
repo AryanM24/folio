@@ -17,7 +17,8 @@ struct WorkflowSnapshotTests {
     @Test func renameSheet() async throws {
         let photos = URL(fileURLWithPath: "/Users/you/Pictures/Trip")
         let urls = ["IMG_0412.HEIC", "IMG_0413.HEIC", "IMG_0414.HEIC", "notes.txt", "IMG_0415.HEIC"].map { photos.appending(path: $0) }
-        try await write(RenameSheet(urls: urls, rule: RenameRule(template: "Lisbon {n:2}", find: "IMG_", replace: "")) { _ in }, "rename-sheet")
+        try await write(
+            RenameSheet(urls: urls, rule: RenameRule(template: "Lisbon {n:2}", find: "IMG_", replace: "")) { _ in }, "rename-sheet")
     }
 
     @Test func automations() async throws {
@@ -34,7 +35,9 @@ struct WorkflowSnapshotTests {
             actions: [RuleAction(kind: .tool, value: "image.resize"), RuleAction(kind: .tag, value: "Shrunk")])
         automation.save(rule)
         let defaults = try #require(UserDefaults(suiteName: "folio-snap-\(UUID().uuidString)"))
-        try await write(AutomationsView(optimizer: AutoOptimizer(defaults: defaults), automation: automation).frame(width: 720, height: 520), "automations")
+        try await write(
+            AutomationsView(optimizer: AutoOptimizer(defaults: defaults), automation: automation).frame(width: 720, height: 520),
+            "automations")
         try await write(RuleEditor(rule: rule) { _, _ in }, "rule-editor")
         automation.remove(rule.id)
     }
@@ -57,6 +60,7 @@ struct WorkflowSnapshotTests {
         rep.size = size
         host.cacheDisplay(in: host.bounds, to: rep)
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-        try #require(rep.representation(using: .png, properties: [:])).write(to: folder.appending(path: name + (dark ? "-dark" : "") + ".png"))
+        try #require(rep.representation(using: .png, properties: [:])).write(
+            to: folder.appending(path: name + (dark ? "-dark" : "") + ".png"))
     }
 }

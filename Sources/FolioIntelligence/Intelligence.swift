@@ -1,7 +1,8 @@
 import Dispatch
 public import Foundation
+
 #if canImport(FoundationModels)
-import FoundationModels
+    import FoundationModels
 #endif
 
 /// On-device AI features: summaries, questions and file names (Foundation Models), translation

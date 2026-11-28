@@ -162,14 +162,18 @@ final class FolderAutomation {
                 let fm = FileManager.default
                 var urls: [URL] = []
                 if rule.includeSubfolders {
-                    let items = fm.enumerator(at: folder, includingPropertiesForKeys: nil, options: [.skipsHiddenFiles, .skipsPackageDescendants])
+                    let items = fm.enumerator(
+                        at: folder, includingPropertiesForKeys: nil, options: [.skipsHiddenFiles, .skipsPackageDescendants])
                     while let url = items?.nextObject() as? URL, urls.count < limit { urls.append(url) }
                 } else {
                     urls = (try? fm.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil, options: .skipsHiddenFiles)) ?? []
                 }
                 let now = Date()
-                let matching = urls.prefix(limit).filter { url in RuleFile.read(url).map { RuleMatcher.matches(rule, $0, now: now) } ?? false }
-                continuation.resume(returning: matching.sorted { $0.lastPathComponent.localizedStandardCompare($1.lastPathComponent) == .orderedAscending })
+                let matching = urls.prefix(limit).filter { url in
+                    RuleFile.read(url).map { RuleMatcher.matches(rule, $0, now: now) } ?? false
+                }
+                continuation.resume(
+                    returning: matching.sorted { $0.lastPathComponent.localizedStandardCompare($1.lastPathComponent) == .orderedAscending })
             }
         }
     }

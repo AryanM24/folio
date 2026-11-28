@@ -9,16 +9,20 @@ import Testing
 func handmadeEPUB(chapters: [String], extra: [ZipArchive.Entry] = [], manifest: String = "") -> Data {
     let items = chapters.indices.map { #"<item id="c\#($0)" href="text/c\#($0).xhtml" media-type="application/xhtml+xml"/>"# }
     let refs = chapters.indices.map { #"<itemref idref="c\#($0)"/>"# }
-    let opf = #"<?xml version="1.0"?><package xmlns="http://www.idpf.org/2007/opf" version="3.0"><metadata xmlns:dc="http://purl.org/dc/elements/1.1/"><dc:title>Hand Made</dc:title><dc:creator>A. Writer</dc:creator></metadata><manifest>"#
+    let opf =
+        #"<?xml version="1.0"?><package xmlns="http://www.idpf.org/2007/opf" version="3.0"><metadata xmlns:dc="http://purl.org/dc/elements/1.1/"><dc:title>Hand Made</dc:title><dc:creator>A. Writer</dc:creator></metadata><manifest>"#
         + items.joined() + manifest + "</manifest><spine>" + refs.joined() + "</spine></package>"
-    let container = #"<?xml version="1.0"?><container xmlns="urn:oasis:names:tc:opendocument:xmlns:container" version="1.0"><rootfiles><rootfile full-path="OPS/book.opf" media-type="application/oebps-package+xml"/></rootfiles></container>"#
+    let container =
+        #"<?xml version="1.0"?><container xmlns="urn:oasis:names:tc:opendocument:xmlns:container" version="1.0"><rootfiles><rootfile full-path="OPS/book.opf" media-type="application/oebps-package+xml"/></rootfiles></container>"#
     var entries = [
         ZipArchive.Entry(path: "mimetype", data: Data("application/epub+zip".utf8), stored: true),
         ZipArchive.Entry(path: "META-INF/container.xml", data: Data(container.utf8)),
         ZipArchive.Entry(path: "OPS/book.opf", data: Data(opf.utf8)),
     ]
     for (index, body) in chapters.enumerated() {
-        let page = #"<?xml version="1.0"?><html xmlns="http://www.w3.org/1999/xhtml"><head><title>x</title></head><body>"# + body + "</body></html>"
+        let page =
+            #"<?xml version="1.0"?><html xmlns="http://www.w3.org/1999/xhtml"><head><title>x</title></head><body>"# + body
+            + "</body></html>"
         entries.append(ZipArchive.Entry(path: "OPS/text/c\(index).xhtml", data: Data(page.utf8)))
     }
     return ZipArchive.archive(entries + extra)

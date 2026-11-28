@@ -125,7 +125,7 @@ extension DocumentEditorController {
     func editTable(_ edit: TableEdit) {
         guard let textView, let storage else { return }
         let caret = textView.selectedRange().location
-        guard var (model, range) = TableModel.read(from: storage, at: caret).map({ ($0.model, $0.range) }),
+        guard case (var model, let range)? = TableModel.read(from: storage, at: caret).map({ ($0.model, $0.range) }),
             let cell = TableModel.cell(in: storage, at: caret)
         else { return }
         if edit == .deleteTable {

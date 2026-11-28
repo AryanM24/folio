@@ -1,4 +1,4 @@
-public import AppKit
+import AppKit
 
 /// Bulleted, numbered and checklist paragraphs, built on `NSTextList` so every format
 /// the Cocoa text system writes (RTF, ODT, HTML, Word) carries them as real lists.

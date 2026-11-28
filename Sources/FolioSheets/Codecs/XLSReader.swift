@@ -97,7 +97,9 @@ public nonisolated enum XLSReader {
                     let page = u16(b, b.startIndex)
                     if !biff8, page != 1200 {
                         let cf = CFStringConvertWindowsCodepageToEncoding(UInt32(page))
-                        if cf != kCFStringEncodingInvalidId { encoding = String.Encoding(rawValue: CFStringConvertEncodingToNSStringEncoding(cf)) }
+                        if cf != kCFStringEncodingInvalidId {
+                            encoding = String.Encoding(rawValue: CFStringConvertEncodingToNSStringEncoding(cf))
+                        }
                     }
                     continue
                 case .dateMode: date1904 = u16(b, b.startIndex) == 1; continue
