@@ -1,4 +1,5 @@
 import AVKit
+import FolioConvert
 import FolioKit
 import SwiftUI
 import UniformTypeIdentifiers
@@ -18,6 +19,13 @@ final class MediaController {
     let player: AVPlayer
     /// Known from the file's type before any loading, so the first frame has the right layout.
     let isAudioOnly: Bool
+    /// MIDI plays through AVMIDIPlayer (the system General MIDI bank); AVPlayer can't play it.
+    let midi: AVMIDIPlayer?
+    var isMIDI: Bool { midi != nil }
+    /// The subtitle and caption choices the file carries, for the Subtitles menu.
+    private(set) var subtitleOptions: [AVMediaSelectionOption] = []
+    private(set) var selectedSubtitle: AVMediaSelectionOption?
+    private var legibleGroup: AVMediaSelectionGroup?
     private(set) var info: MediaInfo?
     /// The part of the file that Export, GIF and Trim use. `nil` means the whole file.
     var selection: CMTimeRange? { didSet { applySelectionToPlayer() } }
@@ -40,6 +48,8 @@ final class MediaController {
     init(url: URL) {
         self.url = url
         player = AVPlayer(url: url)
+        VideoConverter.registerDecoders()  // VP9 in MP4/MOV
+        midi = ["mid", "midi", "smf"].contains(url.pathExtension.lowercased()) ? try? AVMIDIPlayer(contentsOf: url, soundBankURL: nil) : nil
         let type = UTType(filenameExtension: url.pathExtension)
         isAudioOnly = type.map { $0.conforms(to: .audio) && !$0.conforms(to: .movie) } ?? false
         if isAudioOnly {
@@ -57,10 +67,16 @@ final class MediaController {
     /// Headers, then the waveform or filmstrip. Each step is independent: a failure in one
     /// leaves the others working.
     func load() async {
+        guard !isMIDI else { return }  // no tracks or waveform to read: the MIDI controls show the position
         do {
             info = try await MediaInfo.load(url)
         } catch {
             log.error("Couldn't read media info: \(error.localizedDescription, privacy: .public)")
+        }
+        if let group = try? await player.currentItem?.asset.loadMediaSelectionGroup(for: .legible) {
+            legibleGroup = group
+            subtitleOptions = group.options
+            selectedSubtitle = player.currentItem?.currentMediaSelection.selectedMediaOption(in: group)
         }
         if !ExportFormat.available(hasVideo: hasVideo).contains(format) { format = .original }
         if isAudioOnly || info?.video == nil {
@@ -80,7 +96,23 @@ final class MediaController {
     // MARK: Transport
 
     func togglePlay() {
+        if let midi {
+            if midi.isPlaying { midi.stop() } else { midi.play() }
+            return
+        }
         if player.rate == 0 { player.play() } else { player.pause() }
+    }
+
+    /// Stops sound when the window goes away.
+    func pause() {
+        player.pause()
+        midi?.stop()
+    }
+
+    /// 0…1 through a MIDI file, for its progress bar.
+    var midiProgress: Double {
+        guard let midi, midi.duration > 0 else { return 0 }
+        return min(1, midi.currentPosition / midi.duration)
     }
 
     /// J/K/L shuttle, as in QuickTime and Final Cut.
@@ -180,6 +212,43 @@ final class MediaController {
             guard let destination = await askDestination(name: baseName, type: .gif) else { return }
             run("Making “\(destination.lastPathComponent)”", destination: destination) { [url] progress in
                 try await GIFMaker.make(from: url, range: range, fps: 15, width: 480, to: destination, progress: progress)
+            }
+        }
+    }
+
+    // MARK: Subtitles
+
+    func selectSubtitle(_ option: AVMediaSelectionOption?) {
+        guard let group = legibleGroup else { return }
+        player.currentItem?.select(option, in: group)
+        selectedSubtitle = option
+    }
+
+    /// Picks an srt, vtt or ass file and writes a copy of the movie with it: a soft track
+    /// players can switch on and off, or (burned in) drawn into the picture, re-encoded.
+    func addSubtitles(burnIn: Bool) {
+        Task {
+            guard job == nil else { NSSound.beep(); return }
+            let open = NSOpenPanel()
+            open.allowedContentTypes = [.srt, .webVTT, .ass]
+            open.directoryURL = url.deletingLastPathComponent()
+            open.message = burnIn ? "Choose the subtitles to draw into the picture." : "Choose the subtitles to add as a track."
+            let picked: NSApplication.ModalResponse
+            if let window = playerView?.window ?? NSApp.keyWindow { picked = await open.beginSheetModal(for: window) } else { picked = open.runModal() }
+            guard picked == .OK, let subtitles = open.url else { return }
+            let mp4 = ["mp4", "m4v"].contains(url.pathExtension.lowercased())
+            let fileType: AVFileType = mp4 ? .mp4 : .mov
+            guard let destination = await askDestination(name: "\(baseName) subtitled", type: mp4 ? .mpeg4Movie : .quickTimeMovie) else {
+                return
+            }
+            run(burnIn ? "Burning in subtitles" : "Adding subtitles", destination: destination) { [url] progress in
+                try await MediaExport.writeAtomically(to: destination) { temp in
+                    if burnIn {
+                        try await SubtitleConverter.burnIn(subtitles, into: url, output: temp, fileType: fileType, progress: progress)
+                    } else {
+                        try await SubtitleConverter.add(subtitles, to: url, output: temp, fileType: fileType)
+                    }
+                }
             }
         }
     }
