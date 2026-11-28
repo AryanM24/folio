@@ -24,8 +24,10 @@ final class ShelfController: NSObject, NSDraggingDestination {
         }
     }
 
-    /// Adds or removes the status item to match the setting.
+    /// Adds or removes the status item to match the setting. Also starts whatever automation
+    /// was left on (auto-optimize), which runs while Folio is open whether or not the shelf shows.
     func update() {
+        AutoOptimizer.shared.update()
         if Self.isEnabled, item == nil {
             install()
         } else if !Self.isEnabled, let item {
@@ -113,9 +115,10 @@ final class ShelfController: NSObject, NSDraggingDestination {
 
 extension ShelfController: NSWindowDelegate {}
 
-/// The shelf's popover: a drop zone, recent results and the hide switch.
+/// The shelf's popover: a drop zone, recent results, auto-optimize and the hide switch.
 struct ShelfView: View {
     var history: ConvertHistory
+    var optimizer: AutoOptimizer = .shared
     var drop: ([URL]) -> Void = { _ in }
     var hide: () -> Void = {}
     @State private var targeted = false
@@ -123,6 +126,9 @@ struct ShelfView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             dropZone.padding(12)
+            AutoOptimizeSection(optimizer: optimizer)
+                .padding(.horizontal, 16)
+                .padding(.bottom, 12)
             Text("Recent")
                 .font(.system(size: 12, weight: .medium))
                 .foregroundStyle(Hero.muted)
