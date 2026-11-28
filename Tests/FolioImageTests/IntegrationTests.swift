@@ -5,6 +5,21 @@ import Testing
 
 @testable import FolioImage
 
+@Suite struct ExportProfileTests {
+    @Test func exportConvertsToTheChosenProfile() throws {
+        let source = try SourceImage(data: TestImages.data(.png))
+        var options = ExportOptions(format: .png)
+        let kept = TestImages.decode(try ImageSaver.export(source, recipe: EditRecipe(), assets: InMemoryAssetStore(), options: options))
+        #expect((kept.colorSpace?.name as String?)?.contains("SRGB") == true)
+        options.profile = .displayP3
+        let p3 = TestImages.decode(try ImageSaver.export(source, recipe: EditRecipe(), assets: InMemoryAssetStore(), options: options))
+        #expect((p3.colorSpace?.name as String?)?.contains("P3") == true)
+        // Pure sRGB red lies inside P3, so its stored red value drops when converted.
+        func storedRed(_ image: CGImage) -> UInt8 { CFDataGetBytePtr(image.dataProvider!.data)![299 * image.bytesPerRow] }
+        #expect(storedRed(p3) < storedRed(kept) - 5)
+    }
+}
+
 /// Phase 2 integration: markup as layers, paint in layer space, perspective, canvas size,
 /// nested layer moves, transform fields, export profiles, lazy animation frames.
 @Suite struct MarkupMigrationTests {
