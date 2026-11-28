@@ -29,6 +29,8 @@ public struct PDFEditorView: View {
         .toolbar { PDFWindowToolbar(model: model) }
         .focusedSceneValue(\.pdfEditor, model)
         .sheet(isPresented: $model.showingSignatureSheet) { SignatureSheet(model: model) }
+        .sheet(isPresented: $model.showingProtect) { ProtectSheet(model: model) }
+        .overlay { if model.isLocked { UnlockView(model: model) } }
         .onAppear(perform: appeared)
         .onChange(of: undoManager) { _, manager in model.undoManager = manager }
     }

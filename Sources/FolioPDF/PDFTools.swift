@@ -87,6 +87,31 @@ public enum PDFTools {
             let text = options["text"] ?? "CONFIDENTIAL"
             return try inputs.map { try PDFToolJobs.transform($0, suffix: "watermarked") { PDFOperations.addWatermark($0, text: text) } }
         },
+        FolioTool(
+            id: "pdf.unlock", title: "Remove Password", subtitle: "Save a copy with no password or restrictions",
+            symbol: "lock.open", inputTypes: [.pdf],
+            options: [.secret(id: "password", label: "Password")]
+        ) { inputs, options in
+            let password = options["password"]
+            return try await Background.run { try inputs.map { try PDFToolJobs.unlock($0, password: password) } }
+        },
+        FolioTool(
+            id: "pdf.protect", title: "Protect with Password", subtitle: "Save a copy that needs a password to open",
+            symbol: "lock", inputTypes: [.pdf],
+            options: [
+                .secret(id: "password", label: "Password"),
+                .init(
+                    id: "permissions", label: "Allow",
+                    choices: PDFSecurity.Permissions.allCases.map { ($0.rawValue, $0.title) }, defaultValue: "all"),
+                .secret(id: "owner_password", label: "Owner password (optional)"),
+            ]
+        ) { inputs, options in
+            let permissions = PDFSecurity.Permissions(rawValue: options["permissions"] ?? "") ?? .all
+            let password = options["password"] ?? "", owner = options["owner_password"]
+            return try await Background.run {
+                try inputs.map { try PDFToolJobs.protect($0, password: password, owner: owner, permissions: permissions) }
+            }
+        },
     ]
 }
 
@@ -139,6 +164,28 @@ nonisolated enum PDFToolJobs {
                 "“\(input.lastPathComponent)” has no text. If it's a scan, open it in Folio and choose PDF › Recognize Text first.")
         }
         return try write(Data(text.utf8), nextTo: input, name: input.deletingPathExtension().lastPathComponent, ext: "txt")
+    }
+
+    /// "<name> unlocked.pdf": no password, no restrictions, every page kept.
+    static func unlock(_ input: URL, password: String?) throws -> URL {
+        let document = try PDFSecurity.open(input, password: password)
+        let pages = document.pageCount
+        let plain = try PDFSecurity.unprotected(document, name: input.lastPathComponent)
+        let data = try PDFOperations.data(plain)
+        guard let reopened = PDFDocument(data: data), !reopened.isEncrypted, reopened.pageCount == pages else {
+            throw FolioError("Folio couldn't verify the unlocked copy of “\(input.lastPathComponent)”.")
+        }
+        return try write(data, nextTo: input, name: "\(input.deletingPathExtension().lastPathComponent) unlocked", ext: "pdf")
+    }
+
+    /// "<name> protected.pdf", verified by reopening it with `password`.
+    static func protect(_ input: URL, password: String, owner: String?, permissions: PDFSecurity.Permissions) throws -> URL {
+        guard !password.isEmpty else {
+            throw FolioError("Protect with Password needs a password. Agents and the CLI read it from FOLIO_PASSWORD or --password-stdin.")
+        }
+        let document = try PDFOperations.load(input)
+        let data = try PDFSecurity.protectedData(document, password: password, ownerPassword: owner, permissions: permissions)
+        return try write(data, nextTo: input, name: "\(input.deletingPathExtension().lastPathComponent) protected", ext: "pdf")
     }
 
     /// Loads `input`, applies `change`, writes "<name> <suffix>.pdf".

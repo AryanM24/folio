@@ -16,7 +16,7 @@ nonisolated enum PDFOperations {
             throw FolioError("“\(url.lastPathComponent)” isn't a PDF, or it's damaged.")
         }
         guard !document.isLocked else {
-            throw FolioError("“\(url.lastPathComponent)” is protected with a password.")
+            throw FolioError("“\(url.lastPathComponent)” is protected with a password. Run Remove Password (pdf.unlock) on it first.")
         }
         return document
     }

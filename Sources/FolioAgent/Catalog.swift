@@ -27,6 +27,8 @@ public nonisolated enum AgentCatalog {
             "subtitle": .string(tool.subtitle),
             "input_types": .array(tool.inputTypes.map { .string($0.identifier) }),
             "minimum_inputs": .int(Int64(tool.minimumInputs)),
+            "read_only": .bool(tool.readOnly),
+            "previews": .bool(tool.report != nil),
             "options": optionsSchema(tool),
         ]
     }
@@ -35,12 +37,18 @@ public nonisolated enum AgentCatalog {
     static func optionsSchema(_ tool: FolioTool) -> JSONValue {
         var properties: [String: JSONValue] = [:]
         for option in tool.options {
-            properties[option.id] = [
-                "type": "string",
-                "title": .string(option.label),
-                "enum": .array(option.choices.map { .string($0.value) }),
-                "default": .string(option.defaultValue),
-            ]
+            switch option.kind {
+            case .choice:
+                properties[option.id] = [
+                    "type": "string",
+                    "title": .string(option.label),
+                    "enum": .array(option.choices.map { .string($0.value) }),
+                    "default": .string(option.defaultValue),
+                ]
+            case .text:
+                properties[option.id] = ["type": "string", "title": .string(option.label), "default": .string(option.defaultValue)]
+            case .secret: continue  // read from the environment or stdin, never an argument
+            }
         }
         return ["type": "object", "properties": .object(properties), "additionalProperties": false]
     }
@@ -49,8 +57,16 @@ public nonisolated enum AgentCatalog {
     /// `options` description, so the model has the choices without a second call.
     static var optionsSummary: String {
         all.filter { !$0.options.isEmpty }.map { tool in
-            let options = tool.options.map { "\($0.id): \($0.choices.map(\.value).joined(separator: "|"))" }
-            return "\(tool.id) {\(options.joined(separator: ", "))}"
+            "\(tool.id) {\(tool.options.map(summary(of:)).joined(separator: ", "))}"
         }.joined(separator: "; ")
+    }
+
+    /// "degrees: 90|-90|180", "regex: text", or "password: from FOLIO_PASSWORD".
+    static func summary(of option: FolioTool.Option) -> String {
+        switch option.kind {
+        case .choice: "\(option.id): \(option.choices.map(\.value).joined(separator: "|"))"
+        case .text: "\(option.id): text"
+        case .secret: "\(option.id): from \(option.environmentKey), never an option"
+        }
     }
 }

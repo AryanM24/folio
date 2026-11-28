@@ -13,7 +13,16 @@ public struct PDFCommands: Commands {
 
     public var body: some Commands {
         CommandMenu("PDF") {
-            Group { items }.disabled(editor == nil)
+            Group { items }.disabled(editor == nil || editor?.isLocked == true)
+        }
+    }
+
+    /// Passwords, redaction, headers and footers, comparing.
+    @ViewBuilder private var documentItems: some View {
+        Group {
+            Button("Protect with Password…") { editor?.showingProtect = true }
+            Button("Remove Password…") { run { await $0.exportUnprotected() } }
+                .disabled(editor?.isProtected != true)
         }
     }
 
@@ -84,6 +93,8 @@ public struct PDFCommands: Commands {
             Button("Two Pages") { editor?.setTwoUp(true) }
                 .keyboardShortcut("2", modifiers: [.option, .command])
         }
+        Divider()
+        documentItems
         Divider()
         Group {
             Button("Document Properties…") { editor?.showingInfo = true }
