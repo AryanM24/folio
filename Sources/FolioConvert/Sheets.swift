@@ -33,13 +33,12 @@ public nonisolated enum SheetConverter: FamilyConverter {
                 return Target(
                     to: target, fidelity: .lossless, losslessAvailable: true, drops: workbook ? ["charts", "images", "comments"] : [],
                     notes: workbook ? "Values, formulas and basic cell styles." : nil)
-            case .csv, .tsv,
-                .json where workbook:
+            // A `where` clause guards only the pattern it follows, so each pattern carries its own.
+            case .csv where workbook, .tsv where workbook, .json where workbook:
                 return Target(
                     to: target, fidelity: .contentOnly, losslessAvailable: false, drops: ["formulas", "formatting"],
                     notes: "Formulas are written as their values. A workbook with several sheets becomes a folder with one file per sheet.")
-            case .csv,
-                .tsv where source != .json:
+            case .csv where source != .json, .tsv where source != .json:
                 return Target(to: target, fidelity: .lossless, losslessAvailable: true, notes: "Formulas are written as their values.")
             case .json:
                 return Target(to: target, fidelity: .contentOnly, losslessAvailable: false, notes: "The first row becomes the keys.")
