@@ -531,7 +531,12 @@ nonisolated enum Remux {
         var checks = [
             "opens", expected.count == actual.count ? "track count" : "track count differs (\(expected.count) vs \(actual.count))",
         ]
-        checks.append(expected.map(\.samples) == actual.map(\.samples) ? "sample count" : "sample count differs")
+        if expected.map(\.samples) == actual.map(\.samples) {
+            checks.append("sample count")
+        } else {
+            let pairs = zip(expected, actual).map { "\($0.type == .video ? "video" : "sound") \($0.samples) vs \($1.samples)" }
+            checks.append("sample count differs (\(pairs.joined(separator: ", ")))")
+        }
         checks.append(passed ? "compressed samples identical (SHA-256)" : "compressed samples differ")
         let samples = expected.reduce(0) { $0 + $1.samples }
         return Verification(passed: passed, checks: checks, metrics: ["samples": Double(samples), "tracks": Double(expected.count)])
