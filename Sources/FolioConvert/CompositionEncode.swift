@@ -233,16 +233,11 @@ public nonisolated enum CompositionEncoder {
                     AVVideoYCbCrMatrixKey: AVVideoYCbCrMatrix_ITU_R_2020,
                 ]
             }
-            // When the hardware encoder is busy, the software one may refuse a quality target, and
-            // AVAssetWriterInput throws an Objective-C exception that would crash the app. Fall back to a bit rate.
-            if !writer.canApply(outputSettings: output, forMediaType: .video), properties[AVVideoQualityKey] != nil {
-                properties[AVVideoQualityKey] = nil
-                properties[AVVideoAverageBitRateKey] = Int(size.width * size.height * fps * 0.1 * max(0.4, video.quality))
-                output[AVVideoCompressionPropertiesKey] = properties
-            }
-            guard writer.canApply(outputSettings: output, forMediaType: .video) else {
+            guard let accepted = VideoSettings.fitted(output, writer: writer, fallbackBitRate: Int(size.width * size.height * fps * 0.1 * max(0.4, video.quality)))
+            else {
                 throw ConvertError(.unsupportedPair, "This Mac can't encode \(video.codec.rawValue) at \(Int(size.width))×\(Int(size.height)).")
             }
+            output = accepted
             let input = AVAssetWriterInput(mediaType: .video, outputSettings: output)
             input.expectsMediaDataInRealTime = false
             guard writer.canAdd(input) else {
