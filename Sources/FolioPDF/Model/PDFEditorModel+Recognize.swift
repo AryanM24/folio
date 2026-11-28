@@ -42,6 +42,23 @@ extension PDFEditorModel {
         }
     }
 
+    /// Scans photos of documents (see ``Scanner``) and inserts them after the current page,
+    /// as one undo step.
+    func insertScans(_ urls: [URL], filter: Scanner.Filter) async {
+        guard !urls.isEmpty, busyMessage == nil else { return }
+        busyMessage = urls.count == 1 ? "Scanning…" : "Scanning \(urls.count) images…"
+        defer { busyMessage = nil }
+        do {
+            let scanned = Unchecked(value: try await Scanner.document(from: urls, filter: filter))
+            let pages = (0..<scanned.value.pageCount).compactMap { scanned.value.page(at: $0) }
+            for index in pages.indices.reversed() { scanned.value.removePage(at: index) }
+            busyMessage = nil
+            insert(pages, at: currentPageIndex + 1, name: "Insert Scanned Pages")
+        } catch {
+            show(error, title: "Couldn't scan")
+        }
+    }
+
     /// Recognises text on the target pages (sidebar selection or current page).
     func recognizeTextOnSelectedPages() async {
         await recognizeText(on: targetPages.compactMap { pdf.page(at: $0) }, skipPagesWithText: false)
@@ -72,10 +89,13 @@ extension PDFEditorModel {
             guard let image = document.access.withLock({ _ in Rasterizer.raster(page, scale: TextRecognizer.scale, annotations: false) })
             else { continue }
             do {
-                let lines = try await TextRecognizer.recognize(image)
+                // Sideways and upside-down scans are recognised the right way up.
+                let (lines, orientation) = try await TextRecognizer.recognizeAnyOrientation(image)
                 guard !lines.isEmpty else { continue }
                 found += lines.count
-                if let rebuilt = document.access.withLock({ _ in TextRecognizer.addingTextLayer(to: page, lines: lines) }) {
+                if let rebuilt = document.access.withLock({ _ in
+                    TextRecognizer.addingTextLayer(to: page, lines: lines, orientation: orientation)
+                }) {
                     replacements.append((page, rebuilt))
                 }
             } catch {
