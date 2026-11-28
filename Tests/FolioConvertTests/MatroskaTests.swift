@@ -35,6 +35,31 @@ struct MatroskaTests {
         #expect(abs(seconds - 2) < 0.1, "timestamps survive the trip: \(seconds) s")
     }
 
+    /// Diagnostic for CI: what the MP4 writer adds to copied AAC on systems where the counts differ.
+    @Test("mkv → mp4 audio packets, listed when the count changes")
+    func mp4AudioPackets() async throws {
+        let dir = try Fixture.folder()
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let (_, source) = try await source(dir)
+        let mkv = dir.appending(path: "clip.mkv")
+        try EBMLWriter.mkv(source).write(to: mkv)
+        let out = dir.appending(path: "clip.mp4")
+        _ = try Remux.run(mkv, to: out, type: .mp4, keep: [.audio], strict: false, cancel: .init(), progress: { _ in })
+        let asset = AVURLAsset(url: out)
+        let reader = try AVAssetReader(asset: asset)
+        let output = AVAssetReaderTrackOutput(track: try await asset.loadTracks(withMediaType: .audio)[0], outputSettings: nil)
+        reader.add(output)
+        reader.startReading()
+        var got: [Int] = []
+        while let buffer = output.copyNextSampleBuffer() {
+            for i in 0..<CMSampleBufferGetNumSamples(buffer) { got.append(CMSampleBufferGetSampleSize(buffer, at: i)) }
+        }
+        let want = source.audio.map(\.data.count)
+        if got != want {
+            Issue.record("got \(got.count): \(got.prefix(5)) … \(got.suffix(3)); want \(want.count): \(want.prefix(5)) … \(want.suffix(3))")
+        }
+    }
+
     @Test("webm with unknown sizes, EBML lacing, Tracks last and subtitles → mov, samples identical")
     func webmToMOV() async throws {
         let dir = try Fixture.folder()
