@@ -152,6 +152,40 @@ extension ImageEditorModel {
         updateLayer(id, "Transform Layer", live: live) { $0.transform = $0.transform.concatenating(transform) }
     }
 
+    /// Type-in transform values for the Layer inspector: the top-left of the layer's box
+    /// (source pixels), its scale and its rotation. Scale and rotation pivot on the center.
+    func layerPosition(_ layer: Layer) -> CGPoint { bounds(layer).origin }
+
+    func setLayerPosition(_ id: UUID, x: Double? = nil, y: Double? = nil) {
+        guard let layer = recipe.layers.layer(id) else { return }
+        let now = layerPosition(layer)
+        transformLayer(id, by: CGAffineTransform(translationX: (x ?? now.x) - now.x, y: (y ?? now.y) - now.y))
+    }
+
+    func setLayerScale(_ id: UUID, percent: Double) {
+        guard let layer = recipe.layers.layer(id), percent > 0 else { return }
+        let current = hypot(layer.transform.a, layer.transform.b)
+        guard current > 0 else { return }
+        let k = percent / 100 / current
+        pivot(layer) { CGAffineTransform(scaleX: k, y: k) }
+    }
+
+    func setLayerRotation(_ id: UUID, degrees: Double) {
+        guard let layer = recipe.layers.layer(id) else { return }
+        let delta = degrees * .pi / 180 - atan2(layer.transform.b, layer.transform.a)
+        pivot(layer) { CGAffineTransform(rotationAngle: delta) }
+    }
+
+    /// Apply `change` about the center of `layer`'s box, as one step.
+    private func pivot(_ layer: Layer, _ change: () -> CGAffineTransform) {
+        guard let local = TransformHandles.localBounds(layer, assets: document.assets) else { return }
+        let c = CGPoint(x: local.midX, y: local.midY).applying(layer.transform)
+        transformLayer(
+            layer.id,
+            by: CGAffineTransform(translationX: -c.x, y: -c.y).concatenating(change()).concatenating(
+                CGAffineTransform(translationX: c.x, y: c.y)))
+    }
+
     // MARK: Arranging
 
     func deleteSelectedLayer() {
