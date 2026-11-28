@@ -164,4 +164,118 @@ nonisolated enum Grammars {
         literals: words("inherit initial unset revert none auto transparent currentColor important"),
         attributePrefix: Char.of("@"), identifierExtras: [Char.of("-")], css: true
     )
+
+    // MARK: 0.3 additions
+
+    /// `\command` is an attribute; `%` comments. Math and `` `quotes' `` aren't strings.
+    static let latex = Grammar(
+        lineComments: ["%".utf16Array], quotes: [], attributePrefix: Char.of("\\")
+    )
+
+    static let dockerfile = Grammar(
+        lineComments: hash, quotes: [q, sq],
+        keywords: words(
+            "from run cmd label maintainer expose env add copy entrypoint volume user workdir arg onbuild stopsignal healthcheck shell as"
+        ),
+        caseInsensitive: true, variablePrefix: Char.of("$"), commentNeedsBoundary: true
+    )
+
+    static let makefile = Grammar(
+        lineComments: hash, quotes: [q, sq],
+        keywords: words("ifeq ifneq ifdef ifndef else endif include define endef export unexport override vpath"),
+        variablePrefix: Char.of("$"), commentNeedsBoundary: true, identifierExtras: [Char.of("-"), Char.of(".")]
+    )
+
+    static let lua = Grammar(
+        lineComments: ["--".utf16Array], blockComment: (open: "--[[".utf16Array, close: "]]".utf16Array),
+        keywords: words("and break do else elseif end for function goto if in local not or repeat return then until while"),
+        literals: words("true false nil self")
+    )
+
+    static let r = Grammar(
+        lineComments: hash, quotes: [q, sq, bt],
+        keywords: words("if else repeat while function for in next break return library require"),
+        literals: words("TRUE FALSE NULL NA NaN Inf NA_integer_ NA_real_ NA_character_ T F")
+    )
+
+    static let dart = Grammar(
+        lineComments: slashes, blockComment: cBlock, tripleQuotes: true,
+        keywords: words(
+            "abstract as assert async await base break case catch class const continue covariant default deferred do dynamic else enum export extends extension external factory final finally for get hide if implements import in interface is late library mixin new on operator part required rethrow return sealed set show static super switch sync this throw try typedef var when while with yield"
+        ),
+        types: words("bool double int num void String List Map Set Future Stream Object dynamic"),
+        literals: words("true false null"),
+        capitalizedTypes: true, attributePrefix: Char.of("@"), identifierExtras: [Char.of("$")]
+    )
+
+    static let scala = Grammar(
+        lineComments: slashes, blockComment: cBlock, tripleQuotes: true,
+        keywords: words(
+            "abstract case catch class def do else enum export extends extension final finally for forSome given if implicit import lazy match new object override package private protected return sealed super then this throw trait try type using val var while with yield"
+        ),
+        literals: words("true false null"),
+        capitalizedTypes: true, attributePrefix: Char.of("@")
+    )
+
+    static let perl = Grammar(
+        lineComments: hash, quotes: [q, sq, bt], multilineQuotes: [q, sq], rawQuotes: [sq],
+        keywords: words(
+            "my our local sub if elsif else unless while until for foreach do last next redo return use no require package BEGIN END and or not eq ne lt gt le ge cmp print printf die warn defined undef"
+        ),
+        variablePrefix: Char.of("$"), commentNeedsBoundary: true
+    )
+
+    /// C plus `@interface`-style directives (attributes) and Objective-C's own types and literals.
+    static let objc = Grammar(
+        lineComments: slashes, blockComment: cBlock,
+        keywords: c.keywords.union(words("self super in out inout bycopy byref oneway nonatomic atomic strong weak copy assign readonly readwrite nullable nonnull")),
+        types: words(cTypes + " id instancetype BOOL SEL Class IMP NSInteger NSUInteger CGFloat"),
+        literals: words("YES NO nil Nil NULL true false"),
+        capitalizedTypes: true, attributePrefix: Char.of("@"), preprocessor: true
+    )
+
+    static let graphql = Grammar(
+        lineComments: hash, quotes: [q], tripleQuotes: true,
+        keywords: words("query mutation subscription fragment on type interface union enum input scalar schema extend directive implements repeatable"),
+        types: words("Int Float String Boolean ID"), literals: words("true false null"),
+        capitalizedTypes: true, attributePrefix: Char.of("@"), variablePrefix: Char.of("$")
+    )
+
+    static let protobuf = Grammar(
+        lineComments: slashes, blockComment: cBlock,
+        keywords: words("syntax edition package import public weak option message enum service rpc returns stream repeated optional required oneof map reserved extend extensions to max"),
+        types: words("double float int32 int64 uint32 uint64 sint32 sint64 fixed32 fixed64 sfixed32 sfixed64 bool string bytes"),
+        literals: words("true false"), capitalizedTypes: true
+    )
+
+    /// HCL and Terraform.
+    static let hcl = Grammar(
+        lineComments: slashes + hash, blockComment: cBlock, quotes: [q],
+        keywords: words("resource data variable output module provider locals terraform backend required_providers for in if dynamic content moved import check"),
+        types: words("string number bool list map set object tuple any"),
+        literals: words("true false null"), variablePrefix: Char.of("$")
+    )
+}
+
+/// Unified and context diffs: file headers, hunk headers, added and removed lines.
+nonisolated struct DiffLexer: Lexer {
+    func lex(_ s: UnsafeBufferPointer<UInt16>, state: LexState, tokens: inout [Token]?) -> LexState {
+        guard let first = s.first else { return .initial }
+        let kind: TokenKind? =
+            if s.has("+++".utf16Array, at: 0) || s.has("---".utf16Array, at: 0) || s.has("diff ".utf16Array, at: 0)
+                || s.has("index ".utf16Array, at: 0)
+            {
+                .heading
+            } else if s.has("@@".utf16Array, at: 0) {
+                .attribute
+            } else if first == Char.of("+") || first == Char.of(">") {
+                .string
+            } else if first == Char.of("-") || first == Char.of("<") {
+                .keyword
+            } else {
+                nil
+            }
+        if let kind { tokens?.append(Token(kind: kind, start: 0, end: s.count)) }
+        return .initial
+    }
 }
