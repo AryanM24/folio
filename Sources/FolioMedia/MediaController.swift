@@ -32,6 +32,8 @@ final class MediaController {
     private(set) var currentTime: Double = 0
     private(set) var isTrimming = false
     weak var playerView: AVPlayerView?
+    /// Opens an untitled video project; set by the window (SwiftUI’s `newDocument`).
+    var openProject: ((Project) -> Void)?
 
     private let log = Log.make("Media")
 

@@ -28,6 +28,7 @@ private struct MediaScreen: View {
     let url: URL
     let openedAt: ContinuousClock.Instant
     @State private var controller: MediaController?
+    @Environment(\.newDocument) private var newDocument
     private let log = Log.make("Media")
 
     var body: some View {
@@ -38,6 +39,7 @@ private struct MediaScreen: View {
         .onAppear {
             guard controller == nil else { return }
             controller = MediaController(url: url)
+            controller?.openProject = { [newDocument] project in newDocument { VideoProjectDocument(project: project) } }
             let ms = Int(openedAt.duration(to: .now) / .milliseconds(1))
             log.info("Media window content ready \(ms, privacy: .public) ms after the document opened")
         }

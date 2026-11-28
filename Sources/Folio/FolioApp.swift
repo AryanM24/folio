@@ -82,7 +82,13 @@ struct FolioApp: App {
         }
         .commands { MediaCommands() }
         .defaultSize(width: 1240, height: 820)
-        // Archives and previews are read-only too. Both hold nothing, so opening is instant.
+        // Video projects are JSON, so this group must come after Text & Code (the last match wins).
+        DocumentGroup(newDocument: { VideoProjectDocument() }) { file in
+            TimelineEditorView(document: file.document)
+        }
+        .commands { TimelineCommands() }
+        .defaultSize(width: 1440, height: 900)
+        // Archives and previews are read-only, like media. Both hold nothing, so opening is instant.
         DocumentGroup(viewing: ArchiveDocument.self) { file in
             ArchiveView(document: file.document)
         }
