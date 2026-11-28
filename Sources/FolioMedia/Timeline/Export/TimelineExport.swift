@@ -304,8 +304,7 @@ nonisolated enum TimelineExport {
     // MARK: Lossless concatenation
 
     /// Whether `urls` can be joined without re-encoding: the same video codec and frame size,
-    /// and the same sound format (or no sound in any of them). Sound-only files never
-    /// qualify: the passthrough preset refuses to write them to M4A.
+    /// and the same sound format (or no sound in any of them).
     static func canConcatenateLosslessly(_ urls: [URL]) async throws -> Bool {
         guard urls.count > 1 else { return false }
         var first: Signature?
@@ -323,14 +322,13 @@ nonisolated enum TimelineExport {
             throw FolioError("These clips have different formats, so they can't be joined without re-encoding.")
         }
         let composition = AVMutableComposition()
-        var video: AVMutableCompositionTrack?
+        let video = composition.addMutableTrack(withMediaType: .video, preferredTrackID: kCMPersistentTrackID_Invalid)
         var audio: AVMutableCompositionTrack?
         var cursor = CMTime.zero
         for (i, url) in urls.enumerated() {
             let asset = AVURLAsset(url: url)
             let range = CMTimeRange(start: .zero, duration: try await asset.load(.duration))
             if let track = try await asset.loadTracks(withMediaType: .video).first {
-                video = video ?? composition.addMutableTrack(withMediaType: .video, preferredTrackID: kCMPersistentTrackID_Invalid)
                 try video?.insertTimeRange(range, of: track, at: cursor)
                 if i == 0 { video?.preferredTransform = try await track.load(.preferredTransform) }
             }
