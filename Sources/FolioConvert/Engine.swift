@@ -1,3 +1,4 @@
+import FolioIntelligence
 public import Foundation
 
 /// One converter per file family. Implementations live next to this file
@@ -290,6 +291,15 @@ public nonisolated enum Engine {
     public static func wrap(_ error: any Error) -> ConvertError {
         if let error = error as? ConvertError { return error }
         if error is CancellationError { return ConvertError(.cancelled, "Cancelled.") }
+        if let error = error as? IntelligenceError {
+            let code: ConvertError.Code =
+                switch error.code {
+                case .unavailable: .unavailable
+                case .languageNotInstalled: .languageNotInstalled
+                case .unsupportedInput: .unsupportedInput
+                }
+            return ConvertError(code, error.message, hint: error.hint)
+        }
         return ConvertError(.internal, error.localizedDescription)
     }
 

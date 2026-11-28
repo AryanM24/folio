@@ -1,4 +1,5 @@
 import AppKit
+import FolioIntelligence
 import FolioKit
 public import SwiftUI
 
@@ -9,6 +10,8 @@ public struct RichTextEditorView: View {
     @State private var controller = DocumentEditorController()
     @AppStorage("docs.showsOutline") private var showsOutline = true
     @AppStorage("docs.wrapsToWindow") private var wrapsToWindow = false
+    @State private var showingSummary = false
+    @State private var showingTranslate = false
 
     public init(document: RichTextDocument) { self.document = document }
 
@@ -66,6 +69,16 @@ public struct RichTextEditorView: View {
                 Label("Page", systemImage: "doc.plaintext")
             }
             .help("Paper size and layout")
+            Button("Summary", systemImage: "text.alignleft") { showingSummary.toggle() }
+                .help("Summarize this document and ask about it")
+                .popover(isPresented: $showingSummary, arrowEdge: .bottom) { SummaryPanel { controller.storage?.string ?? "" } }
+            Button("Translate", systemImage: "translate") { showingTranslate.toggle() }
+                .help("Save a translated copy")
+                .popover(isPresented: $showingTranslate, arrowEdge: .bottom) {
+                    TranslatePanel(suggestedName: controller.baseName) {
+                        controller.storage.map { NSAttributedString(attributedString: $0) } ?? NSAttributedString()
+                    }
+                }
             Menu {
                 ForEach(DocFormat.exportable) { format in
                     Button(format.title + "…") { controller.export(format) }

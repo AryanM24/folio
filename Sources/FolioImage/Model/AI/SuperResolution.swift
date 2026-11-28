@@ -1,5 +1,5 @@
 import CoreGraphics
-import CoreImage
+public import CoreImage
 import CoreVideo
 import Dispatch
 import FolioKit
@@ -14,9 +14,9 @@ import VideoToolbox
 /// alpha, so only its luma detail is kept: the result is the Lanczos upscale plus the
 /// machine-learning luma minus Lanczos luma, which keeps full-resolution color and alpha.
 /// 4× (`VTSuperResolutionScaler`) needs a model download, so Folio doesn't offer it.
-nonisolated enum SuperResolution {
+public nonisolated enum SuperResolution {
     /// True when the machine-learning scaler runs here without a download.
-    static var isAvailable: Bool {
+    public static var isAvailable: Bool {
         guard #available(macOS 26, *), VTLowLatencySuperResolutionScalerConfiguration.isSupported else { return false }
         return VTLowLatencySuperResolutionScalerConfiguration.supportedScaleFactors(frameWidth: tile, frameHeight: tile).contains(2)
     }
@@ -26,12 +26,7 @@ nonisolated enum SuperResolution {
 
     static func upscale(_ image: CGImage, factor: Double) async throws -> CGImage {
         guard factor > 1, factor <= 8 else { throw FolioError("Folio can upscale by up to 8×.") }
-        let input = CIImage(cgImage: image)
-        var output = standard(input, factor: factor)
-        if factor == 2, isAvailable, #available(macOS 26, *) {
-            let learned = try await tiled(input, factor: 2) { try await VTScaler.shared.process($0) }
-            output = detail(from: learned, onto: output)
-        }
+        let output = try await upscaled(CIImage(cgImage: image), factor: factor)
         let size = CGRect(x: 0, y: 0, width: (Double(image.width) * factor).rounded(), height: (Double(image.height) * factor).rounded())
         let format: CIFormat = image.bitsPerComponent > 8 ? .RGBA16 : .RGBA8
         let space = image.colorSpace ?? CGColorSpace(name: CGColorSpace.sRGB)!
@@ -39,8 +34,20 @@ nonisolated enum SuperResolution {
         return try await offCooperativePool { try RenderPipeline.rasterize(result, extent: size, format: format, colorSpace: space) }
     }
 
+    /// `input` (origin at zero) upscaled, not yet rendered: the model's luma detail over
+    /// Lanczos at 2× when ``isAvailable``, Lanczos plus sharpen otherwise. Video frames
+    /// (FolioIntelligence) come through here too.
+    public static func upscaled(_ input: CIImage, factor: Double) async throws -> CIImage {
+        var output = standard(input, factor: factor)
+        if factor == 2, isAvailable, #available(macOS 26, *) {
+            let learned = try await tiled(input, factor: 2) { try await VTScaler.shared.process($0) }
+            output = detail(from: learned, onto: output)
+        }
+        return output
+    }
+
     /// Lanczos resampling with a light luminance sharpen: the "Standard" method.
-    static func standard(_ image: CIImage, factor: Double) -> CIImage {
+    public static func standard(_ image: CIImage, factor: Double) -> CIImage {
         image.applyingFilter("CILanczosScaleTransform", parameters: [kCIInputScaleKey: factor, kCIInputAspectRatioKey: 1])
             .applyingFilter("CISharpenLuminance", parameters: [kCIInputSharpnessKey: 0.3, kCIInputRadiusKey: 1.5 * factor])
     }
