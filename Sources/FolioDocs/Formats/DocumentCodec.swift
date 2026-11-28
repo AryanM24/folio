@@ -35,7 +35,13 @@ public nonisolated enum DocumentCodec {
         case .txt:
             return (NSMutableAttributedString(string: decode(data), attributes: TextStyle.body.attributes()), [:])
         case .epub:
-            throw FolioError("EPUB books open through the converter: convert the book to read it here.")
+            if EPUB.isProtected(data) { throw FolioError("This book is DRM-protected, so Folio can't read it.") }
+            return try book(EPUB.read(data), title: "")
+        case .eml, .mbox:
+            let messages = format == .mbox ? MIME.split(mbox: data).map(MailMessage.init) : [MailMessage(data)]
+            var attributes: Attributes = [:]
+            if messages.count == 1, let subject = messages[0].subject { attributes[.title] = subject }
+            return (try lockedDownHTML(MailMessage.page(messages)), attributes)
         case .pdf:
             throw FolioError("PDFs open in Folio's PDF editor. To get the text, open the PDF and copy it.")
         default:
@@ -56,6 +62,25 @@ public nonisolated enum DocumentCodec {
             ListFormatting.normalizeImportedLists(in: mutable)
             return (mutable, attributes as? Attributes ?? [:])
         }
+    }
+
+    /// Untrusted HTML (a book chapter, a mail body) imported with every remote load blanked,
+    /// so reading it never reaches the network. Main thread, like every HTML import.
+    public static func lockedDownHTML(_ html: String) throws -> NSMutableAttributedString {
+        try read(Data(HTMLLockdown.lockedDown(html).utf8), as: .html).text
+    }
+
+    /// A whole book, chapter by chapter, as one attributed string.
+    public static func book(_ book: EPUB.Book, title: String) throws -> (text: NSMutableAttributedString, attributes: Attributes) {
+        let text = NSMutableAttributedString()
+        for chapter in book.chapters {
+            let part = try lockedDownHTML(#"<html><head><meta charset="utf-8"></head><body>"# + chapter + "</body></html>")
+            if text.length > 0, !text.string.hasSuffix("\n") { text.append(NSAttributedString(string: "\n")) }
+            text.append(part)
+        }
+        var attributes: Attributes = [.title: book.title ?? title]
+        if let author = book.author { attributes[.author] = author }
+        return (text, attributes)
     }
 
     /// Encodes `text` as `format`. `attributes` are the document attributes read from
@@ -87,7 +112,7 @@ public nonisolated enum DocumentCodec {
             return Data(plainText(text).utf8)
         case .epub:
             return try EPUB.data(from: text, title: attributes[.title] as? String ?? "Untitled")
-        case .pdf, .rtfd:
+        case .pdf, .rtfd, .eml, .mbox:
             throw FolioError("\(format.title) can't be written as a single file here.")
         default:
             guard let type = format.cocoaType else { throw FolioError("Folio can't write \(format.title) files.") }

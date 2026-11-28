@@ -21,6 +21,7 @@ struct PaperEditor: NSViewRepresentable {
     func makeNSView(context: Context) -> NSScrollView {
         let textView = DocsTextView.make(storage: document.storage)
         textView.delegate = context.coordinator
+        textView.isEditable = !document.format.isReadOnly
         textView.onPrint = { [weak controller] in controller?.print() }
         if document.storage.length > 0 {
             textView.typingAttributes = document.storage.attributes(at: 0, effectiveRange: nil).filter {
