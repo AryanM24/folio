@@ -48,6 +48,8 @@ public nonisolated enum DocumentCodec {
             guard let type = format.cocoaType else { throw FolioError("Folio can't read \(format.title) files.") }
             var options: [NSAttributedString.DocumentReadingOptionKey: Any] = [.documentType: type]
             if format == .html { options[.characterEncoding] = String.Encoding.utf8.rawValue }
+            // Every HTML file is untrusted: the importer (WebKit) would otherwise fetch its remote images and styles.
+            let data = format == .html ? Data(HTMLLockdown.lockedDown(decode(data)).utf8) : data
             var attributes: NSDictionary?
             let text: NSAttributedString
             do {
@@ -67,7 +69,7 @@ public nonisolated enum DocumentCodec {
     /// Untrusted HTML (a book chapter, a mail body) imported with every remote load blanked,
     /// so reading it never reaches the network. Main thread, like every HTML import.
     public static func lockedDownHTML(_ html: String) throws -> NSMutableAttributedString {
-        try read(Data(HTMLLockdown.lockedDown(html).utf8), as: .html).text
+        try read(Data(html.utf8), as: .html).text  // `read` locks HTML down
     }
 
     /// A whole book, chapter by chapter, as one attributed string.

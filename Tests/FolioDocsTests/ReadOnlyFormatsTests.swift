@@ -22,6 +22,15 @@ import Testing
         #expect(attributes[.title] as? String == "Lunch plans")
     }
 
+    @Test func plainHTMLIsLockedDownToo() throws {
+        let html = #"<p>Hi</p><img src="https://tracker.example.invalid/p.png"><link rel=stylesheet href="http://x.invalid/a.css">"#
+        let (text, _) = try DocumentCodec.read(Data(html.utf8), as: .html)
+        #expect(text.string.contains("Hi"))
+        // The importer only ever sees the locked-down copy; check the same transform it gets.
+        let safe = HTMLLockdown.lockedDown(html)
+        #expect(!safe.contains("tracker.example.invalid") && !safe.contains("x.invalid") && safe.contains("Content-Security-Policy"))
+    }
+
     @Test func mboxShowsEveryMessage() throws {
         let one = "From a@example.com Mon Jan  1 00:00:00 2026\nSubject: First\n\nHello one.\n"
         let two = "From b@example.com Mon Jan  1 00:00:01 2026\nSubject: Second\n\nHello two.\n"

@@ -220,13 +220,13 @@ public nonisolated enum DocumentFamilyConverter: FamilyConverter {
         }
     }
 
-    /// Parses `data` as `format`. HTML has its remote resources removed first.
+    /// Parses `data` as `format`. HTML has its remote resources removed first (by `DocumentCodec`).
     static func read(_ data: Data, as format: Format) throws -> (text: NSMutableAttributedString, attributes: DocumentCodec.Attributes) {
         guard let docFormat = DocFormat(rawValue: format.rawValue) else {
             throw ConvertError(.unsupportedInput, "Folio can't read \(format.title) files as documents.")
         }
         do {
-            return try DocumentCodec.read(format == .html ? Data(HTMLLockdown.lockedDown(decode(data)).utf8) : data, as: docFormat)
+            return try DocumentCodec.read(data, as: docFormat)  // HTML is locked down in there
         } catch {
             throw ConvertError(.corruptInput, error.localizedDescription)
         }
