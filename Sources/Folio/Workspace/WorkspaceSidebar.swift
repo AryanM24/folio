@@ -30,6 +30,7 @@ struct WorkspaceSidebar: View {
                     row("Recent", symbol: "clock", destination: .recent, count: model.recent.count)
                     row("Favorites", symbol: "star", destination: .favorites, count: model.favorites.count)
                     row("Tools", symbol: "wrench.and.screwdriver", destination: .tools)
+                    row("Automations", symbol: "gearshape.2", destination: .automations)
 
                     SectionHeader("Library")
                     row(
@@ -96,7 +97,7 @@ struct WorkspaceSidebar: View {
 
     /// Every row's destination in order, for arrow-key navigation.
     private var order: [Destination] {
-        [.home, .recent, .favorites, .tools, .folder(model.libraryURL)] + model.locations.map { .folder($0) }
+        [.home, .recent, .favorites, .tools, .automations, .folder(model.libraryURL)] + model.locations.map { .folder($0) }
     }
 
     private func step(_ delta: Int) -> KeyPress.Result {

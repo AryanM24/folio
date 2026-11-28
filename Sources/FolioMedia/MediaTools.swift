@@ -6,7 +6,20 @@ import UniformTypeIdentifiers
 /// Media tools for the workspace's Tools view, File › Tools and Finder Quick Actions.
 /// Each writes new files next to its input and never changes the input.
 public enum MediaTools {
-    public nonisolated static let all: [FolioTool] = [extractAudio, convertToMP4, compress, makeGIF]
+    public nonisolated static let all: [FolioTool] = [extractAudio, convertToMP4, compress, makeGIF, merge]
+
+    /// Joins clips (or sounds) in the order chosen, like Combine PDFs. Matching formats are
+    /// copied without re-encoding; see `MediaMerge`.
+    nonisolated static let merge = FolioTool(
+        id: "media.merge",
+        title: "Merge Media",
+        subtitle: "Join videos or sounds end to end, in the order chosen",
+        symbol: "rectangle.stack.badge.plus",
+        inputTypes: [.audiovisualContent],
+        minimumInputs: 2
+    ) { inputs, _ in
+        [try await MediaMerge.merge(inputs).url]
+    }
 
     nonisolated static let extractAudio = FolioTool(
         id: "media.extractAudio",

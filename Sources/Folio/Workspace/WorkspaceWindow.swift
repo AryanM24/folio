@@ -31,6 +31,9 @@ struct WorkspaceWindow: View {
             }
         }
         .animation(Hero.animation, value: model.showsPalette)
+        .sheet(item: $model.renameBatch) { batch in
+            RenameSheet(urls: batch.urls) { model.applyRename($0) }
+        }
         .focusedSceneValue(\.workspace, model)
         .onAppear {
             model.openDocumentAction = openDocument
@@ -56,6 +59,8 @@ private struct WorkspaceContent: View {
             switch model.destination {
             case .tools:
                 ToolsGridView()
+            case .automations:
+                AutomationsView()
             case .home:
                 HomeView(model: model)
             default:

@@ -338,7 +338,7 @@ import UniformTypeIdentifiers
     }
 
     @Test func toolsHaveMediaIDs() {
-        #expect(MediaTools.all.map(\.id) == ["media.extractAudio", "media.convertMP4", "media.compress", "media.makeGIF"])
+        #expect(MediaTools.all.map(\.id) == ["media.extractAudio", "media.convertMP4", "media.compress", "media.makeGIF", "media.merge"])
     }
 }
 
