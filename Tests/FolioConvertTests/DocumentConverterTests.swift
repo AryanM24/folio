@@ -156,7 +156,7 @@ struct DocumentConverterTests {
             <style>@import url(https://e.com/f.css); body { background: url('http://e.com/bg.png') }</style>
             <a href="https://example.com">a link</a><img src="local.png">
             """
-        let safe = DocumentFamilyConverter.withoutRemoteResources(html)
+        let safe = HTMLLockdown.withoutRemoteResources(html)
         #expect(!safe.contains("tracker.example"))
         #expect(!safe.contains("cdn.example"))
         #expect(!safe.contains("e.com/"))
@@ -181,13 +181,13 @@ struct DocumentConverterTests {
             #"<p style=background:url(https://evil.example/x.png)>x</p>"#,
         ])
     func obfuscatedURLs(html: String) {
-        #expect(!DocumentFamilyConverter.withoutRemoteResources(html).contains("evil.example"))
+        #expect(!HTMLLockdown.withoutRemoteResources(html).contains("evil.example"))
     }
 
     @Test("Relative, fragment and data URLs survive")
     func safeURLsKept() {
         let html = #"<img src="images/a.png"><img src="data:image/png;base64,AAAA"><style>p { background: url(bg.png) }</style>"#
-        let safe = DocumentFamilyConverter.withoutRemoteResources(html)
+        let safe = HTMLLockdown.withoutRemoteResources(html)
         #expect(safe.contains("images/a.png"))
         #expect(safe.contains("data:image/png;base64,AAAA"))
         #expect(safe.contains("url(bg.png)"))

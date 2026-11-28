@@ -6,7 +6,8 @@ public import UniformTypeIdentifiers
 
 nonisolated private let log = Log.make("Docs")
 
-/// A rich-text document: Word, RTF, RTFD, OpenDocument, HTML, web archive or Word 97.
+/// A rich-text document: Word, RTF, RTFD, OpenDocument, HTML, web archive or Word 97,
+/// plus EPUB books and mail (eml, mbox), which open read-only.
 ///
 /// The text lives in one `NSTextStorage` that the editor's text view edits directly,
 /// so there is no copy to keep in sync and every keystroke goes through the text
@@ -16,6 +17,10 @@ public final class RichTextDocument: ReferenceFileDocument {
     public typealias Snapshot = DocumentSnapshot
 
     public nonisolated static var readableContentTypes: [UTType] { FileKind.document.readableTypes }
+    // Books and mail open to read; they're never written over (Export makes a copy).
+    public nonisolated static var writableContentTypes: [UTType] {
+        readableContentTypes.filter { DocFormat.format(for: $0)?.isReadOnly != true }
+    }
 
     /// The live text. The editor attaches its layout manager to it.
     let storage: NSTextStorage

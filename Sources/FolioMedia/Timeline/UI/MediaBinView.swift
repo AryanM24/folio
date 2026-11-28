@@ -93,6 +93,7 @@ private struct SourceRow: View {
         .padding(8)
         .contentShape(.rect)
         .onTapGesture(count: 2) { if isMissing == false { editor.place(source) } }
+        .draggable(source.url) { thumbnail.frame(width: 56, height: 32).clipShape(.rect(cornerRadius: Hero.Radius.sm)) }
         .accessibilityElement(children: .combine)
     }
 

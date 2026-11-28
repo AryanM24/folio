@@ -244,6 +244,22 @@ struct TimelineEditorTests {
         return (p, source)
     }
 
+    @Test func dropFromTheBinInsertsAtTheTimeOnASuitableTrack() throws {
+        let (p, source) = try talk()
+        let (e, undoManager) = editor(p)
+        let music = MediaSource(name: "music.m4a", kind: .audio, duration: Time(value: 4, timescale: 1))
+        let two = Time(value: 2, timescale: 1)
+        e.place([source], at: two, track: 0)
+        #expect(e.project.tracks[0].clips.map(\.start) == [.zero, two, two + Time(value: 10, timescale: 1)])
+        // Sound dropped on a video lane goes to an audio track instead, and joins the bin.
+        e.place([music], adding: [music], at: two, track: 0)
+        let audio = try #require(e.project.tracks.first { $0.kind == .audio })
+        #expect(audio.clips.map(\.start) == [two])
+        #expect(e.project.sources.map(\.id) == [source.id, music.id])
+        undoManager.undo()
+        #expect(e.project.sources.count == 1)
+    }
+
     @Test func splitDeleteAndUndo() throws {
         let (e, undo) = editor(try sample())
         let original = e.project
