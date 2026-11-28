@@ -146,6 +146,24 @@ struct TableImportTests {
         #expect(text.split(separator: "\r\n").allSatisfy { $0.utf8.count <= 75 })
     }
 
+    @Test("Text from an untrusted source can't become a formula in CSV")
+    func formulaInjection() async throws {
+        let folder = try scratchFolder()
+        let input = folder.appending(path: "evil.ics")
+        let ics = [
+            "BEGIN:VCALENDAR", "VERSION:2.0", "BEGIN:VEVENT", "UID:a1", "SUMMARY:=HYPERLINK(\"http://x\")",
+            "LOCATION:@SUM(A1)", "DESCRIPTION:-2+3", "DTSTART;VALUE=DATE:20260704", "END:VEVENT", "END:VCALENDAR",
+        ].joined(separator: "\r\n")
+        try write(ics, to: input)
+        let csv = await convert(input, to: .csv, into: folder)
+        #expect(csv.status == .ok, "\(String(describing: csv.error))")
+        let fields = CSVCodec.rows(try read(csv.output), delimiter: UInt8(ascii: ","))[1]
+        #expect(fields.contains("'=HYPERLINK(\"http://x\")"))
+        #expect(fields.contains("'@SUM(A1)"))
+        #expect(fields.contains("'-2+3"))
+        #expect(!fields.contains { $0.hasPrefix("=") || $0.hasPrefix("@") })
+    }
+
     @Test("vCard through Contacts, and CSV back to vCard")
     func vcard() async throws {
         let folder = try scratchFolder()

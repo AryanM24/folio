@@ -91,4 +91,26 @@ struct ConnectTests {
     func quoting() {
         #expect(Connect.shellLine(["claude", "/Volumes/My Disk/folio"]) == "claude '/Volumes/My Disk/folio'")
     }
+
+    @Test("A client that floods stderr doesn't hang, and its error comes back")
+    func floodedStderr() throws {
+        // 200 KB on stderr, well past the 64 KB pipe buffer, then a failing exit.
+        let script = "head -c 200000 /dev/zero | tr '\\0' x >&2; echo; echo boom >&2; exit 3"
+        #expect {
+            try Connect.run(["/bin/sh", "-c", script], timeout: 20)
+        } throws: { error in
+            let message = (error as? ConnectError)?.message ?? ""
+            return message.contains("failed") && message.contains("xxx")
+        }
+        try Connect.run(["/bin/sh", "-c", "head -c 200000 /dev/zero >&2; head -c 200000 /dev/zero"], timeout: 20)
+    }
+
+    @Test("A client that never exits is killed after the timeout")
+    func timeout() {
+        #expect {
+            try Connect.run(["/bin/sleep", "30"], timeout: 0.5)
+        } throws: { error in
+            (error as? ConnectError)?.message.contains("didn't finish") == true
+        }
+    }
 }

@@ -31,7 +31,7 @@ nonisolated enum CaptionFiles {
         let size = Int((style.text.size * h).rounded())
         let alignment = style.placement == .top ? 8 : 2
         let margin = Int((style.margin * h).rounded())
-        let font = style.text.fontName ?? "Helvetica"
+        let font = Subtitles.assStyleField(style.text.fontName ?? "Helvetica")
         let bold = style.text.weight == .regular || style.text.weight == .medium ? 0 : -1
         let line =
             "Style: Default,\(font),\(size),&H00FFFFFF,&H00FFFFFF,&H00000000,&H80000000,\(bold),0,0,0,100,100,0,0,1,2,0,\(alignment),"

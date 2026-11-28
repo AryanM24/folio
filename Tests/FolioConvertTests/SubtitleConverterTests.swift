@@ -52,6 +52,15 @@ struct SubtitleConverterTests {
         #expect(throws: ConvertError.self) { try Subtitles.parse("1\n00:00:xx,000 --> 00:00:02,000\nBad\n") }
     }
 
+    @Test("A blank line inside cue text doesn't split the cue when written; style fields lose commas")
+    func blankLines() throws {
+        let cues = [Subtitles.Cue(start: 0, end: 1000, text: "One\n\n  \r\nTwo"), Subtitles.Cue(start: 1000, end: 2000, text: "Three")]
+        let expected = [Subtitles.Cue(start: 0, end: 1000, text: "One\nTwo"), Subtitles.Cue(start: 1000, end: 2000, text: "Three")]
+        #expect(try Subtitles.parse(Subtitles.srt(cues)) == expected)
+        #expect(try Subtitles.parse(Subtitles.vtt(cues)) == expected)
+        #expect(Subtitles.assStyleField("Evil,99,&H00\nStyle: x") == "Evil99&H00Style: x")
+    }
+
     @Test("Adding subtitles to a movie and extracting them gives the same cues")
     func addAndExtract() async throws {
         let dir = try Fixture.folder()
