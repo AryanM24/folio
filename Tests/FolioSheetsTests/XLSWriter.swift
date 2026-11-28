@@ -112,7 +112,8 @@ nonisolated enum XLSWriter {
             return e
         }
         var directory = entry("Root Entry", type: 5, child: 1, start: 0xFFFF_FFFE, size: 0)
-        directory += entry(name, type: 2, child: 0xFFFF_FFFF, start: 2, size: UInt32(body.count))  // padded: real files keep streams under 4 KB in the mini stream
+        // padded: real files keep streams under 4 KB in the mini stream
+        directory += entry(name, type: 2, child: 0xFFFF_FFFF, start: 2, size: UInt32(body.count))
         directory += Array(repeating: 0, count: 256)
         return Data(header + fat + directory + body)
     }

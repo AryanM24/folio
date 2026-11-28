@@ -66,7 +66,9 @@
                 var glow = Layer(name: "Warm light", content: .fill(.solid(RGBA(red: 1, green: 0.6, blue: 0.2))))
                 glow.blend = .softLight
                 glow.opacity = 0.45
-                commit("Demo") { $0.layers = [glow, shape, text]; $0.guides = [Guide(axis: .horizontal, position: h * 0.62)] }
+                commit("Demo") {
+                    $0.layers = [glow, shape, text]; $0.guides = [Guide(axis: .horizontal, position: h * 0.62)]
+                }
                 layerState.selectedID = text.id
                 showRulers = true
             case "selection":

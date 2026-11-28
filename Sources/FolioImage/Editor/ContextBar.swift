@@ -51,7 +51,9 @@ struct ContextBar: View {
             colorWell
         case .gradient:
             variantMenu("Gradient", model.options.gradient.rawValue.capitalized, "circle.lefthalf.filled") {
-                ForEach(GradientSpec.Kind.allCases, id: \.self) { kind in Button(kind.rawValue.capitalized) { model.options.gradient = kind } }
+                ForEach(GradientSpec.Kind.allCases, id: \.self) { kind in
+                    Button(kind.rawValue.capitalized) { model.options.gradient = kind }
+                }
             }
             colorWell
         case .eyedropper:
@@ -62,8 +64,12 @@ struct ContextBar: View {
                 .padding(.horizontal, 8)
         case .hand, .zoom:
             if model.tool == .zoom {
-                button("Zoom In", "plus.magnifyingglass", help: "Clicks zoom in", selected: !model.options.zoomOut) { model.options.zoomOut = false }
-                button("Zoom Out", "minus.magnifyingglass", help: "Clicks zoom out", selected: model.options.zoomOut) { model.options.zoomOut = true }
+                button("Zoom In", "plus.magnifyingglass", help: "Clicks zoom in", selected: !model.options.zoomOut) {
+                    model.options.zoomOut = false
+                }
+                button("Zoom Out", "minus.magnifyingglass", help: "Clicks zoom out", selected: model.options.zoomOut) {
+                    model.options.zoomOut = true
+                }
                 HeroToolbarDivider()
             }
             textButton("Fit", help: "Zoom to fit ⌘9") { model.zoomToFit() }
@@ -82,7 +88,8 @@ struct ContextBar: View {
         button("Auto-Enhance", "wand.and.stars", help: "Auto-enhance ⌥⌘E", selected: model.recipe.autoEnhance != nil) {
             model.toggleAutoEnhance()
         }
-        button("Remove Background", "person.and.background.dotted", help: "Remove background ⇧⌘K", selected: model.recipe.removeBackground) {
+        button("Remove Background", "person.and.background.dotted", help: "Remove background ⇧⌘K", selected: model.recipe.removeBackground)
+        {
             model.toggleRemoveBackground()
         }
         button("Live Text", "text.viewfinder", help: "Select text in the image ⌥⌘T", selected: model.liveTextEnabled) {
@@ -99,19 +106,24 @@ struct ContextBar: View {
         button("Subtract from Selection", "minus.square", help: "Subtract from the selection (hold ⌥)", selected: state.mode == .subtract) {
             state.mode = .subtract
         }
-        button("Intersect with Selection", "square.on.square", help: "Intersect with the selection (hold ⇧⌥)", selected: state.mode == .intersect) {
+        button(
+            "Intersect with Selection", "square.on.square", help: "Intersect with the selection (hold ⇧⌥)",
+            selected: state.mode == .intersect
+        ) {
             state.mode = .intersect
         }
         switch state.tool {
         case .wand:
             OptionsButton(title: "Tolerance", summary: "\(Int((state.wandTolerance * 100).rounded()))%") {
-                HeroSlider("Tolerance", value: Bindable(state).wandTolerance, in: 0...1, step: 0.01, format: { "\(Int(($0 * 100).rounded()))%" })
+                HeroSlider(
+                    "Tolerance", value: Bindable(state).wandTolerance, in: 0...1, step: 0.01, format: { "\(Int(($0 * 100).rounded()))%" })
                 Toggle("Contiguous", isOn: Bindable(state).contiguous).toggleStyle(.hero)
                 Toggle("Sample all layers", isOn: Bindable(state).sampleAllLayers).toggleStyle(.hero)
             }
         case .colorRange:
             OptionsButton(title: "Fuzziness", summary: "\(Int((state.fuzziness * 100).rounded()))%") {
-                HeroSlider("Fuzziness", value: Bindable(state).fuzziness, in: 0...1, step: 0.01, format: { "\(Int(($0 * 100).rounded()))%" })
+                HeroSlider(
+                    "Fuzziness", value: Bindable(state).fuzziness, in: 0...1, step: 0.01, format: { "\(Int(($0 * 100).rounded()))%" })
             }
         case .subject:
             textButton("All subjects", help: "Select every subject ⌥⌘S") { model.selectSubject(at: nil) }
@@ -228,7 +240,9 @@ struct ContextBar: View {
     }
 
     /// A flyout like Photoshop's: the current variant's icon and name, the rest in a menu.
-    private func variantMenu<Items: View>(_ title: String, _ current: String, _ symbol: String, @ViewBuilder items: () -> Items) -> some View {
+    private func variantMenu<Items: View>(
+        _ title: String, _ current: String, _ symbol: String, @ViewBuilder items: () -> Items
+    ) -> some View {
         Menu {
             items()
         } label: {
@@ -251,7 +265,8 @@ struct ContextBar: View {
         .accessibilityLabel("\(title): \(current)")
     }
 
-    private func button(_ title: String, _ symbol: String, help: String, selected: Bool = false, action: @escaping () -> Void) -> some View {
+    private func button(_ title: String, _ symbol: String, help: String, selected: Bool = false, action: @escaping () -> Void) -> some View
+    {
         Button(action: action) { Label(title, systemImage: symbol) }
             .buttonStyle(.hero(.ghost, size: .sm, iconOnly: true, isSelected: selected))
             .help(help)

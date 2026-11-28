@@ -20,9 +20,12 @@ public nonisolated enum DataConverter: FamilyConverter {
             ]
         case .xml:
             [
-                Target(to: .json, fidelity: .lossless, losslessAvailable: true, drops: ["comments", "processing instructions"],
-                       notes: "Attributes become “@name” keys and mixed text “#text”."),
-                Target(to: .plist, fidelity: .lossless, losslessAvailable: true, notes: "An XML property list becomes binary; other XML goes through JSON."),
+                Target(
+                    to: .json, fidelity: .lossless, losslessAvailable: true, drops: ["comments", "processing instructions"],
+                    notes: "Attributes become “@name” keys and mixed text “#text”."),
+                Target(
+                    to: .plist, fidelity: .lossless, losslessAvailable: true,
+                    notes: "An XML property list becomes binary; other XML goes through JSON."),
                 Target(to: .xml, fidelity: .lossless, losslessAvailable: true, drops: ["insignificant whitespace"], notes: "Minified."),
             ]
         case .json5:
@@ -32,7 +35,9 @@ public nonisolated enum DataConverter: FamilyConverter {
         case .json:
             [
                 Target(to: .plist, fidelity: .lossless, losslessAvailable: false, drops: ["null values"]),
-                Target(to: .toml, fidelity: .lossless, losslessAvailable: false, drops: ["null values"], notes: "The top level must be an object."),
+                Target(
+                    to: .toml, fidelity: .lossless, losslessAvailable: false, drops: ["null values"],
+                    notes: "The top level must be an object."),
                 Target(to: .xml, fidelity: .contentOnly, losslessAvailable: false, notes: "Keys become elements, “@name” keys attributes."),
             ]
         default: []
@@ -53,12 +58,15 @@ public nonisolated enum DataConverter: FamilyConverter {
             if job.source == .plist || (job.source == .xml && job.target == .plist && isPlist(data)) {
                 let any = try PropertyListSerialization.propertyList(from: data, format: nil)
                 if job.target != .json {
-                    output = try PropertyListSerialization.data(fromPropertyList: any, format: job.target == .xml ? .xml : .binary, options: 0)
+                    output = try PropertyListSerialization.data(
+                        fromPropertyList: any, format: job.target == .xml ? .xml : .binary, options: 0)
                     return try finish(job, output, method: "rewrite", dropped: [])
                 }
             }
             if job.source == .xml, job.target == .xml {
-                guard let doc = try? XMLDocument(data: data, options: [.nodeLoadExternalEntitiesNever]) else { throw ConvertError(.corruptInput, "This isn't well-formed XML.") }
+                guard let doc = try? XMLDocument(data: data, options: [.nodeLoadExternalEntitiesNever]) else {
+                    throw ConvertError(.corruptInput, "This isn't well-formed XML.")
+                }
                 output = doc.xmlData(options: [])
                 method = "minify"
                 return try finish(job, output, method: method, dropped: [])

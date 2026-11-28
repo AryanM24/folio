@@ -181,7 +181,8 @@ final class AutoOptimizer {
             let original = try await ScreenshotFile.swap(url, with: URL(fileURLWithPath: path))
             record(
                 Optimization(
-                    source: .screenshot(file: url, original: original), name: url.lastPathComponent, bytesIn: result.bytesIn, bytesOut: out))
+                    source: .screenshot(file: url, original: original), name: url.lastPathComponent, bytesIn: result.bytesIn, bytesOut: out)
+            )
             knownScreenshots.insert(url.lastPathComponent)
         } catch {
             log.error("Couldn't optimize a screenshot: \(error.localizedDescription, privacy: .public)")

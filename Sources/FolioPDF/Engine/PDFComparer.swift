@@ -98,13 +98,16 @@ nonisolated enum PDFComparer {
         let inserted = difference.insertions.map { if case .insert(let offset, _, _) = $0 { offset } else { -1 } }
         for run in runs(removed) {
             changes.append(
-                TextChange(kind: .removed, page: old[run.lowerBound].page + 1, text: old[run].map(\.text).joined(separator: " "), words: run))
+                TextChange(
+                    kind: .removed, page: old[run.lowerBound].page + 1, text: old[run].map(\.text).joined(separator: " "), words: run))
         }
         for run in runs(inserted) {
             changes.append(
                 TextChange(kind: .added, page: new[run.lowerBound].page + 1, text: new[run].map(\.text).joined(separator: " "), words: run))
         }
-        changes.sort { ($0.page, $0.kind == .added ? 1 : 0, $0.words.lowerBound) < ($1.page, $1.kind == .added ? 1 : 0, $1.words.lowerBound) }
+        changes.sort {
+            ($0.page, $0.kind == .added ? 1 : 0, $0.words.lowerBound) < ($1.page, $1.kind == .added ? 1 : 0, $1.words.lowerBound)
+        }
 
         var pages: [PageChange] = []
         for index in 0..<max(original.pageCount, revision.pageCount) {

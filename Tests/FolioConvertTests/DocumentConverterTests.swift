@@ -210,8 +210,10 @@ struct DocumentConverterTests {
         #expect(fromMarkdown.status == .ok, "\(String(describing: fromMarkdown.error))")
         // The 0.3 readers: EPUB chapters and mail bodies go through the same lockdown.
         let epub = folder.appending(path: "book.epub")
-        try handmadeEPUB(chapters: [#"<p>Hello there</p><img src="\#(url)"/><link rel="stylesheet" href="\#(url)"/>"#,
-                                    #"<p style="background:url(\#(url))">Two</p>"#]).write(to: epub)
+        try handmadeEPUB(chapters: [
+            #"<p>Hello there</p><img src="\#(url)"/><link rel="stylesheet" href="\#(url)"/>"#,
+            #"<p style="background:url(\#(url))">Two</p>"#,
+        ]).write(to: epub)
         let fromEPUB = await convert(epub, to: .pdf, into: folder)
         #expect(fromEPUB.status == .ok, "\(String(describing: fromEPUB.error))")
         let eml = folder.appending(path: "note.eml")
@@ -247,29 +249,37 @@ struct DocumentConverterTests {
     @Test("pptx → Markdown: slide order from presentation.xml, titles, body and notes")
     func pptxToMarkdown() async throws {
         func slide(_ title: String, _ body: String) -> Data {
-            Data((#"<p:sld xmlns:a="a" xmlns:p="p"><p:cSld><p:spTree>"#
-                + #"<p:sp><p:nvSpPr><p:nvPr><p:ph type="title"/></p:nvPr></p:nvSpPr><p:txBody><a:p><a:r><a:t>\#(title)</a:t></a:r></a:p></p:txBody></p:sp>"#
-                + #"<p:sp><p:nvSpPr><p:nvPr><p:ph idx="1"/></p:nvPr></p:nvSpPr><p:txBody><a:p><a:r><a:t>\#(body)</a:t></a:r><a:r><a:t> more</a:t></a:r></a:p></p:txBody></p:sp>"#
-                + #"<p:sp><p:nvSpPr><p:nvPr><p:ph type="sldNum"/></p:nvPr></p:nvSpPr><p:txBody><a:p><a:r><a:t>7</a:t></a:r></a:p></p:txBody></p:sp>"#
-                + "</p:spTree></p:cSld></p:sld>").utf8)
+            Data(
+                (#"<p:sld xmlns:a="a" xmlns:p="p"><p:cSld><p:spTree>"#
+                    + #"<p:sp><p:nvSpPr><p:nvPr><p:ph type="title"/></p:nvPr></p:nvSpPr><p:txBody><a:p><a:r><a:t>\#(title)</a:t></a:r></a:p></p:txBody></p:sp>"#
+                    + #"<p:sp><p:nvSpPr><p:nvPr><p:ph idx="1"/></p:nvPr></p:nvSpPr><p:txBody><a:p><a:r><a:t>\#(body)</a:t></a:r><a:r><a:t> more</a:t></a:r></a:p></p:txBody></p:sp>"#
+                    + #"<p:sp><p:nvSpPr><p:nvPr><p:ph type="sldNum"/></p:nvPr></p:nvSpPr><p:txBody><a:p><a:r><a:t>7</a:t></a:r></a:p></p:txBody></p:sp>"#
+                    + "</p:spTree></p:cSld></p:sld>").utf8)
         }
         let rel = "http://schemas.openxmlformats.org/officeDocument/2006/relationships/"
         let entries = [
             ZipArchive.Entry(
                 path: "ppt/presentation.xml",
-                data: Data(#"<p:presentation xmlns:p="p" xmlns:r="r"><p:sldIdLst><p:sldId id="256" r:id="rId9"/><p:sldId id="257" r:id="rId2"/></p:sldIdLst></p:presentation>"#.utf8)),
+                data: Data(
+                    #"<p:presentation xmlns:p="p" xmlns:r="r"><p:sldIdLst><p:sldId id="256" r:id="rId9"/><p:sldId id="257" r:id="rId2"/></p:sldIdLst></p:presentation>"#
+                        .utf8)),
             ZipArchive.Entry(
                 path: "ppt/_rels/presentation.xml.rels",
-                data: Data((#"<Relationships><Relationship Id="rId2" Type="\#(rel)slide" Target="slides/slide1.xml"/>"#
-                    + #"<Relationship Target="slides/slide2.xml" Id="rId9" Type="\#(rel)slide"/></Relationships>"#).utf8)),
+                data: Data(
+                    (#"<Relationships><Relationship Id="rId2" Type="\#(rel)slide" Target="slides/slide1.xml"/>"#
+                        + #"<Relationship Target="slides/slide2.xml" Id="rId9" Type="\#(rel)slide"/></Relationships>"#).utf8)),
             ZipArchive.Entry(path: "ppt/slides/slide1.xml", data: slide("Second", "Beta")),
             ZipArchive.Entry(path: "ppt/slides/slide2.xml", data: slide("First", "Alpha")),
             ZipArchive.Entry(
                 path: "ppt/slides/_rels/slide2.xml.rels",
-                data: Data(#"<Relationships><Relationship Id="rId1" Type="\#(rel)notesSlide" Target="../notesSlides/notesSlide1.xml"/></Relationships>"#.utf8)),
+                data: Data(
+                    #"<Relationships><Relationship Id="rId1" Type="\#(rel)notesSlide" Target="../notesSlides/notesSlide1.xml"/></Relationships>"#
+                        .utf8)),
             ZipArchive.Entry(
                 path: "ppt/notesSlides/notesSlide1.xml",
-                data: Data(#"<p:notes xmlns:a="a" xmlns:p="p"><p:cSld><p:spTree><p:sp><p:nvSpPr><p:nvPr><p:ph type="sldImg"/></p:nvPr></p:nvSpPr></p:sp><p:sp><p:nvSpPr><p:nvPr><p:ph type="body" idx="1"/></p:nvPr></p:nvSpPr><p:txBody><a:p><a:r><a:t>Say hello</a:t></a:r></a:p></p:txBody></p:sp></p:spTree></p:cSld></p:notes>"#.utf8)),
+                data: Data(
+                    #"<p:notes xmlns:a="a" xmlns:p="p"><p:cSld><p:spTree><p:sp><p:nvSpPr><p:nvPr><p:ph type="sldImg"/></p:nvPr></p:nvSpPr></p:sp><p:sp><p:nvSpPr><p:nvPr><p:ph type="body" idx="1"/></p:nvPr></p:nvSpPr><p:txBody><a:p><a:r><a:t>Say hello</a:t></a:r></a:p></p:txBody></p:sp></p:spTree></p:cSld></p:notes>"#
+                        .utf8)),
         ]
         let folder = try scratchFolder()
         let input = folder.appending(path: "deck.pptx")

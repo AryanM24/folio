@@ -193,7 +193,9 @@ public nonisolated enum DataTools {
                 if raw.hasPrefix("+") { raw.removeFirst() }
                 let negative = raw.hasPrefix("-")
                 let body = negative ? String(raw.dropFirst()) : raw
-                if body.lowercased().hasPrefix("0x"), let n = UInt64(body.dropFirst(2), radix: 16) { return (negative ? "-" : "") + String(n) }
+                if body.lowercased().hasPrefix("0x"), let n = UInt64(body.dropFirst(2), radix: 16) {
+                    return (negative ? "-" : "") + String(n)
+                }
                 if ["Infinity", "NaN"].contains(body) { throw fail("JSON can't hold \(raw)") }
                 var fixed = body
                 if fixed.hasPrefix(".") { fixed = "0" + fixed }
@@ -201,7 +203,9 @@ public nonisolated enum DataTools {
                 fixed = fixed.replacingOccurrences(of: ".e", with: ".0e").replacingOccurrences(of: ".E", with: ".0E")
                 raw = (negative ? "-" : "") + fixed
             }
-            guard !raw.isEmpty, Double(raw) != nil, raw.first != "+", !raw.lowercased().contains("x") else { throw fail("unexpected character") }
+            guard !raw.isEmpty, Double(raw) != nil, raw.first != "+", !raw.lowercased().contains("x") else {
+                throw fail("unexpected character")
+            }
             return raw
         }
 
@@ -233,7 +237,9 @@ public nonisolated enum DataTools {
                 case 0x0A where json5: break  // a line continuation
                 case UInt8(ascii: "u"):
                     var code = try hex(4)
-                    if (0xD800..<0xDC00).contains(code), bytes.count - i >= 6, bytes[i] == UInt8(ascii: "\\"), bytes[i + 1] == UInt8(ascii: "u") {
+                    if (0xD800..<0xDC00).contains(code), bytes.count - i >= 6, bytes[i] == UInt8(ascii: "\\"),
+                        bytes[i + 1] == UInt8(ascii: "u")
+                    {
                         i += 2
                         let low = try hex(4)
                         code = 0x10000 + ((code - 0xD800) << 10) + (low - 0xDC00)
@@ -406,8 +412,10 @@ public nonisolated enum DataTools {
     }
 
     static func escape(_ s: String) -> String {
-        s.replacingOccurrences(of: "&", with: "&amp;").replacingOccurrences(of: "<", with: "&lt;").replacingOccurrences(of: ">", with: "&gt;")
-            .replacingOccurrences(of: "\"", with: "&quot;")
+        s.replacingOccurrences(of: "&", with: "&amp;").replacingOccurrences(of: "<", with: "&lt;").replacingOccurrences(
+            of: ">", with: "&gt;"
+        )
+        .replacingOccurrences(of: "\"", with: "&quot;")
     }
 }
 
@@ -436,7 +444,11 @@ public nonisolated extension DataTools {
     }
 
     private static func tomlKey(_ k: String) -> String {
-        let bare = !k.isEmpty && k.unicodeScalars.allSatisfy { $0.isASCII && ($0.properties.isAlphabetic || ("0"..."9").contains($0) || $0 == "_" || $0 == "-") }
+        let bare =
+            !k.isEmpty
+            && k.unicodeScalars.allSatisfy {
+                $0.isASCII && ($0.properties.isAlphabetic || ("0"..."9").contains($0) || $0 == "_" || $0 == "-")
+            }
         return bare ? k : quote(k)
     }
 
@@ -472,7 +484,8 @@ public nonisolated extension DataTools {
         case .bool(let b): b ? "true" : "false"
         case .null: "\"\""
         case .array(let items): "[" + items.filter { !$0.isNull }.map(inline).joined(separator: ", ") + "]"
-        case .object(let pairs): "{" + pairs.filter { !$0.1.isNull }.map { "\(tomlKey($0.0)) = \(inline($0.1))" }.joined(separator: ", ") + "}"
+        case .object(let pairs):
+            "{" + pairs.filter { !$0.1.isNull }.map { "\(tomlKey($0.0)) = \(inline($0.1))" }.joined(separator: ", ") + "}"
         }
     }
 }
@@ -492,13 +505,14 @@ nonisolated final class TOMLTable {
     var sealed = false
 
     var value: DataTools.Value {
-        .object(keys.map { key in
-            switch items[key]! {
-            case .value(let v): (key, v)
-            case .table(let t): (key, t.value)
-            case .tables(let ts): (key, .array(ts.map(\.value)))
-            }
-        })
+        .object(
+            keys.map { key in
+                switch items[key]! {
+                case .value(let v): (key, v)
+                case .table(let t): (key, t.value)
+                case .tables(let ts): (key, .array(ts.map(\.value)))
+                }
+            })
     }
 
     func set(_ key: String, _ item: Item) {
@@ -636,7 +650,9 @@ nonisolated struct TOMLParser {
                 parts.append(try string())
             } else {
                 let start = i
-                while let b = peek, (b >= 0x30 && b <= 0x39) || (b >= 0x41 && b <= 0x5A) || (b >= 0x61 && b <= 0x7A) || b == 0x5F || b == 0x2D {
+                while let b = peek,
+                    (b >= 0x30 && b <= 0x39) || (b >= 0x41 && b <= 0x5A) || (b >= 0x61 && b <= 0x7A) || b == 0x5F || b == 0x2D
+                {
                     i += 1
                 }
                 guard i > start else { throw fail("expected a key") }
@@ -697,11 +713,15 @@ nonisolated struct TOMLParser {
     /// Numbers and dates: read up to a delimiter, then classified.
     mutating func scalar() throws(Failure) -> DataTools.Value {
         let start = i
-        while let b = peek, b != 0x0A, b != 0x0D, b != UInt8(ascii: ","), b != UInt8(ascii: "]"), b != UInt8(ascii: "}"), b != UInt8(ascii: "#") {
+        while let b = peek, b != 0x0A, b != 0x0D, b != UInt8(ascii: ","), b != UInt8(ascii: "]"), b != UInt8(ascii: "}"),
+            b != UInt8(ascii: "#")
+        {
             // A space only belongs to a date-time ("1979-05-27 07:32:00").
             if b == 0x20 {
                 let before = String(decoding: bytes[start..<i], as: UTF8.self)
-                guard before.count == 10, before.dropFirst(4).first == "-", i + 1 < bytes.count, (0x30...0x39).contains(bytes[i + 1]) else { break }
+                guard before.count == 10, before.dropFirst(4).first == "-", i + 1 < bytes.count, (0x30...0x39).contains(bytes[i + 1]) else {
+                    break
+                }
             }
             i += 1
         }

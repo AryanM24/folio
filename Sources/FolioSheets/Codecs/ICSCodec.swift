@@ -6,7 +6,9 @@ public import Foundation
 /// `2026-01-05T09:00:00Z` in UTC, and `2026-01-05T09:00:00-05:00` when a TZID names a time zone macOS knows.
 /// Recurrence rules are kept as their RRULE text; VTIMEZONE rules aren't applied.
 public nonisolated enum ICSCodec {
-    public static let header = ["Summary", "Start", "End", "All day", "Time zone", "Location", "Description", "Recurrence", "Status", "UID"]
+    public static let header = [
+        "Summary", "Start", "End", "All day", "Time zone", "Location", "Description", "Recurrence", "Status", "UID",
+    ]
 
     struct Property {
         var name: String
@@ -27,17 +29,20 @@ public nonisolated enum ICSCodec {
         return unfolded.compactMap { line in
             // The value starts at the first colon outside a quoted parameter.
             var quoted = false
-            guard let colon = line.firstIndex(where: { ch in
-                if ch == "\"" { quoted.toggle() }
-                return ch == ":" && !quoted
-            }) else { return nil }
+            guard
+                let colon = line.firstIndex(where: { ch in
+                    if ch == "\"" { quoted.toggle() }
+                    return ch == ":" && !quoted
+                })
+            else { return nil }
             let head = line[..<colon].split(separator: ";", omittingEmptySubsequences: false)
             var params: [String: String] = [:]
             for p in head.dropFirst() {
                 let kv = p.split(separator: "=", maxSplits: 1)
                 if kv.count == 2 { params[kv[0].uppercased()] = kv[1].trimmingCharacters(in: CharacterSet(charactersIn: "\"")) }
             }
-            return Property(name: head.first.map { $0.uppercased() } ?? "", params: params, value: String(line[line.index(after: colon)...]))
+            return Property(
+                name: head.first.map { $0.uppercased() } ?? "", params: params, value: String(line[line.index(after: colon)...]))
         }
     }
 
@@ -106,8 +111,13 @@ public nonisolated enum ICSCodec {
         guard let id = p.params["TZID"], let zone = TimeZone(identifier: id) else { return "\(day)T\(time)" }
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = zone
-        let parts = [digits[0..<4], digits[4..<6], digits[6..<8], digits[9..<11], digits[11..<13], digits[13..<15]].map { Int(String($0)) ?? 0 }
-        guard let moment = calendar.date(from: DateComponents(year: parts[0], month: parts[1], day: parts[2], hour: parts[3], minute: parts[4], second: parts[5])) else {
+        let parts = [digits[0..<4], digits[4..<6], digits[6..<8], digits[9..<11], digits[11..<13], digits[13..<15]].map {
+            Int(String($0)) ?? 0
+        }
+        guard
+            let moment = calendar.date(
+                from: DateComponents(year: parts[0], month: parts[1], day: parts[2], hour: parts[3], minute: parts[4], second: parts[5]))
+        else {
             return "\(day)T\(time)"
         }
         let offset = zone.secondsFromGMT(for: moment) / 60
@@ -167,7 +177,9 @@ public nonisolated enum ICSCodec {
         if allDay || digits.count < 12 { return ";VALUE=DATE:" + digits.prefix(8) }
         let time = String(digits.dropFirst(8).prefix(6)).padding(toLength: 6, withPad: "0", startingAt: 0)
         // An explicit offset or Z becomes UTC.
-        if let moment = ISO8601DateFormatter().date(from: s.replacingOccurrences(of: " ", with: "T")), s.hasSuffix("Z") || s.dropFirst(10).contains(where: { $0 == "+" || $0 == "-" }) {
+        if let moment = ISO8601DateFormatter().date(from: s.replacingOccurrences(of: " ", with: "T")),
+            s.hasSuffix("Z") || s.dropFirst(10).contains(where: { $0 == "+" || $0 == "-" })
+        {
             return ":" + stampFormatter.string(from: moment)
         }
         return ":" + digits.prefix(8) + "T" + time

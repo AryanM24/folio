@@ -62,7 +62,8 @@ struct SubtitleConverterTests {
         try await SubtitleConverter.add(srt, to: mov, output: subbed, fileType: .mp4)
         #expect(try await AVURLAsset(url: subbed).loadTracks(withMediaType: .subtitle).count == 1)
 
-        let result = await Engine.run(ConvertRequest(inputs: [subbed], target: .srt, outputDirectory: dir.appending(path: "out"))).results[0]
+        let result = await Engine.run(ConvertRequest(inputs: [subbed], target: .srt, outputDirectory: dir.appending(path: "out"))).results[
+            0]
         #expect(result.status == .ok, "\(String(describing: result.error))")
         #expect(result.method == "extract")
         #expect(try String(contentsOf: URL(fileURLWithPath: try #require(result.output)), encoding: .utf8) == Self.srt)

@@ -40,7 +40,8 @@ private nonisolated func pixel(_ image: CGImage, _ x: Double, _ y: Double) -> [D
     var data = [UInt8](repeating: 0, count: 4)
     data.withUnsafeMutableBytes { bytes in
         let context = CGContext(
-            data: bytes.baseAddress, width: 1, height: 1, bitsPerComponent: 8, bytesPerRow: 4, space: CGColorSpace(name: CGColorSpace.sRGB)!,
+            data: bytes.baseAddress, width: 1, height: 1, bitsPerComponent: 8, bytesPerRow: 4,
+            space: CGColorSpace(name: CGColorSpace.sRGB)!,
             bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
         context.interpolationQuality = .none
         context.draw(
@@ -55,7 +56,8 @@ private nonisolated func brightShare(_ image: CGImage, threshold: Double = 0.8) 
     var data = [UInt8](repeating: 0, count: w * h * 4)
     data.withUnsafeMutableBytes { bytes in
         let context = CGContext(
-            data: bytes.baseAddress, width: w, height: h, bitsPerComponent: 8, bytesPerRow: w * 4, space: CGColorSpace(name: CGColorSpace.sRGB)!,
+            data: bytes.baseAddress, width: w, height: h, bitsPerComponent: 8, bytesPerRow: w * 4,
+            space: CGColorSpace(name: CGColorSpace.sRGB)!,
             bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
         context.draw(image, in: CGRect(x: 0, y: 0, width: w, height: h))
     }
@@ -85,7 +87,8 @@ private nonisolated enum RenderMedia {
                 AVVideoCodecKey: AVVideoCodecType.h264, AVVideoWidthKey: width, AVVideoHeightKey: height,
                 AVVideoCompressionPropertiesKey: [AVVideoMaxKeyFrameIntervalKey: 1, AVVideoAverageBitRateKey: 20_000_000],
                 AVVideoColorPropertiesKey: [
-                    AVVideoColorPrimariesKey: AVVideoColorPrimaries_ITU_R_709_2, AVVideoTransferFunctionKey: AVVideoTransferFunction_IEC_sRGB,
+                    AVVideoColorPrimariesKey: AVVideoColorPrimaries_ITU_R_709_2,
+                    AVVideoTransferFunctionKey: AVVideoTransferFunction_IEC_sRGB,
                     AVVideoYCbCrMatrixKey: AVVideoYCbCrMatrix_ITU_R_709_2,
                 ],
             ])
@@ -135,12 +138,14 @@ private nonisolated enum RenderMedia {
         var size: CGSize?
         if let video = try await asset.loadTracks(withMediaType: .video).first { size = try await video.load(.naturalSize) }
         return try MediaSource(
-            url: url, kind: kind, duration: duration, frameRate: .fps30, width: size.map { Int($0.width) }, height: size.map { Int($0.height) },
+            url: url, kind: kind, duration: duration, frameRate: .fps30, width: size.map { Int($0.width) },
+            height: size.map { Int($0.height) },
             hasAudio: hasAudio)
     }
 
     /// A 44.1 kHz sine, `left`/`right` amplitudes per channel (one channel when `right` is nil).
-    static func tone(in folder: URL, name: String, seconds: Double = 2, left: Float = 0.5, right: Float? = nil) async throws -> MediaSource {
+    static func tone(in folder: URL, name: String, seconds: Double = 2, left: Float = 0.5, right: Float? = nil) async throws -> MediaSource
+    {
         let url = folder.appending(path: "\(name).wav")
         let rate = 44_100.0
         let channels: AVAudioChannelCount = right == nil ? 1 : 2
@@ -189,7 +194,8 @@ private func rms(_ render: TimelineRender, at times: [Double]) async throws -> [
                     audioTracks: tracks.value,
                     audioSettings: [
                         AVFormatIDKey: kAudioFormatLinearPCM, AVLinearPCMBitDepthKey: 32, AVLinearPCMIsFloatKey: true,
-                        AVLinearPCMIsNonInterleaved: false, AVLinearPCMIsBigEndianKey: false, AVSampleRateKey: 44_100, AVNumberOfChannelsKey: 2,
+                        AVLinearPCMIsNonInterleaved: false, AVLinearPCMIsBigEndianKey: false, AVSampleRateKey: 44_100,
+                        AVNumberOfChannelsKey: 2,
                     ])
                 output.audioMix = render.audioMix
                 reader.add(output)
@@ -198,7 +204,9 @@ private func rms(_ render: TimelineRender, at times: [Double]) async throws -> [
                 while let buffer = output.copyNextSampleBuffer(), let block = CMSampleBufferGetDataBuffer(buffer) {
                     let length = CMBlockBufferGetDataLength(block)
                     var chunk = [Float](repeating: 0, count: length / 4)
-                    chunk.withUnsafeMutableBytes { _ = CMBlockBufferCopyDataBytes(block, atOffset: 0, dataLength: length, destination: $0.baseAddress!) }
+                    chunk.withUnsafeMutableBytes {
+                        _ = CMBlockBufferCopyDataBytes(block, atOffset: 0, dataLength: length, destination: $0.baseAddress!)
+                    }
                     all += chunk
                 }
                 continuation.resume(returning: all)
@@ -289,7 +297,8 @@ private struct FakeAnalysis: RenderAnalysis {
         var inset = clip(red, at: 0, length: 2)
         inset.transform.scale = Keyframed(0.25)
         inset.transform.position = Keyframed(Vec2(x: 0.3, y: -0.3))
-        let render = try await TimelineBuilder.build(project([track([clip(blue, at: 0, length: 2)]), track([inset])], sources: [red, blue]))
+        let render = try await TimelineBuilder.build(
+            project([track([clip(blue, at: 0, length: 2)]), track([inset])], sources: [red, blue]))
         let image = try await frame(render, at: 1)
         #expect(near(pixel(image, 0.5, 0.5), [0, 0, 1]))
         #expect(near(pixel(image, 0.8, 0.2), [1, 0, 0]))
@@ -300,7 +309,10 @@ private struct FakeAnalysis: RenderAnalysis {
         let folder = try TestMedia.folder()
         let split = try await RenderMedia.video(in: folder, name: "split") { x, _ in x < 0.5 ? (1, 0, 0) : (0, 0, 1) }
         var c = clip(split, at: 0, length: 1)
-        #expect(near(pixel(try await frame(try await TimelineBuilder.build(project([track([c])], sources: [split])), at: 0.5), 0.9, 0.5), [0, 0, 1]))
+        #expect(
+            near(
+                pixel(try await frame(try await TimelineBuilder.build(project([track([c])], sources: [split])), at: 0.5), 0.9, 0.5),
+                [0, 0, 1]))
         c.transform.crop = Keyframed(Insets(right: 0.5))
         c.transform.fit = .fill
         let image = try await frame(try await TimelineBuilder.build(project([track([c])], sources: [split])), at: 0.5)
@@ -420,7 +432,8 @@ private struct FakeAnalysis: RenderAnalysis {
         var region = RedactRegion(rect: Keyframed(Rect(x: 0, y: 0, width: 0.25, height: 0.25)))
         region.style = .fill
         base.effects = [Effect(.redact([region]))]
-        let image = try await frame(try await TimelineBuilder.build(project([track([base]), track([keyed])], sources: [red, green])), at: 0.5)
+        let image = try await frame(
+            try await TimelineBuilder.build(project([track([base]), track([keyed])], sources: [red, green])), at: 0.5)
         #expect(near(pixel(image, 0.5, 0.5), [1, 0, 0]))
         #expect(near(pixel(image, 0.1, 0.1), [0, 0, 0]))
     }
@@ -480,7 +493,8 @@ private struct FakeAnalysis: RenderAnalysis {
         let tone = try await RenderMedia.tone(in: folder, name: "tone", seconds: 3)
         var b = clip(tone, at: 1, length: 1, from: 1)
         b.transitionIn = ClipTransition(kind: .dissolve, duration: seconds(0.6))
-        let render = try await TimelineBuilder.build(project([track(.video, []), track(.audio, [clip(tone, at: 0, length: 1), b])], sources: [tone]))
+        let render = try await TimelineBuilder.build(
+            project([track(.video, []), track(.audio, [clip(tone, at: 0, length: 1), b])], sources: [tone]))
         #expect(try await render.composition.loadTracks(withMediaType: .audio).count == 2)
         let levels = try await rms(render, at: [0.5, 1.5])
         #expect(abs(levels[0][0] - 0.354) < 0.04 && abs(levels[1][0] - 0.354) < 0.04, "\(levels)")
@@ -491,7 +505,8 @@ private struct FakeAnalysis: RenderAnalysis {
         let tone = try await RenderMedia.tone(in: folder, name: "stereo", seconds: 2, left: 0.5, right: 0.5)
         var c = clip(tone, at: 0, length: 2)
         c.audio.pan = Keyframed(1)
-        let levels = try await rms(try await TimelineBuilder.build(project([track(.video, []), track(.audio, [c])], sources: [tone])), at: [1])
+        let levels = try await rms(
+            try await TimelineBuilder.build(project([track(.video, []), track(.audio, [c])], sources: [tone])), at: [1])
         #expect(levels[0][0] < 0.02 && levels[0][1] > 0.3, "\(levels)")
     }
 
@@ -559,7 +574,8 @@ private struct FakeAnalysis: RenderAnalysis {
 
     @Test func threeLayer1080pRendersInRealTime() async throws {
         let folder = try TestMedia.folder()
-        let source = try await RenderMedia.source(try await TestMedia.video(in: folder, seconds: 2, fps: 30, width: 1920, height: 1080), kind: .video)
+        let source = try await RenderMedia.source(
+            try await TestMedia.video(in: folder, seconds: 2, fps: 30, width: 1920, height: 1080), kind: .video)
         var pip = clip(source, at: 0, length: 2)
         pip.transform.scale = Keyframed(0.4)
         pip.transform.position.set(Vec2(x: -0.3, y: 0), at: .zero)
@@ -568,7 +584,8 @@ private struct FakeAnalysis: RenderAnalysis {
         graded.effects = [Effect(.color(ColorAdjustments(exposure: 0.3, saturation: 1.2)))]
         let title = Clip(content: .title(Title(text: "Folio")), start: .zero, duration: seconds(2))
         let settings = ProjectSettings(canvas: CanvasSize(width: 1920, height: 1080), frameRate: .fps30)
-        let render = try await TimelineBuilder.build(project([track([graded]), track([pip]), track(.title, [title])], sources: [source], settings: settings))
+        let render = try await TimelineBuilder.build(
+            project([track([graded]), track([pip]), track(.title, [title])], sources: [source], settings: settings))
         let tracks = UncheckedSendable(try await render.composition.loadTracks(withMediaType: .video))
         let (frames, elapsed): (Int, Duration) = try await withCheckedThrowingContinuation { continuation in
             DispatchQueue.global().async {

@@ -147,7 +147,14 @@ final class CursorRecorder {
         start = ProcessInfo.processInfo.systemUptime
         let mask: NSEvent.EventTypeMask = [.mouseMoved, .leftMouseDragged, .rightMouseDragged, .leftMouseDown, .rightMouseDown]
         if let m = NSEvent.addGlobalMonitorForEvents(matching: mask, handler: { [weak self] in self?.record($0) }) { monitors.append(m) }
-        if let m = NSEvent.addLocalMonitorForEvents(matching: mask, handler: { [weak self] in self?.record($0); return $0 }) { monitors.append(m) }
+        if let m = NSEvent.addLocalMonitorForEvents(
+            matching: mask,
+            handler: { [weak self] in
+                self?.record($0); return $0
+            })
+        {
+            monitors.append(m)
+        }
     }
 
     /// Stops listening and saves the log next to `recording`.

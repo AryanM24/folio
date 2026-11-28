@@ -9,7 +9,8 @@ nonisolated private func close(_ a: CGPoint, _ b: CGPoint, _ tolerance: Double =
 
 @Suite(.timeLimit(.minutes(1)))
 nonisolated struct CanvasMathTests {
-    private let viewport = CanvasViewport(imageSize: CGSize(width: 1000, height: 800), viewSize: CGSize(width: 500, height: 400), zoom: 1, center: CGPoint(x: 500, y: 400))
+    private let viewport = CanvasViewport(
+        imageSize: CGSize(width: 1000, height: 800), viewSize: CGSize(width: 500, height: 400), zoom: 1, center: CGPoint(x: 500, y: 400))
 
     @Test func viewAndImagePointsRoundTrip() {
         var v = viewport
@@ -57,7 +58,8 @@ nonisolated struct CanvasMathTests {
     }
 
     @Test func fitAndZoomToRect() {
-        #expect(CanvasViewport.fitZoom(image: CGSize(width: 1000, height: 800), view: CGSize(width: 500, height: 400), insets: .init()) == 0.5)
+        #expect(
+            CanvasViewport.fitZoom(image: CGSize(width: 1000, height: 800), view: CGSize(width: 500, height: 400), insets: .init()) == 0.5)
         #expect(CanvasViewport.fitZoom(image: CGSize(width: 100, height: 80), view: CGSize(width: 500, height: 400), insets: .init()) == 1)
         let v = viewport.fitting(CGRect(x: 100, y: 100, width: 250, height: 100))
         #expect(v.zoom == 2)
