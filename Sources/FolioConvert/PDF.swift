@@ -1,4 +1,5 @@
 import AppKit
+import FolioIntelligence
 public import Foundation
 import ImageIO
 import PDFKit
@@ -353,12 +354,17 @@ public nonisolated enum PDFConverter: FamilyConverter {
         try await extract(try open(url), url: url, as: kind, pages: options.pages)
     }
 
-    /// The text layer per page; when there's none, Vision OCR of each page at 200 dpi.
+    /// The text layer per page; when there's none, Vision OCR of each page at 200 dpi (as Markdown
+    /// with tables, lists and headings on macOS 26).
     static func extract(_ document: PDFDocument, url: URL, as kind: ExtractKind, pages: ClosedRange<Int>?) async throws -> String {
         let all = 1...max(document.pageCount, 1)
         let range = (pages ?? all).clamped(to: all)
         var texts = range.map { document.page(at: $0 - 1)?.string ?? "" }
         if texts.allSatisfy({ $0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }) {
+            if kind == .markdown, DocumentTables.isAvailable, !document.isEncrypted {
+                // Vision reads the scan's layout, so its tables come out as Markdown tables.
+                return try await DocumentTables.read(url, pages: range).map(\.markdown).joined(separator: "\n\n---\n\n")
+            }
             texts = try range.map { number in
                 try Task.checkCancellation()
                 guard let page = document.page(at: number - 1), let image = renderImage(page, dpi: 200, maxDimension: nil) else {

@@ -13,6 +13,8 @@ Code: `Sources/FolioIntelligence/`. The editors show its panels (`Sources/FolioP
 | Suggest names | Batch rename sheet (`SmartNames.suggestNames(for:)`) | macOS 26 and Apple Intelligence |
 | Translate a document or PDF | PDF and document toolbar › Translate | macOS 15 or later; the system offers to download a language |
 | Translate files (documents, PDFs, SRT, VTT, text, Markdown) | Tools › Translate, `docs.translate` | macOS 26, with the languages already downloaded |
+| Tables to spreadsheet | Tools › Tables to Spreadsheet, `sheets.fromScan` | macOS 26 |
+| Markdown tables from scanned PDFs | `folio_extract`, `folio extract` | macOS 26 (plain OCR text before) |
 
 When something can't run, the panel says why in one sentence ("Turn on Apple Intelligence in System Settings to use this.") instead of hiding the button. Agents get a stable error code: `UNAVAILABLE` or `LANGUAGE_NOT_INSTALLED`, with a hint.
 
@@ -49,6 +51,10 @@ let provider: (([URL]) async throws -> [URL: String])? =
 - **Tools and agents** have no window for that prompt, so they need macOS 26's `TranslationSession(installedSource:target:)`. When the languages aren't downloaded yet they fail with `LANGUAGE_NOT_INSTALLED` and a hint: download them in System Settings › General › Language & Region › Translation Languages, or translate once in the editor.
 
 What's kept: SRT and VTT keep every number, timing, cue identifier and header; each cue's text is translated as one line. Text and Markdown keep heading, list and quote markers. Documents are translated paragraph by paragraph and keep each paragraph's style (headings, lists, alignment, fonts); formatting inside a paragraph, such as one bold word, isn't kept, because translating runs separately breaks sentences. RTF stays RTF; DOCX, DOC, ODT and PDFs become DOCX. Laying translated text back into a PDF's layout isn't attempted. Output is "Name (French).ext" next to the input.
+
+## Tables from scans
+
+`DocumentTables` runs Vision's `RecognizeDocumentsRequest` (macOS 26) on an image or each PDF page rendered at 200 dpi. Tables become grids (a merged cell's text goes in its top-left slot) and are written through FolioSheets' codecs: one sheet per table in xlsx, or stacked with a blank row between in CSV. Numbers stay numbers; anything that would read as a formula is kept as text. The same reader turns scanned PDFs into Markdown for `folio_extract`: headings, paragraphs, lists and GitHub tables in reading order. Before macOS 26 the tool says it needs macOS 26, and `folio_extract` falls back to plain OCR text.
 
 ## Concurrency
 
