@@ -1,4 +1,5 @@
 public import Foundation
+import Synchronization
 
 /// Registers Folio's MCP server with agent clients. Used by `folio connect` and the app's
 /// Settings > Agents pane.
@@ -278,7 +279,9 @@ public nonisolated enum Connect {
         }
     }
 
-    private static func run(_ command: [String]) throws {
+    /// Runs `command`, reading its stdout and stderr while it runs (a client that fills a
+    /// 64 KB pipe would otherwise block forever) and killing it after `timeout` seconds.
+    static func run(_ command: [String], timeout: TimeInterval = 120) throws {
         let process = Process()
         process.executableURL = URL(fileURLWithPath: command[0])
         process.arguments = Array(command.dropFirst())
@@ -288,14 +291,32 @@ public nonisolated enum Connect {
         environment["PATH"] = [folder, "/opt/homebrew/bin", "/usr/local/bin", "/usr/bin", "/bin", environment["PATH"] ?? ""].joined(
             separator: ":")
         process.environment = environment
+        let output = Pipe()
         let errors = Pipe()
+        process.standardOutput = output
         process.standardError = errors
-        process.standardOutput = FileHandle.nullDevice
+        process.standardInput = FileHandle.nullDevice
+        let exited = DispatchSemaphore(value: 0)
+        process.terminationHandler = { _ in exited.signal() }
         try process.run()
-        process.waitUntilExit()
+        let drained = DispatchGroup()
+        let collected = Mutex<[Int: Data]>([:])
+        for (key, pipe) in [1: output, 2: errors] {
+            DispatchQueue.global().async(group: drained) {
+                let data = pipe.fileHandleForReading.readDataToEndOfFile()
+                collected.withLock { $0[key] = data }
+            }
+        }
+        if exited.wait(timeout: .now() + timeout) == .timedOut {
+            process.terminate()
+            if exited.wait(timeout: .now() + 2) == .timedOut { kill(process.processIdentifier, SIGKILL) }
+            throw ConnectError("\(shellLine(command)) didn't finish within \(Int(timeout)) seconds.")
+        }
+        // A grandchild could keep the pipes open; don't wait on it for long.
+        _ = drained.wait(timeout: .now() + 2)
         guard process.terminationStatus == 0 else {
-            let message = String(decoding: errors.fileHandleForReading.readDataToEndOfFile(), as: UTF8.self).trimmingCharacters(
-                in: .whitespacesAndNewlines)
+            let text = collected.withLock { $0[2]?.isEmpty == false ? $0[2] : $0[1] } ?? Data()
+            let message = String(decoding: text.prefix(4096), as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines)
             throw ConnectError("\(shellLine(command)) failed: \(message.isEmpty ? "exit \(process.terminationStatus)" : message)")
         }
     }
