@@ -42,6 +42,8 @@ public struct ImageCommands: Commands {
         Button("Clear Guides") { editor?.clearGuides() }.disabled(editor?.recipe.guides.isEmpty ?? true)
         Divider()
         Button("Image Size…") { editor?.tool = .crop }.keyboardShortcut("i", modifiers: [.command, .option])
+        Button("Canvas Size…") { editor?.showingCanvasSize = true }
+        Button("SVG Size…") { editor?.showingSVGSize = true }.disabled(editor?.canResizeSVG != true)
         Button("Trim Transparent Edges") { editor?.trimTransparentEdges() }
         Button("Rotate Left") { editor?.rotateLeft() }.keyboardShortcut("l")
         Button("Rotate Right") { editor?.rotateRight() }.keyboardShortcut("r")
@@ -63,6 +65,7 @@ public struct ImageCommands: Commands {
         Divider()
         Button("Copy Image") { editor?.copyImage() }.keyboardShortcut("c", modifiers: [.command, .shift])
         Button("Export…") { editor?.requestedPopover = .export }.keyboardShortcut("e", modifiers: [.command, .shift])
+        Button("Print Image…") { editor?.printImage() }
         Button("Info") { editor?.requestedPopover = .info }.keyboardShortcut("i")
         Toggle(
             "Remove Location and Metadata on Save",

@@ -16,6 +16,7 @@ struct ExportPopover: View {
     @State private var percent = 50
     @State private var megabytes = 2.0
     @State private var stripMetadata = false
+    @State private var profile: ExportProfile?
     @State private var shareAnchor: NSView?
     @Environment(\.dismiss) private var dismiss
 
@@ -41,7 +42,8 @@ struct ExportPopover: View {
             case .percent: .percent(Double(max(1, percent)))
             case .fileSize: .maxBytes(max(10_000, Int(megabytes * 1_000_000)))
             }
-        return ExportOptions(format: format, quality: quality / 100, size: size, stripMetadata: stripMetadata)
+        return ExportOptions(
+            format: format, quality: quality / 100, size: size, stripMetadata: stripMetadata, profile: format == .psd ? nil : profile)
     }
 
     var body: some View {
@@ -60,6 +62,11 @@ struct ExportPopover: View {
                     ForEach(SizeMode.allCases) { Text($0.title).tag($0) }
                 }
                 sizeField
+                Picker("Color profile", selection: $profile) {
+                    Text("Keep (\(currentProfile))").tag(ExportProfile?.none)
+                    ForEach(ExportProfile.allCases) { Text($0.title).tag(ExportProfile?.some($0)) }
+                }
+                .help("sRGB suits the web and most apps; Display P3 keeps the wider colors of recent screens and cameras")
             }
             Toggle("Remove location and metadata", isOn: $stripMetadata).toggleStyle(.hero)
             Button("Export…") {
@@ -103,6 +110,14 @@ struct ExportPopover: View {
             if let match = ExportFormat.available.first(where: { model.source.type.conforms(to: $0.type) }) { format = match }
             stripMetadata = model.recipe.stripMetadata
         }
+    }
+
+    /// The image's own profile, by name.
+    private var currentProfile: String {
+        let space = model.source.colorSpace
+        return (space.name as String?).map { name in
+            name.contains("P3") ? "Display P3" : name.contains("SRGB") ? "sRGB" : name.contains("Adobe") ? "Adobe RGB" : "original"
+        } ?? "original"
     }
 
     private var note: String {

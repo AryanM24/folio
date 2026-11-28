@@ -61,6 +61,7 @@ nonisolated enum RenderPipeline {
         final: Bool = false,
         flattenFor type: UTType? = nil
     ) throws -> (image: CIImage, extent: CGRect) {
+        let source = source.corrected(recipe.perspective)
         let geometry = ImageGeometry(sourceSize: source.pixelSize, recipe: recipe)
         let scale = min(1, max(0.001, scale))
         let input = try input(for: source, raw: geometry.recipe.raw, scale: scale)
@@ -148,6 +149,12 @@ nonisolated enum RenderPipeline {
         let size = cropped ? geometry.croppedSize : geometry.canvasSize
         let frame = CGRect(x: 0, y: 0, width: (size.width * scale).rounded(), height: (size.height * scale).rounded())
         out = out.cropped(to: frame)
+        if cropped, recipe.canvasMargins != nil {
+            // Margins stay transparent, even where straightening clamped the edges.
+            let p = geometry.pictureRect
+            out = out.cropped(
+                to: CGRect(x: p.minX * scale, y: frame.height - p.maxY * scale, width: p.width * scale, height: p.height * scale).integral)
+        }
         let vignette = recipe.adjustments[.vignette] / 100
         if vignette != 0 {
             out = out.applyingFilter(

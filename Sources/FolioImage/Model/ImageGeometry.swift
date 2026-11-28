@@ -64,8 +64,17 @@ nonisolated struct ImageGeometry: Equatable, Sendable {
         return CGRect(x: x, y: y, width: max(1, maxX - x), height: max(1, maxY - y))
     }
 
-    /// Size after cropping, before resize.
-    var croppedSize: CGSize { cropRect.size }
+    /// Canvas Size margins (zero when none).
+    var margins: CanvasMargins { recipe.canvasMargins ?? CanvasMargins() }
+
+    /// Size after cropping and canvas margins, before resize.
+    var croppedSize: CGSize {
+        let m = margins
+        return CGSize(width: cropRect.width + m.left + m.right, height: cropRect.height + m.top + m.bottom)
+    }
+
+    /// Where the cropped picture sits inside ``croppedSize`` (it differs only with margins).
+    var pictureRect: CGRect { CGRect(origin: CGPoint(x: margins.left, y: margins.top), size: cropRect.size) }
 
     /// Size of the saved image.
     var outputSize: CGSize { recipe.resize?.cgSize ?? croppedSize }
@@ -77,7 +86,7 @@ nonisolated struct ImageGeometry: Equatable, Sendable {
 
     /// Source → cropped image (before resize).
     var croppedTransform: CGAffineTransform {
-        canvasTransform.concatenating(CGAffineTransform(translationX: -cropRect.minX, y: -cropRect.minY))
+        canvasTransform.concatenating(CGAffineTransform(translationX: margins.left - cropRect.minX, y: margins.top - cropRect.minY))
     }
 
     /// Source → final output pixels.

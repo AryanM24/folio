@@ -52,7 +52,7 @@ extension ImageEditorModel {
 /// off the picture to remove it.
 struct RulersAndGuides: View {
     let model: ImageEditorModel
-    /// The picture frame in points, as for `MarkupOverlay`.
+    /// The picture frame in points, as for `displayTransform(for:)`.
     let size: CGSize
 
     var body: some View {

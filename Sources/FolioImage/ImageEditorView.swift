@@ -35,14 +35,13 @@ public struct ImageEditorView: View {
             .background(Hero.backgroundSecondary)
             ImageStatusBar(model: model)
         }
+        .background(PrintResponderInstaller(model: model))
         .frame(minWidth: 900, minHeight: 560)
         .focusable()
         .focusEffectDisabled()
         .focusedSceneValue(\.imageEditor, model)
         .onKeyPress(phases: [.down, .up]) { press in handleKey(press) }
-        .onDeleteCommand {
-            if model.tab == .markup { model.deleteSelectedMarkup() } else { model.deleteSelectedLayer() }
-        }
+        .onDeleteCommand { model.deleteSelectedLayer() }
         .onCommand(#selector(NSResponder.selectAll(_:))) { model.selectAll() }
         .onExitCommand {
             if model.selectionState.spec != nil { model.deselect() } else if model.tool == .crop { model.tool = .move }
@@ -51,10 +50,13 @@ public struct ImageEditorView: View {
             model.undoManager = undoManager
             model.fileURL = configuration?.fileURL
             model.backingScale = displayScale
+            if model.canResizeSVG { model.showingSVGSize = true }
             #if DEBUG
                 model.applyDemoStateIfRequested()
             #endif
         }
+        .sheet(isPresented: Bindable(model).showingCanvasSize) { CanvasSizeSheet(model: model) }
+        .sheet(isPresented: Bindable(model).showingSVGSize) { SVGSizeSheet(model: model) }
         .onChange(of: undoManager) { model.undoManager = undoManager }
         .onChange(of: displayScale) { model.backingScale = displayScale }
         .task {

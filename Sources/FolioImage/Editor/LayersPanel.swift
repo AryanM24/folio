@@ -10,23 +10,41 @@ struct LayersPanel: View {
     let model: ImageEditorModel
     @State private var dragging = false
 
-    private var layers: [Layer] { model.recipe.layers }
+    /// Every visible row, top of the stack first; an open group's children follow it, indented.
+    private var rows: [LayerListRow] { Self.rows(model.recipe.layers, collapsed: model.layerState.collapsed) }
+
+    nonisolated static func rows(_ layers: [Layer], collapsed: Set<UUID>, depth: Int = 0) -> [LayerListRow] {
+        layers.reversed().flatMap { layer -> [LayerListRow] in
+            var out = [LayerListRow(layer: layer, depth: depth)]
+            if case .group(let group) = layer.content, !collapsed.contains(layer.id) {
+                out += rows(group.layers, collapsed: collapsed, depth: depth + 1)
+            }
+            return out
+        }
+    }
+
+    /// A list move (`onMove` offsets, top first) as "put this layer above that one".
+    nonisolated static func move(from: IndexSet, to: Int, rows: [LayerListRow]) -> (id: UUID, anchor: UUID?)? {
+        guard let index = from.first, rows.indices.contains(index) else { return nil }
+        return (rows[index].layer.id, to < rows.count ? rows[to].layer.id : nil)
+    }
 
     var body: some View {
         VStack(spacing: 0) {
             header
             Rectangle().fill(Hero.separator).frame(height: 1)
             List(selection: Bindable(model.layerState).selectedID) {
-                ForEach(layers.reversed()) { layer in
-                    LayerRow(model: model, layer: layer)
+                let rows = self.rows
+                ForEach(rows) { row in
+                    let layer = row.layer
+                    LayerRow(model: model, layer: layer, depth: row.depth)
                         .tag(layer.id)
                         .listRowInsets(EdgeInsets(top: 0, leading: 4, bottom: 0, trailing: 4))
                         .listRowSeparator(.hidden)
                         .listRowBackground(rowBackground(model.layerState.selectedID == layer.id))
                 }
                 .onMove { from, to in
-                    let (source, destination) = Self.stackMove(from: from, to: to, count: layers.count)
-                    model.moveLayers(fromOffsets: source, toOffset: destination)
+                    if let move = Self.move(from: from, to: to, rows: rows) { model.moveLayer(move.id, above: move.anchor) }
                 }
             }
             .listStyle(.plain)
@@ -161,15 +179,24 @@ extension ImageEditorModel {
     }
 }
 
-/// One layer: thumbnail, mask thumbnail, name, then visibility and lock.
+/// A layer and how deep in groups it sits, for the flattened list.
+nonisolated struct LayerListRow: Identifiable {
+    let layer: Layer
+    let depth: Int
+    var id: UUID { layer.id }
+}
+
+/// One layer: disclosure for groups, thumbnail, mask thumbnail, name, then visibility and lock.
 private struct LayerRow: View {
     let model: ImageEditorModel
     let layer: Layer
+    let depth: Int
 
     private var selected: Bool { model.layerState.selectedID == layer.id }
 
     var body: some View {
         HStack(spacing: 8) {
+            disclosure
             LayerThumbnail(model: model, layer: layer, mask: false)
             if layer.mask != nil { LayerThumbnail(model: model, layer: layer, mask: true) }
             VStack(alignment: .leading, spacing: 2) {
@@ -191,16 +218,24 @@ private struct LayerRow: View {
             }
         }
         .frame(height: 40)
-        .padding(.horizontal, 4)
+        .padding(.leading, 4 + Double(depth) * 14)
+        .padding(.trailing, 4)
         .contentShape(.rect)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(layer.name)
         .accessibilityValue(
-            [layer.isVisible ? "Visible" : "Hidden", layer.isLocked ? "locked" : nil, detail].compactMap(\.self).joined(separator: ", ")
+            [
+                layer.isVisible ? "Visible" : "Hidden", layer.isLocked ? "locked" : nil,
+                isGroup ? (isOpen ? "expanded" : "collapsed") : nil,
+                depth > 0 ? "in a group" : nil, detail,
+            ].compactMap(\.self).joined(separator: ", ")
         )
         .accessibilityAddTraits(selected ? .isSelected : [])
         .accessibilityAction(named: layer.isVisible ? "Hide" : "Show") { model.setLayerVisible(layer.id, !layer.isVisible) }
         .accessibilityAction(named: layer.isLocked ? "Unlock" : "Lock") { model.setLayerLocked(layer.id, !layer.isLocked) }
+        .accessibilityAction(named: isGroup ? (isOpen ? "Collapse" : "Expand") : "Select") {
+            if isGroup { toggleOpen() } else { select() }
+        }
         .accessibilityAction(named: "Delete") {
             model.layerState.selectedID = layer.id
             model.deleteSelectedLayer()
@@ -231,6 +266,32 @@ private struct LayerRow: View {
     }
 
     private func select() { model.layerState.selectedID = layer.id }
+
+    private var isGroup: Bool { if case .group = layer.content { true } else { false } }
+    private var isOpen: Bool { !model.layerState.collapsed.contains(layer.id) }
+
+    private func toggleOpen() {
+        if isOpen { model.layerState.collapsed.insert(layer.id) } else { model.layerState.collapsed.remove(layer.id) }
+    }
+
+    /// A chevron on groups; the same width elsewhere keeps the thumbnails aligned.
+    @ViewBuilder private var disclosure: some View {
+        if isGroup {
+            Button(action: toggleOpen) {
+                Image(systemName: "chevron.right")
+                    .font(.system(size: 10, weight: .semibold))
+                    .foregroundStyle(Hero.muted)
+                    .rotationEffect(.degrees(isOpen ? 90 : 0))
+                    .frame(width: 12, height: 40)
+                    .contentShape(.rect)
+            }
+            .buttonStyle(.plain)
+            .help(isOpen ? "Collapse group" : "Expand group")
+            .animation(Hero.animation, value: isOpen)
+        } else if depth > 0 || model.recipe.layers.contains(where: { if case .group = $0.content { true } else { false } }) {
+            Color.clear.frame(width: 12)
+        }
+    }
 
     /// Blend and opacity when they aren't the defaults.
     private var detail: String? {

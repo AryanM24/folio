@@ -19,9 +19,9 @@ nonisolated enum ImageSaver {
     ///   (minus orientation, which rendering applied) unless the user stripped it.
     static func data(
         for source: SourceImage, recipe: EditRecipe, assets: any AssetStore = InMemoryAssetStore(), as type: UTType,
-        quality: Double? = nil
+        quality: Double? = nil, colorSpace: CGColorSpace? = nil
     ) throws -> Data {
-        let sameFormat = type == source.type && quality == nil
+        let sameFormat = type == source.type && quality == nil && colorSpace == nil
         if sameFormat, !recipe.changesPixels, !recipe.stripMetadata { return source.data }
         if sameFormat, !recipe.changesPixels, source.frameCount == 1 {
             return try ImageCodec.strippingMetadata(source.data)
@@ -31,22 +31,24 @@ nonisolated enum ImageSaver {
         }
         let properties = ImageCodec.propertiesForSaving(source.properties, strip: recipe.stripMetadata)
         if recipe.hdr == .keepIfPresent,
-            let data = try gainMapped(source, recipe: recipe, assets: assets, as: type, quality: quality, properties: properties)
+            let data = try gainMapped(
+                source, recipe: recipe, assets: assets, as: type, quality: quality, properties: properties,
+                colorSpace: colorSpace ?? source.colorSpace)
         {
             return data
         }
         let graph = try RenderPipeline.composite(source, recipe: recipe, assets: assets, final: true, flattenFor: type)
         var image = graph.image
         var format: CIFormat = source.bitsPerComponent > 8 ? .RGBA16 : .RGBA8
-        var space = source.colorSpace
+        var space = colorSpace ?? source.colorSpace
         if source.usesHDRTransfer {
-            if recipe.hdr == .keepIfPresent {
+            if recipe.hdr == .keepIfPresent, colorSpace == nil {
                 // PQ and HLG put highlights in the top of the code range; 8 bits would band.
                 format = .RGBA16
             } else {
                 image = image.applyingFilter("CIToneMapHeadroom", parameters: ["inputTargetHeadroom": 1.0])
                 format = .RGBA8
-                space = CGColorSpace(name: CGColorSpace.displayP3) ?? space
+                space = colorSpace ?? CGColorSpace(name: CGColorSpace.displayP3) ?? space
             }
         }
         let rendered = try RenderPipeline.rasterize(image, extent: graph.extent, format: format, colorSpace: space)
@@ -55,21 +57,18 @@ nonisolated enum ImageSaver {
 
     /// Every frame of an animated source with the recipe applied, keeping delays and loop count.
     private static func animated(_ source: SourceImage, recipe: EditRecipe, assets: any AssetStore, as type: UTType) throws -> Data {
-        var animation = try AnimatedImage(data: source.data)
-        for index in animation.frames.indices {
+        try AnimatedImage(data: source.data).encoded(as: type) { image in
             // shortcut: each frame becomes a SourceImage through a PNG round trip; fine at GIF sizes.
-            let frame = try SourceImage(data: ImageCodec.encode(animation.frames[index].image, as: .png))
-            animation.frames[index].image = try RenderPipeline.render(
-                frame, recipe: recipe, assets: assets, final: true, flattenFor: type)
+            let frame = try SourceImage(data: ImageCodec.encode(image, as: .png))
+            return try RenderPipeline.render(frame, recipe: recipe, assets: assets, final: true, flattenFor: type)
         }
-        return try animation.encoded(as: type)
     }
 
     /// A HEIC or JPEG with the source gain map rebuilt from the edited HDR render, or `nil`
     /// when the source has none (or Core Image declines), so the caller writes SDR.
     private static func gainMapped(
         _ source: SourceImage, recipe: EditRecipe, assets: any AssetStore, as type: UTType, quality: Double?,
-        properties: [String: Any]
+        properties: [String: Any], colorSpace: CGColorSpace
     ) throws -> Data? {
         guard source.hasGainMap, type.conforms(to: .heic) || type.conforms(to: .jpeg), let hdrSource = source.hdrVariant() else {
             return nil
@@ -83,8 +82,8 @@ nonisolated enum ImageSaver {
         let image = sdr.image.cropped(to: sdr.extent).settingProperties(properties)
         let context = RenderPipeline.context
         return type.conforms(to: .heic)
-            ? context.heifRepresentation(of: image, format: .RGBA8, colorSpace: source.colorSpace, options: options)
-            : context.jpegRepresentation(of: image, colorSpace: source.colorSpace, options: options)
+            ? context.heifRepresentation(of: image, format: .RGBA8, colorSpace: colorSpace, options: options)
+            : context.jpegRepresentation(of: image, colorSpace: colorSpace, options: options)
     }
 }
 
@@ -137,6 +136,16 @@ nonisolated struct ExportOptions: Codable, Equatable, Sendable {
     var quality = 0.9
     var size: Size = .original
     var stripMetadata = false
+    /// Convert to this color profile; `nil` keeps the image's own.
+    var profile: ExportProfile?
+}
+
+/// Color profiles Export can convert to.
+nonisolated enum ExportProfile: String, Codable, CaseIterable, Identifiable, Sendable {
+    case sRGB, displayP3
+    var id: String { rawValue }
+    var title: String { self == .sRGB ? "sRGB" : "Display P3" }
+    var colorSpace: CGColorSpace? { CGColorSpace(name: self == .sRGB ? CGColorSpace.sRGB : CGColorSpace.displayP3) }
 }
 
 nonisolated extension ImageSaver {
@@ -148,29 +157,35 @@ nonisolated extension ImageSaver {
         if options.format == .psd { return try PSDWriter.layeredPSD(source: source, recipe: recipe, assets: assets) }
         let type = options.format.type
         let quality = options.format.isLossy ? options.quality : nil
-        let geometry = ImageGeometry(sourceSize: source.pixelSize, recipe: recipe)
+        let geometry = ImageGeometry(sourceSize: source.corrected(recipe.perspective).pixelSize, recipe: recipe)
         let output = PixelSize(geometry.outputSize)
         switch options.size {
         case .original: break
         case .longEdge(let edge): recipe.resize = output.fitting(maxEdge: edge)
         case .percent(let percent): recipe.resize = output.scaled(percent: percent)
         case .maxBytes(let budget):
-            return try data(within: budget, source: source, recipe: recipe, assets: assets, as: type, quality: quality)
+            return try data(
+                within: budget, source: source, recipe: recipe, assets: assets, as: type, quality: quality,
+                colorSpace: options.profile?.colorSpace)
         }
         if recipe.resize == PixelSize(geometry.croppedSize) { recipe.resize = nil }
-        return try data(for: source, recipe: recipe, assets: assets, as: type, quality: quality)
+        return try data(for: source, recipe: recipe, assets: assets, as: type, quality: quality, colorSpace: options.profile?.colorSpace)
     }
 
     /// The largest encoding of at most `budget` bytes: a binary search on quality, then, if
     /// even the lowest quality is too big (or the format is lossless), fewer pixels.
     static func data(
-        within budget: Int, source: SourceImage, recipe: EditRecipe, assets: any AssetStore, as type: UTType, quality: Double?
+        within budget: Int, source: SourceImage, recipe: EditRecipe, assets: any AssetStore, as type: UTType, quality: Double?,
+        colorSpace: CGColorSpace? = nil
     ) throws -> Data {
         var recipe = recipe
         let properties = ImageCodec.propertiesForSaving(source.properties, strip: recipe.stripMetadata)
         var smallest: Data?
         for _ in 0..<4 {
-            let image = try RenderPipeline.render(source, recipe: recipe, assets: assets, final: true, flattenFor: type)
+            let graph = try RenderPipeline.composite(source, recipe: recipe, assets: assets, final: true, flattenFor: type)
+            let image = try RenderPipeline.rasterize(
+                graph.image, extent: graph.extent, format: source.bitsPerComponent > 8 ? .RGBA16 : .RGBA8,
+                colorSpace: colorSpace ?? source.colorSpace)
             func attempt(_ q: Double?) throws -> Data {
                 let data = try ImageCodec.encode(image, as: type, quality: q, properties: properties)
                 if data.count < smallest?.count ?? .max { smallest = data }

@@ -10,6 +10,8 @@ import UniformTypeIdentifiers
 @Observable
 final class LayerEditingState {
     var selectedID: UUID?
+    /// Groups folded shut in the Layers panel.
+    var collapsed: Set<UUID> = []
 }
 
 // Each command is one undo step through `commit(_:_:)`. Commands find layers at any
@@ -91,14 +93,19 @@ extension ImageEditorModel {
         addLayer(Layer(name: "Paint", content: .paint(PaintSpec())))
     }
 
-    /// Append a brush stroke to the selected paint layer (a new paint layer when the
-    /// selection isn't one). One stroke is one undo step; every 50 strokes the layer is
-    /// baked into pixels in the same step, so the recipe stays small.
+    /// Append a brush stroke (source pixels) to the selected paint layer (a new paint layer
+    /// when the selection isn't one). One stroke is one undo step; every 50 strokes the layer
+    /// is baked into pixels in the same step, so the recipe stays small.
     func addBrushStroke(_ stroke: BrushStroke) {
         guard let layer = selectedLayer, case .paint(var paint) = layer.content else {
             if !stroke.isEraser { addLayer(Layer(name: "Paint", content: .paint(PaintSpec(strokes: [stroke])))) }
             return
         }
+        // A moved, scaled or grouped paint layer keeps its strokes in its own space.
+        let toLayer = (recipe.layers.transformChain(to: layer.id) ?? .identity).inverted()
+        var stroke = stroke
+        stroke.points = stroke.points.map { BrushStroke.Point(location: $0.location.applying(toLayer), pressure: $0.pressure) }
+        stroke.size *= hypot(toLayer.a, toLayer.b)
         paint.strokes.append(stroke)
         if paint.strokes.count >= 50, let baked = bake(paint) { paint = PaintSpec(baked: baked) }
         updateLayer(layer.id, stroke.isEraser ? "Erase" : "Brush Stroke") { $0.content = .paint(paint) }
@@ -145,6 +152,40 @@ extension ImageEditorModel {
         updateLayer(id, "Transform Layer", live: live) { $0.transform = $0.transform.concatenating(transform) }
     }
 
+    /// Type-in transform values for the Layer inspector: the top-left of the layer's box
+    /// (source pixels), its scale and its rotation. Scale and rotation pivot on the center.
+    func layerPosition(_ layer: Layer) -> CGPoint { bounds(layer).origin }
+
+    func setLayerPosition(_ id: UUID, x: Double? = nil, y: Double? = nil) {
+        guard let layer = recipe.layers.layer(id) else { return }
+        let now = layerPosition(layer)
+        transformLayer(id, by: CGAffineTransform(translationX: (x ?? now.x) - now.x, y: (y ?? now.y) - now.y))
+    }
+
+    func setLayerScale(_ id: UUID, percent: Double) {
+        guard let layer = recipe.layers.layer(id), percent > 0 else { return }
+        let current = hypot(layer.transform.a, layer.transform.b)
+        guard current > 0 else { return }
+        let k = percent / 100 / current
+        pivot(layer) { CGAffineTransform(scaleX: k, y: k) }
+    }
+
+    func setLayerRotation(_ id: UUID, degrees: Double) {
+        guard let layer = recipe.layers.layer(id) else { return }
+        let delta = degrees * .pi / 180 - atan2(layer.transform.b, layer.transform.a)
+        pivot(layer) { CGAffineTransform(rotationAngle: delta) }
+    }
+
+    /// Apply `change` about the center of `layer`'s box, as one step.
+    private func pivot(_ layer: Layer, _ change: () -> CGAffineTransform) {
+        guard let local = TransformHandles.localBounds(layer, assets: document.assets) else { return }
+        let c = CGPoint(x: local.midX, y: local.midY).applying(layer.transform)
+        transformLayer(
+            layer.id,
+            by: CGAffineTransform(translationX: -c.x, y: -c.y).concatenating(change()).concatenating(
+                CGAffineTransform(translationX: c.x, y: c.y)))
+    }
+
     // MARK: Arranging
 
     func deleteSelectedLayer() {
@@ -167,6 +208,27 @@ extension ImageEditorModel {
             let at = destination - source.filter { $0 < destination }.count
             rest.insert(contentsOf: moving, at: min(max(0, at), rest.count))
             recipe.layers = rest
+        }
+    }
+
+    /// Move the layer with `id` to sit just above `anchor`, in whatever group holds the
+    /// anchor, or to the bottom of the stack when `anchor` is `nil`. It stays where it is
+    /// on the canvas: its transform is re-expressed in the new group's space.
+    func moveLayer(_ id: UUID, above anchor: UUID?) {
+        guard id != anchor, let moving = recipe.layers.layer(id) else { return }
+        if let anchor, [moving].layer(anchor) != nil { return }  // not into itself
+        commit("Move Layer") { recipe in
+            guard let world = recipe.layers.transformChain(to: id) else { return }
+            recipe.layers.withParent(of: id) { list, index in list.remove(at: index) }
+            var layer = moving
+            guard let anchor, let target = recipe.layers.layer(anchor), let chain = recipe.layers.transformChain(to: anchor) else {
+                layer.transform = world
+                recipe.layers.insert(layer, at: 0)
+                return
+            }
+            let parents = target.transform.inverted().concatenating(chain)
+            layer.transform = world.concatenating(parents.inverted())
+            recipe.layers.withParent(of: anchor) { list, index in list.insert(layer, at: index + 1) }
         }
     }
 
@@ -320,6 +382,18 @@ nonisolated extension [Layer] {
         for layer in self {
             if layer.id == id { return layer }
             if case .group(let group) = layer.content, let hit = group.layers.layer(id) { return hit }
+        }
+        return nil
+    }
+
+    /// Layer space → source pixels for the layer with `id`: its transform, then each
+    /// enclosing group's (as the compositor applies them).
+    func transformChain(to id: UUID) -> CGAffineTransform? {
+        for layer in self {
+            if layer.id == id { return layer.transform }
+            if case .group(let group) = layer.content, let inner = group.layers.transformChain(to: id) {
+                return inner.concatenating(layer.transform)
+            }
         }
         return nil
     }
