@@ -86,10 +86,19 @@ Progress shows in the sheet with Cancel. A cancelled or failed export leaves no 
 
 ## Recording
 
-Voice-over, screen and camera recording arrive in a later update. The **Timeline › Record** items are already in place and stay disabled until capture sets `TimelineEditor.onRecord`, which is called with what to record and the playhead.
+**Timeline › Record** has three items. Each opens a small floating panel with the options, a three-second countdown, then a timer and **Stop**. The panel stays out of screen recordings. Every take is saved in `~/Movies/Folio Recordings/` (named like Screenshot names its files, for example “Voice-over 2026-11-28 at 14.03.22.caf”), added to the project as a new source, and put on the timeline at the playhead where you started, as one undo step.
+
+- **Voice-over:** records the microphone to CAF while the project plays from the playhead, with a level meter. The take goes on the first audio track that’s empty there (or a new one), so nothing already edited moves. The microphone’s reported latency is trimmed from the start so the voice lines up with the picture.
+- **Screen:** the system picker asks for a display or a window. Options: show the pointer, record system audio, record the microphone, and zoom in on clicks. The movie (HEVC) is inserted into the main storyline. A pointer log, `Name.cursor.json`, is saved next to it: positions in points inside the recorded area, top-left origin, seconds from the start, with clicks marked. **Zoom in on clicks** turns it into scale and position keyframes on the clip (ease in before a click, follow nearby clicks, hold, ease out).
+- **Camera:** records the default camera and microphone. Over existing picture it becomes a round inset in the lower right on a new video track; on an empty timeline it’s the main picture.
+
+If Folio isn’t allowed to use the microphone, camera or screen, the panel says so and names the place in System Settings › Privacy & Security to turn it on. Folio is not sandboxed, so no extra entitlement is needed for the Movies folder.
+
+**Manual check** (CI can’t grant these permissions): from the bundled app, record a voice-over and check the meter moves, the clip lands on an audio track at the playhead and plays in sync; record a window with **Zoom in on clicks** and check the movie and its `.cursor.json` are in Movies › Folio Recordings and the clip zooms on clicks; record the camera over a clip and check the round inset; deny each permission in System Settings and check the message.
 
 ## For developers
 
 - Code: `Sources/FolioMedia/Timeline/UI/`. `TimelineEditor` is the window’s state; every change goes through `perform` (one undo step) or `updateClips`.
 - Pure logic is tested in `Tests/FolioMediaTests/TimelineUITests.swift`: zoom, lanes, hit testing, snapping, drag edits, the key map, word cuts, export options, the editor actions and undo, import and Edit in Timeline.
+- Capture: `Sources/FolioMedia/Timeline/Capture/`. `TimelineEditor.enableRecording()` sets `onRecord`. File naming, the record state machine, latency, the pointer log and its smoothing, auto zoom and `Project.placeRecording` are tested in `Tests/FolioMediaTests/TimelineCaptureTests.swift`; the recorders themselves need hardware and are covered by the manual check above.
 - In debug builds `FOLIO_VIDEO_DEMO=timeline|transcript|color|captions|export` fills an empty project for `scripts/snapshot.sh`; `FOLIO_VIDEO_DEMO_MEDIA=/path/movie.mov` uses that movie (without one the demo uses colour clips). Set `FOLIO_SNAPSHOT_DELAY=5` so the demo is in place before the picture is taken. The viewer’s video layer doesn’t show in these snapshots.

@@ -46,6 +46,7 @@ public struct TimelineEditorView: View {
         .onAppear {
             document.store.undoManager = undoManager
             editor.fileURL = configuration?.fileURL
+            editor.enableRecording()
             #if DEBUG
                 editor.applyDemoStateIfRequested()
             #endif
