@@ -121,8 +121,11 @@ nonisolated enum MediaVerify {
 
     static func digests(_ url: URL, types: Set<AVMediaType>) async throws -> [TrackDigest] {
         let asset = AVURLAsset(url: url)
+        let tracks = try await asset.load(.tracks).filter { types.contains($0.mediaType) }
+        let sendable = UncheckedSendable(tracks)  // read only, on the one GCD thread below
+        if let stored = try await offPool({ try storedDigests(url, sendable.value) }) { return stored }
         var result: [TrackDigest] = []
-        for track in try await asset.load(.tracks) where types.contains(track.mediaType) {
+        for track in tracks {
             // One reader per track: draining one output of a shared reader can stall the others.
             let reader = try AVAssetReader(asset: asset)
             let output = AVAssetReaderTrackOutput(track: track, outputSettings: nil)
@@ -137,6 +140,34 @@ nonisolated enum MediaVerify {
                 if let data = buffer.dataBuffer { hasher.update(data: try data.dataBytes()) }
             }
             if reader.status == .failed { throw reader.error ?? ConvertError(.internal, "Couldn't read \(url.lastPathComponent).") }
+            result.append(TrackDigest(type: track.mediaType, samples: count, sha: hasher.finalize()))
+        }
+        return result
+    }
+
+    /// Per track: count and SHA-256 of the samples as the file stores them, read through the sample table.
+    /// Not through a playback reader: on macOS 26 that hands back an extra preroll packet before an AAC
+    /// track's start, so an exact copy looked different. `nil` when the file can't be read this way
+    /// (no sample cursors, or a sample stored in pieces or in another file); callers fall back to a reader.
+    static func storedDigests(_ url: URL, _ tracks: [AVAssetTrack]) throws -> [TrackDigest]? {
+        let handle = try FileHandle(forReadingFrom: url)
+        defer { try? handle.close() }
+        let file = url.standardizedFileURL.resolvingSymlinksInPath()
+        var result: [TrackDigest] = []
+        for track in tracks {
+            guard let cursor = track.makeSampleCursorAtFirstSampleInDecodeOrder() else { return nil }
+            var hasher = SHA256()
+            var count = 0
+            repeat {
+                let range = cursor.currentSampleStorageRange
+                guard range.offset >= 0, range.length > 0,
+                    cursor.currentChunkStorageURL?.standardizedFileURL.resolvingSymlinksInPath() == file
+                else { return nil }
+                try handle.seek(toOffset: UInt64(range.offset))
+                guard let data = try handle.read(upToCount: Int(range.length)), data.count == Int(range.length) else { return nil }
+                hasher.update(data: data)
+                count += 1
+            } while cursor.stepInDecodeOrder(byCount: 1) == 1
             result.append(TrackDigest(type: track.mediaType, samples: count, sha: hasher.finalize()))
         }
         return result

@@ -507,6 +507,8 @@ nonisolated enum Remux {
     static func digests(_ url: URL) throws -> [MediaVerify.TrackDigest] {
         let asset = AVURLAsset(url: url)
         let tracks = try wait { try await asset.load(.tracks) }
+        let media = tracks.filter { $0.mediaType == .video || $0.mediaType == .audio }
+        if let stored = try MediaVerify.storedDigests(url, media) { return stored }
         var result: [MediaVerify.TrackDigest] = []
         for track in tracks where track.mediaType == .video || track.mediaType == .audio {
             let reader = try AVAssetReader(asset: asset)

@@ -48,10 +48,12 @@ jobs:
               if [ "$filter" = FolioConvertTests.MatroskaTests ]; then
                 # One process per test, with a limit: output is buffered until exit, so a hang
                 # would otherwise hide which test it is.
+                failed=0
                 for test in $(swift test --skip-build list | grep "^$filter/"); do
                   echo "$test"
-                  perl -e 'alarm shift; exec @ARGV' 300 swift test --skip-build --filter "$test" || { echo "::error::$test failed or hung"; exit 1; }
+                  perl -e 'alarm shift; exec @ARGV' 300 swift test --skip-build --filter "$test" || { echo "::error::$test failed or hung"; failed=1; }
                 done
+                [ "$failed" = 0 ] || exit 1
               else
                 swift test --skip-build --filter "$filter"
               fi
