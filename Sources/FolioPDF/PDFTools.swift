@@ -112,6 +112,32 @@ public enum PDFTools {
                 try inputs.map { try PDFToolJobs.protect($0, password: password, owner: owner, permissions: permissions) }
             }
         },
+        FolioTool(
+            id: "pdf.redact", title: "Find and Redact", subtitle: "Remove emails, phone numbers and other patterns for good",
+            symbol: "eye.slash", inputTypes: [.pdf],
+            options: [
+                .text(id: "patterns", label: "Find (email, phone, date, address, link, ssn, card)", defaultValue: "email,phone"),
+                .text(id: "regex", label: "Also find (regular expression)"),
+                .init(id: "searchable", label: "Keep other text searchable", choices: [("yes", "Yes"), ("no", "No")], defaultValue: "yes"),
+            ],
+            report: { inputs, options in
+                let (kinds, regex) = (try RedactionFinder.kinds(options["patterns"] ?? ""), options["regex"])
+                return try await Background.run {
+                    let reports = try inputs.map { input in
+                        RedactionFinder.report(
+                            try RedactionFinder.find(in: try PDFOperations.load(input), kinds: kinds, regex: regex), file: input.path)
+                    }
+                    return reports.count == 1 ? reports[0] : "[" + reports.joined(separator: ",") + "]"
+                }
+            }
+        ) { inputs, options in
+            let (kinds, regex) = (try RedactionFinder.kinds(options["patterns"] ?? ""), options["regex"])
+            var outputs: [URL] = []
+            for input in inputs {
+                outputs.append(try await PDFToolJobs.redact(input, kinds: kinds, regex: regex, searchable: options["searchable"] != "no"))
+            }
+            return outputs
+        },
     ]
 }
 
@@ -186,6 +212,33 @@ nonisolated enum PDFToolJobs {
         let document = try PDFOperations.load(input)
         let data = try PDFSecurity.protectedData(document, password: password, ownerPassword: owner, permissions: permissions)
         return try write(data, nextTo: input, name: "\(input.deletingPathExtension().lastPathComponent) protected", ext: "pdf")
+    }
+
+    /// "<name> redacted.pdf": every match removed, optionally OCR'd again, and verified so
+    /// none of the matched text can be read from the output.
+    static func redact(_ input: URL, kinds: Set<RedactionFinder.Kind>, regex: String?, searchable: Bool) async throws -> URL {
+        let (box, matches, redacted) = try await Background.run {
+            let document = try PDFOperations.load(input)
+            let matches = try RedactionFinder.find(in: document, kinds: kinds, regex: regex)
+            return (Unchecked(value: document), matches, Unchecked(value: try RedactionFinder.redactedPages(document, matches: matches)))
+        }
+        guard !matches.isEmpty else { throw FolioError("Nothing in “\(input.lastPathComponent)” matched, so there's nothing to redact.") }
+        var pages = redacted.value
+        if searchable {
+            for (index, page) in pages { pages[index] = try await TextRecognizer.searchable(page) }
+        }
+        let finished = Unchecked(value: pages)
+        return try await Background.run {
+            let document = box.value
+            for (index, page) in finished.value {
+                document.removePage(at: index)
+                document.insert(page, at: index)
+            }
+            let data = try PDFOperations.data(document)
+            guard let reopened = PDFDocument(data: data) else { throw FolioError("Folio couldn't write the redacted PDF.") }
+            try RedactionFinder.verify(reopened, removed: matches)
+            return try write(data, nextTo: input, name: "\(input.deletingPathExtension().lastPathComponent) redacted", ext: "pdf")
+        }
     }
 
     /// Loads `input`, applies `change`, writes "<name> <suffix>.pdf".

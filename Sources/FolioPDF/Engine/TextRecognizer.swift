@@ -33,6 +33,19 @@ nonisolated enum TextRecognizer {
         }
     }
 
+    /// `page` with an OCR text layer, or `page` itself when no text is found. Rendering and
+    /// rebuilding run on a GCD thread; recognition on Vision's queues. `page` must not be
+    /// in a document another thread is using.
+    static func searchable(_ page: PDFPage) async throws -> PDFPage {
+        let box = Unchecked(value: page)
+        guard let image = try await Background.run({ Rasterizer.raster(box.value, scale: scale, annotations: false) }) else {
+            return page
+        }
+        let lines = try await recognize(image)
+        guard !lines.isEmpty else { return page }
+        return try await Background.run { addingTextLayer(to: box.value, lines: lines) } ?? page
+    }
+
     /// A copy of `page` with `lines` added as invisible, selectable text.
     static func addingTextLayer(to page: PDFPage, lines: [Line]) -> PDFPage? {
         let media = page.bounds(for: .mediaBox)
