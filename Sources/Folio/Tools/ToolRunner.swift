@@ -1,4 +1,5 @@
 import FolioCode
+import FolioConvert
 import FolioDocs
 import FolioImage
 import FolioIntelligence
@@ -13,7 +14,7 @@ import UniformTypeIdentifiers
 enum ToolCatalog {
     static let all: [FolioTool] =
         PDFTools.all + ImageTools.all + DocumentTools.all + SpreadsheetTools.all + MediaTools.all + CodeTools.all
-        + IntelligenceTools.all
+        + ArchiveTools.all + SubtitleTools.all + IntelligenceTools.all
 
     static func tool(id: String) -> FolioTool? { all.first { $0.id == id } }
 
