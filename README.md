@@ -107,6 +107,7 @@ Folio opens to its **workspace**: start a new document, spreadsheet, note or PDF
 | **Images** | Non-destructive adjustments and filters, crop and straighten, resize, markup, background removal and Live Text. |
 | **Text and code** | Syntax highlighting for 20+ languages, a live Markdown preview, JSON formatting, and the file's own encoding and line endings preserved. |
 | **Audio and video** | Playback, lossless trimming, export presets, audio extraction, frame grabs and waveforms. |
+| **Video projects** | A multi-track timeline with blade, trim, roll, slip and slide, titles, transitions, color, keyframes, speed and audio mixing. Transcribe on your Mac, edit by deleting words, cut silences and filler words, and export captions burned in, as subtitles or as SRT. Delivery presets for YouTube, Reels and TikTok, or compress to a size. |
 
 Plus one-step **tools**: combine, split, rotate, number or watermark PDFs, cut out backgrounds, merge CSVs, make GIFs and more. Run them from the workspace, from *File › Tools*, from Finder's *Quick Actions*, or through `folio run`.
 
