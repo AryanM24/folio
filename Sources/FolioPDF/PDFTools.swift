@@ -87,6 +87,90 @@ public enum PDFTools {
             let text = options["text"] ?? "CONFIDENTIAL"
             return try inputs.map { try PDFToolJobs.transform($0, suffix: "watermarked") { PDFOperations.addWatermark($0, text: text) } }
         },
+        FolioTool(
+            id: "pdf.unlock", title: "Remove Password", subtitle: "Save a copy with no password or restrictions",
+            symbol: "lock.open", inputTypes: [.pdf],
+            options: [.secret(id: "password", label: "Password")]
+        ) { inputs, options in
+            let password = options["password"]
+            return try await Background.run { try inputs.map { try PDFToolJobs.unlock($0, password: password) } }
+        },
+        FolioTool(
+            id: "pdf.protect", title: "Protect with Password", subtitle: "Save a copy that needs a password to open",
+            symbol: "lock", inputTypes: [.pdf],
+            options: [
+                .secret(id: "password", label: "Password"),
+                .init(
+                    id: "permissions", label: "Allow",
+                    choices: PDFSecurity.Permissions.allCases.map { ($0.rawValue, $0.title) }, defaultValue: "all"),
+                .secret(id: "owner_password", label: "Owner password (optional)"),
+            ]
+        ) { inputs, options in
+            let permissions = PDFSecurity.Permissions(rawValue: options["permissions"] ?? "") ?? .all
+            let password = options["password"] ?? "", owner = options["owner_password"]
+            return try await Background.run {
+                try inputs.map { try PDFToolJobs.protect($0, password: password, owner: owner, permissions: permissions) }
+            }
+        },
+        FolioTool(
+            id: "pdf.redact", title: "Find and Redact", subtitle: "Remove emails, phone numbers and other patterns for good",
+            symbol: "eye.slash", inputTypes: [.pdf],
+            options: [
+                .text(id: "patterns", label: "Find (email, phone, date, address, link, ssn, card)", defaultValue: "email,phone"),
+                .text(id: "regex", label: "Also find (regular expression)"),
+                .init(id: "searchable", label: "Keep other text searchable", choices: [("yes", "Yes"), ("no", "No")], defaultValue: "yes"),
+            ],
+            report: { inputs, options in
+                let (kinds, regex) = (try RedactionFinder.kinds(options["patterns"] ?? ""), options["regex"])
+                return try await Background.run {
+                    let reports = try inputs.map { input in
+                        RedactionFinder.report(
+                            try RedactionFinder.find(in: try PDFOperations.load(input), kinds: kinds, regex: regex), file: input.path)
+                    }
+                    return reports.count == 1 ? reports[0] : "[" + reports.joined(separator: ",") + "]"
+                }
+            }
+        ) { inputs, options in
+            let (kinds, regex) = (try RedactionFinder.kinds(options["patterns"] ?? ""), options["regex"])
+            var outputs: [URL] = []
+            for input in inputs {
+                outputs.append(
+                    try await PDFToolJobs.redact(input, kinds: kinds, regex: regex, searchable: options["searchable"] != "no"))
+            }
+            return outputs
+        },
+        FolioTool(
+            id: "pdf.stamp", title: "Headers and Footers",
+            subtitle: "Page numbers, dates and Bates numbers that continue across files",
+            symbol: "textformat.123", inputTypes: [.pdf],
+            options: PageStamper.Slot.allCases.map { slot in
+                .text(id: slot.rawValue, label: slot.title, defaultValue: slot == .bottomCenter ? "Page {page} of {pages}" : "")
+            } + [
+                .init(id: "size", label: "Text size", choices: [("8", "8 pt"), ("9", "9 pt"), ("10", "10 pt"), ("12", "12 pt")], defaultValue: "9")
+            ]
+        ) { inputs, options in
+            var layout = PageStamper.Layout(fontSize: CGFloat(Double(options["size"] ?? "") ?? 9))
+            for slot in PageStamper.Slot.allCases { layout.texts[slot] = options[slot.rawValue] }
+            let finished = layout
+            return try await Background.run { try PDFToolJobs.stamp(inputs, layout: finished) }
+        },
+        FolioTool(
+            id: "pdf.compare", title: "Compare PDFs", subtitle: "What changed between two versions, in words and on the page",
+            symbol: "doc.on.doc.fill", inputTypes: [.pdf], minimumInputs: 2, readOnly: true,
+            report: { inputs, _ in try await Background.run { try PDFToolJobs.comparison(inputs).result.json } }
+        ) { inputs, _ in
+            // In the app: a copy of the revision with the changes marked, for review.
+            try await Background.run { [try PDFToolJobs.changesPDF(inputs)] }
+        },
+        FolioTool(
+            id: "pdf.scan", title: "Scan to PDF", subtitle: "Photos of documents to one flat, searchable PDF",
+            symbol: "doc.viewfinder", inputTypes: [.image],
+            options: [
+                .init(id: "filter", label: "Look", choices: Scanner.Filter.allCases.map { ($0.rawValue, $0.title) }, defaultValue: "color")
+            ]
+        ) { inputs, options in
+            [try await PDFToolJobs.scan(inputs, filter: Scanner.Filter(rawValue: options["filter"] ?? "") ?? .color)]
+        },
     ]
 }
 
@@ -139,6 +223,87 @@ nonisolated enum PDFToolJobs {
                 "“\(input.lastPathComponent)” has no text. If it's a scan, open it in Folio and choose PDF › Recognize Text first.")
         }
         return try write(Data(text.utf8), nextTo: input, name: input.deletingPathExtension().lastPathComponent, ext: "txt")
+    }
+
+    /// "<name> unlocked.pdf": no password, no restrictions, every page kept.
+    static func unlock(_ input: URL, password: String?) throws -> URL {
+        let document = try PDFSecurity.open(input, password: password)
+        let pages = document.pageCount
+        let plain = try PDFSecurity.unprotected(document, name: input.lastPathComponent)
+        let data = try PDFOperations.data(plain)
+        guard let reopened = PDFDocument(data: data), !reopened.isEncrypted, reopened.pageCount == pages else {
+            throw FolioError("Folio couldn't verify the unlocked copy of “\(input.lastPathComponent)”.")
+        }
+        return try write(data, nextTo: input, name: "\(input.deletingPathExtension().lastPathComponent) unlocked", ext: "pdf")
+    }
+
+    /// "<name> protected.pdf", verified by reopening it with `password`.
+    static func protect(_ input: URL, password: String, owner: String?, permissions: PDFSecurity.Permissions) throws -> URL {
+        guard !password.isEmpty else {
+            throw FolioError("Protect with Password needs a password. Agents and the CLI read it from FOLIO_PASSWORD or --password-stdin.")
+        }
+        let document = try PDFOperations.load(input)
+        let data = try PDFSecurity.protectedData(document, password: password, ownerPassword: owner, permissions: permissions)
+        return try write(data, nextTo: input, name: "\(input.deletingPathExtension().lastPathComponent) protected", ext: "pdf")
+    }
+
+    /// "<name> redacted.pdf": every match removed, optionally OCR'd again, and verified so
+    /// none of the matched text can be read from the output.
+    static func redact(_ input: URL, kinds: Set<RedactionFinder.Kind>, regex: String?, searchable: Bool) async throws -> URL {
+        let (box, matches, redacted) = try await Background.run {
+            let document = try PDFOperations.load(input)
+            let matches = try RedactionFinder.find(in: document, kinds: kinds, regex: regex)
+            return (Unchecked(value: document), matches, Unchecked(value: try RedactionFinder.redactedPages(document, matches: matches)))
+        }
+        guard !matches.isEmpty else { throw FolioError("Nothing in “\(input.lastPathComponent)” matched, so there's nothing to redact.") }
+        var pages = redacted.value
+        if searchable {
+            for (index, page) in pages { pages[index] = try await TextRecognizer.searchable(page) }
+        }
+        let finished = Unchecked(value: pages)
+        return try await Background.run {
+            let document = box.value
+            for (index, page) in finished.value {
+                document.removePage(at: index)
+                document.insert(page, at: index)
+            }
+            let data = try PDFOperations.data(document)
+            guard let reopened = PDFDocument(data: data) else { throw FolioError("Folio couldn't write the redacted PDF.") }
+            try RedactionFinder.verify(reopened, removed: matches)
+            return try write(data, nextTo: input, name: "\(input.deletingPathExtension().lastPathComponent) redacted", ext: "pdf")
+        }
+    }
+
+    /// "<name> stamped.pdf" for each input, numbered as one set in input order.
+    static func stamp(_ inputs: [URL], layout: PageStamper.Layout) throws -> [URL] {
+        guard !layout.isEmpty else { throw FolioError("Type a header or footer first.") }
+        let documents = try inputs.map(PDFOperations.load)
+        let names = inputs.map { $0.deletingPathExtension().lastPathComponent }
+        PDFOperations.addHeaders(documents, names: names, layout: layout)
+        return try zip(documents, inputs).map { document, input in
+            try write(document, nextTo: input, name: "\(input.deletingPathExtension().lastPathComponent) stamped")
+        }
+    }
+
+    /// The first input is the original, the second the revision.
+    static func comparison(_ inputs: [URL]) throws -> (original: PDFDocument, revision: PDFDocument, result: PDFComparer.Result) {
+        guard inputs.count == 2 else { throw FolioError("Compare PDFs takes exactly two files: the original, then the revision.") }
+        let original = try PDFOperations.load(inputs[0]), revision = try PDFOperations.load(inputs[1])
+        return (original, revision, PDFComparer.compare(original, revision))
+    }
+
+    /// "<revision> changes.pdf" next to the revision.
+    static func changesPDF(_ inputs: [URL]) throws -> URL {
+        let (original, revision, result) = try comparison(inputs)
+        let marked = PDFComparer.changesDocument(original: original, revision: revision, result: result)
+        return try write(marked, nextTo: inputs[1], name: "\(inputs[1].deletingPathExtension().lastPathComponent) changes")
+    }
+
+    /// "<image> scan.pdf" (or "Scan.pdf" for several images): one page per image, in order.
+    static func scan(_ inputs: [URL], filter: Scanner.Filter) async throws -> URL {
+        let document = Unchecked(value: try await Scanner.document(from: inputs, filter: filter))
+        let name = inputs.count == 1 ? "\(inputs[0].deletingPathExtension().lastPathComponent) scan" : "Scan"
+        return try await Background.run { try write(document.value, nextTo: inputs[0], name: name) }
     }
 
     /// Loads `input`, applies `change`, writes "<name> <suffix>.pdf".

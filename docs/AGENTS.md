@@ -73,7 +73,11 @@ Error codes: `NOT_FOUND`, `UNSUPPORTED_INPUT`, `UNSUPPORTED_PAIR`, `LOSSLESS_UNA
 {"tool": "pdf.rotate", "paths": ["/Users/me/scan.pdf"], "options": {"degrees": "90"}}
 ```
 
-Same `{results, summary}` shape. Each output gets its own result; `details.tool` names the tool, and when several inputs make one output (combine), `details.inputs` lists them all. Options and their choices come from the tool catalog (`folio tools --json`), so they can't drift from the app.
+Same `{results, summary}` shape. Each output gets its own result; `details.tool` names the tool, and when several inputs make one output (combine), `details.inputs` lists them all. Options and their choices come from the tool catalog (`folio tools --json`), so they can't drift from the app. Most options are fixed choices; a few take free text (`pdf.redact`'s `regex`, `pdf.stamp`'s header slots).
+
+Read-only tools (`pdf.compare`) and `dry_run` on tools that can preview (`pdf.redact`) write nothing and return their answer as JSON in `results[0].details.report`. `folio tools --json` marks them with `read_only` and `previews`.
+
+Passwords are never arguments: a `password` option is refused. `pdf.protect` and `pdf.unlock` read `FOLIO_PASSWORD` (and `FOLIO_OWNER_PASSWORD`) from the server's environment, so set them in the client's MCP config `env`, or pipe one with `folio run … --password-stdin`. They never appear in logs or errors.
 
 ### `folio_extract`
 

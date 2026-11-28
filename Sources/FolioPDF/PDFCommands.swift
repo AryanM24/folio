@@ -13,7 +13,20 @@ public struct PDFCommands: Commands {
 
     public var body: some Commands {
         CommandMenu("PDF") {
-            Group { items }.disabled(editor == nil)
+            Group { items }.disabled(editor == nil || editor?.isLocked == true)
+        }
+    }
+
+    /// Passwords, redaction, headers and footers, comparing.
+    @ViewBuilder private var documentItems: some View {
+        Group {
+            Button("Find and Redact…") { editor?.showingRedact = true }
+                .keyboardShortcut("x", modifiers: [.option, .command])
+            Button("Headers and Footers…") { editor?.showingHeaders = true }
+            Button("Compare with…") { run { await $0.compareWithFile() } }
+            Button("Protect with Password…") { editor?.showingProtect = true }
+            Button("Remove Password…") { run { await $0.exportUnprotected() } }
+                .disabled(editor?.isProtected != true)
         }
     }
 
@@ -41,6 +54,7 @@ public struct PDFCommands: Commands {
                 .keyboardShortcut("n", modifiers: [.option, .command])
             Button("Insert Pages from File…") { run { await $0.insertPagesFromFile() } }
                 .keyboardShortcut("n", modifiers: [.shift, .option, .command])
+            Button("Insert Scanned Pages…") { editor?.showingScan = true }
             Button("Duplicate Pages") { editor?.duplicateSelectedPages() }
                 .keyboardShortcut("d", modifiers: [.option, .command])
             Button("Delete Pages") { editor?.deleteSelectedPages() }
@@ -84,6 +98,8 @@ public struct PDFCommands: Commands {
             Button("Two Pages") { editor?.setTwoUp(true) }
                 .keyboardShortcut("2", modifiers: [.option, .command])
         }
+        Divider()
+        documentItems
         Divider()
         Group {
             Button("Document Properties…") { editor?.showingInfo = true }

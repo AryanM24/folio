@@ -236,7 +236,7 @@ public nonisolated enum MCPTools {
         definition: definition(
             "folio_run", title: "Run a Folio tool",
             description:
-                "Run one of Folio's file tools on local files: combine, split, rotate, number or watermark PDFs, remove image backgrounds or metadata, merge CSVs, make GIFs, format JSON and more. Writes new files next to the first input (or into output_dir) and never modifies inputs.",
+                "Run one of Folio's file tools on local files: combine, split, rotate, number or watermark PDFs, remove image backgrounds or metadata, merge CSVs, make GIFs, format JSON and more. Writes new files next to the first input (or into output_dir) and never modifies inputs. Read-only tools (pdf.compare) and dry_run on tools with a preview (pdf.redact) return JSON in results[0].details.report and write nothing. Passwords for pdf.unlock and pdf.protect are never arguments: they come from FOLIO_PASSWORD (and FOLIO_OWNER_PASSWORD) in this server's environment.",
             input: [
                 "type": "object",
                 "properties": [

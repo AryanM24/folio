@@ -74,6 +74,34 @@ extension PDFEditorModel {
         }
     }
 
+    // MARK: Headers and footers
+
+    /// Stamps `layout` on every page as one undo step. `{file}` is the window's title.
+    func applyHeaders(_ layout: PageStamper.Layout) async {
+        guard !layout.isEmpty, busyMessage == nil else { return }
+        busyMessage = "Adding headers and footers…"
+        defer { busyMessage = nil }
+        let access = document.access
+        let name = title
+        let day = Date.now.formatted(date: .abbreviated, time: .omitted)
+        do {
+            let pairs = try await Background.run {
+                access.withLock { pdf in
+                    Unchecked(
+                        value: (0..<pdf.pageCount).compactMap { index -> (old: PDFPage, new: PDFPage)? in
+                            guard let page = pdf.page(at: index) else { return nil }
+                            let context = PageStamper.Context(
+                                page: index + 1, pages: pdf.pageCount, file: name, date: day, sequence: index)
+                            return PageStamper.headed(page, layout: layout, context: context).map { (page, $0) }
+                        })
+                }
+            }.value
+            replace(pairs, name: "Headers and Footers")
+        } catch {
+            show(error, title: "Couldn't add headers and footers")
+        }
+    }
+
     // MARK: Document properties
 
     /// Title, author, subject or keywords from the PDF's info dictionary.
