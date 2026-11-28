@@ -108,9 +108,15 @@ final class ArchiveModel {
     /// For drags, which ask from any thread: no model state is touched.
     nonisolated static func temporaryCopy(of path: String, from url: URL, password: String?, in scratch: URL) async throws -> URL {
         try await background {
+            guard let safe = LibArchive.safePath(path) else { throw FolioError("Folio won't open an entry whose name points outside the archive.") }
             let folder = scratch.appending(path: UUID().uuidString)
-            try LibArchive.extract(url, to: folder, only: [path], password: password)
-            return folder.appending(path: path)
+            try LibArchive.extract(url, to: folder, only: [safe], password: password)
+            let copy = folder.appending(path: safe)
+            let root = folder.resolvingSymlinksInPath().path + "/"
+            guard copy.resolvingSymlinksInPath().path.hasPrefix(root), FileManager.default.fileExists(atPath: copy.path) else {
+                throw FolioError("Folio couldn't extract that entry.")
+            }
+            return copy
         }
     }
 

@@ -160,7 +160,7 @@ public nonisolated enum LibArchive {
     }
 
     /// `a/./b/` → `a/b`; `nil` for absolute paths, `..` components and empty names.
-    static func safePath(_ path: String) -> String? {
+    public static func safePath(_ path: String) -> String? {
         guard !path.hasPrefix("/"), !path.contains("\0") else { return nil }
         let parts = path.split(separator: "/").filter { $0 != "." }
         guard !parts.isEmpty, !parts.contains("..") else { return nil }
