@@ -2,7 +2,7 @@ import FolioKit
 import SwiftUI
 
 /// The right-hand inspector: Adjust, Tone, Filters and Layer tabs on a Hero overlay.
-/// The crop tool and the Markup panel take the body over, with a Done button.
+/// The crop tool takes the body over, with a Done button.
 struct InspectorPanel: View {
     @Bindable var model: ImageEditorModel
 
@@ -22,7 +22,6 @@ struct InspectorPanel: View {
                     case .filters: FiltersPanel(model: model)
                     case .layer: LayerInspector(model: model)
                     case .crop: CropPanel(model: model)
-                    case .markup: MarkupPanel(model: model)
                     }
                 }
                 .padding(16)

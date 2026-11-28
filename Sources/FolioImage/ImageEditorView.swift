@@ -40,9 +40,7 @@ public struct ImageEditorView: View {
         .focusEffectDisabled()
         .focusedSceneValue(\.imageEditor, model)
         .onKeyPress(phases: [.down, .up]) { press in handleKey(press) }
-        .onDeleteCommand {
-            if model.tab == .markup { model.deleteSelectedMarkup() } else { model.deleteSelectedLayer() }
-        }
+        .onDeleteCommand { model.deleteSelectedLayer() }
         .onCommand(#selector(NSResponder.selectAll(_:))) { model.selectAll() }
         .onExitCommand {
             if model.selectionState.spec != nil { model.deselect() } else if model.tool == .crop { model.tool = .move }

@@ -91,14 +91,19 @@ extension ImageEditorModel {
         addLayer(Layer(name: "Paint", content: .paint(PaintSpec())))
     }
 
-    /// Append a brush stroke to the selected paint layer (a new paint layer when the
-    /// selection isn't one). One stroke is one undo step; every 50 strokes the layer is
-    /// baked into pixels in the same step, so the recipe stays small.
+    /// Append a brush stroke (source pixels) to the selected paint layer (a new paint layer
+    /// when the selection isn't one). One stroke is one undo step; every 50 strokes the layer
+    /// is baked into pixels in the same step, so the recipe stays small.
     func addBrushStroke(_ stroke: BrushStroke) {
         guard let layer = selectedLayer, case .paint(var paint) = layer.content else {
             if !stroke.isEraser { addLayer(Layer(name: "Paint", content: .paint(PaintSpec(strokes: [stroke])))) }
             return
         }
+        // A moved, scaled or grouped paint layer keeps its strokes in its own space.
+        let toLayer = (recipe.layers.transformChain(to: layer.id) ?? .identity).inverted()
+        var stroke = stroke
+        stroke.points = stroke.points.map { BrushStroke.Point(location: $0.location.applying(toLayer), pressure: $0.pressure) }
+        stroke.size *= hypot(toLayer.a, toLayer.b)
         paint.strokes.append(stroke)
         if paint.strokes.count >= 50, let baked = bake(paint) { paint = PaintSpec(baked: baked) }
         updateLayer(layer.id, stroke.isEraser ? "Erase" : "Brush Stroke") { $0.content = .paint(paint) }
@@ -318,6 +323,18 @@ nonisolated extension [Layer] {
         for layer in self {
             if layer.id == id { return layer }
             if case .group(let group) = layer.content, let hit = group.layers.layer(id) { return hit }
+        }
+        return nil
+    }
+
+    /// Layer space → source pixels for the layer with `id`: its transform, then each
+    /// enclosing group's (as the compositor applies them).
+    func transformChain(to id: UUID) -> CGAffineTransform? {
+        for layer in self {
+            if layer.id == id { return layer.transform }
+            if case .group(let group) = layer.content, let inner = group.layers.transformChain(to: id) {
+                return inner.concatenating(layer.transform)
+            }
         }
         return nil
     }

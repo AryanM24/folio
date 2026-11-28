@@ -391,7 +391,6 @@ struct ImageCanvas: View {
     @ViewBuilder private func overlays(size: CGSize) -> some View {
         ZStack(alignment: .topLeading) {
             if !model.comparing {
-                MarkupOverlay(model: model, size: size)
                 SelectionOverlay(model: model, size: size)
                 RetouchToolController(model: model, size: size)
                 CanvasToolLayer(model: model, size: size)
@@ -455,7 +454,7 @@ private struct CanvasToolLayer: View {
     @State private var points: [CGPoint] = []
 
     private static let tools: Set<ImageTool> = [.eyedropper, .text, .shape, .gradient, .brush, .eraser]
-    private var active: Bool { Self.tools.contains(model.tool) && !model.comparing && model.tab != .markup }
+    private var active: Bool { Self.tools.contains(model.tool) && !model.comparing }
 
     var body: some View {
         let transform = model.displayTransform(for: size)
