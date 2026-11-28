@@ -148,7 +148,7 @@ nonisolated extension ImageSaver {
         if options.format == .psd { return try PSDWriter.layeredPSD(source: source, recipe: recipe, assets: assets) }
         let type = options.format.type
         let quality = options.format.isLossy ? options.quality : nil
-        let geometry = ImageGeometry(sourceSize: source.pixelSize, recipe: recipe)
+        let geometry = ImageGeometry(sourceSize: source.corrected(recipe.perspective).pixelSize, recipe: recipe)
         let output = PixelSize(geometry.outputSize)
         switch options.size {
         case .original: break

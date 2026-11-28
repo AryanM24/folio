@@ -52,3 +52,46 @@ import Testing
         #expect(paint.strokes[0].size == 10)
     }
 }
+
+@Suite struct PerspectiveTests {
+    let source = try! SourceImage(data: TestImages.data(.png))
+
+    @Test func quadBecomesTheCanvas() throws {
+        var recipe = EditRecipe()
+        recipe.perspective = Quad(
+            topLeft: .zero, topRight: CGPoint(x: 0.5, y: 0), bottomRight: CGPoint(x: 0.5, y: 0.5), bottomLeft: CGPoint(x: 0, y: 0.5))
+        let out = try RenderPipeline.render(source, recipe: recipe, final: true)
+        #expect(out.width == 200 && out.height == 150)
+        let mean = TestImages.mean(out)
+        #expect(mean.r > 245 && mean.g > 245 && mean.b > 245, "only the white quarter is left")
+    }
+
+    @Test func correctedViewIsCachedAndIdempotent() {
+        let quad = Quad(
+            topLeft: CGPoint(x: 0.1, y: 0.1), topRight: CGPoint(x: 0.9, y: 0.2), bottomRight: CGPoint(x: 0.8, y: 0.9),
+            bottomLeft: CGPoint(x: 0.2, y: 0.8))
+        let view = source.corrected(quad)
+        #expect(view !== source && view.pixelSize == SourceImage.correctedSize(source.pixelSize, quad))
+        #expect(source.corrected(quad) === view && view.corrected(quad) === view)
+        #expect(view.corrected(nil) === source)
+        #expect(view.data == source.data, "saving keeps the original bytes and metadata")
+    }
+
+    @Test func detectsARectangle() throws {
+        // A white card, tilted, on black.
+        let ctx = CGContext(
+            data: nil, width: 400, height: 300, bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpace(name: CGColorSpace.sRGB)!,
+            bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue)!
+        ctx.setFillColor(CGColor(gray: 0, alpha: 1))
+        ctx.fill(CGRect(x: 0, y: 0, width: 400, height: 300))
+        ctx.setFillColor(CGColor(gray: 1, alpha: 1))
+        ctx.addLines(between: [CGPoint(x: 80, y: 60), CGPoint(x: 330, y: 40), CGPoint(x: 350, y: 250), CGPoint(x: 60, y: 240)])
+        ctx.fillPath()
+        guard let quad = try ImageEditorModel.detectQuad(in: ctx.makeImage()!) else {
+            Issue.record("no rectangle found")
+            return
+        }
+        // CG is y-up, so the card's top-left in unit, top-left-origin terms is (60/400, 1 − 240/300).
+        #expect(abs(quad.topLeft.x - 0.15) < 0.04 && abs(quad.topLeft.y - 0.2) < 0.04)
+    }
+}

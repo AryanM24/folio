@@ -154,6 +154,9 @@ final class ImageEditorModel {
 
     // Crop
     var cropAspect: CropAspect = .free
+    /// Perspective corners being dragged over the original (unit coordinates); `nil` when
+    /// not adjusting. The canvas shows the original meanwhile.
+    var perspectiveDraft: Quad?
 
     // 0.3 tools. Each work package keeps its editing state in its own class (extensions
     // can't add stored properties), declared next to its commands.
@@ -198,7 +201,8 @@ final class ImageEditorModel {
         requestRender()
     }
 
-    var source: SourceImage { document.source }
+    /// The picture being edited: the original, or its perspective-corrected view.
+    var source: SourceImage { document.source.corrected(recipe.perspective) }
     var geometry: ImageGeometry { ImageGeometry(sourceSize: source.pixelSize, recipe: recipe) }
     var isEdited: Bool { !document.recipe.isIdentity }
     var canSaveInPlace: Bool { ImageCodec.canWrite(source.type) }
@@ -284,7 +288,7 @@ final class ImageEditorModel {
         cropAspect = .free
         commit("Reset Crop") {
             $0.crop = EditRecipe.fullCrop; $0.straighten = 0; $0.quarterTurns = 0; $0.flipHorizontal = false; $0.flipVertical = false;
-            $0.resize = nil
+            $0.resize = nil; $0.perspective = nil
         }
     }
 
@@ -346,7 +350,8 @@ final class ImageEditorModel {
     /// canvas while cropping.
     var displayPixelSize: CGSize {
         let g = geometry
-        return tab == .crop && !comparing ? g.canvasSize : (comparing ? source.pixelSize : g.outputSize)
+        if comparing || perspectiveDraft != nil { return document.source.pixelSize }
+        return tab == .crop ? g.canvasSize : g.outputSize
     }
 
     /// Space kept clear around a fitted picture; the top leaves room for the context bar.
@@ -653,6 +658,7 @@ final class ImageEditorModel {
 
     private func tabChanged(from old: InspectorTab) {
         liveTextEnabled = false
+        if tab != .crop { perspectiveDraft = nil }
         if InspectorTab.strip.contains(old) { stripTab = old }
         if tab == .crop { tool = .crop } else if tool == .crop { tool = .move }
         center = nil
