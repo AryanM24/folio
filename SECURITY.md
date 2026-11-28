@@ -5,6 +5,7 @@
 - Folio makes **no network requests**. There is no analytics, telemetry, crash reporting, account or update check.
 - On-device AI (summaries, smart names, translation, tables from scans, video upscaling) uses Apple's frameworks on your Mac. Apple may download a model the first time you use one of these (the Apple Intelligence model, a translation language, the document reader); Folio itself sends nothing.
 - Files are read and written only where you open or save them. Tools write new files next to the files you give them and never modify the originals.
+- Agents using Folio's command-line tool or MCP server can never make it read or write `~/Library` (except iCloud Drive), `~/.ssh`, `~/.aws`, `~/.gnupg`, `~/.config`, `~/.kube`, `~/.docker`, `~/.netrc`, `~/.git-credentials`, `~/.npmrc`, `~/.pypirc`, `~/.zsh_history`, `~/.bash_history`, keychains or system folders, whatever folders they're allowed. See [docs/AGENTS.md](docs/AGENTS.md#security-model).
 - Signatures you draw are stored in `~/Library/Application Support/Folio/` on your Mac.
 - PDF redaction rasterizes the redacted page, so the hidden text and images are actually removed rather than covered. The rest of the page becomes an image too, so text on that page is no longer selectable.
 
