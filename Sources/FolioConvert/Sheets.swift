@@ -10,13 +10,21 @@ public nonisolated enum SheetConverter: FamilyConverter {
     public static let family: Format.Family = .spreadsheet
 
     static let sources: [Format] = [.xlsx, .ods, .csv, .tsv, .json]
-    static let outputs: [Format] = [.xlsx, .ods, .csv, .tsv, .json, .html, .md]
+    static let outputs: [Format] = [.xlsx, .ods, .csv, .tsv, .json, .jsonl, .sqlite, .html, .md]
+    /// Read through `SheetImport`: never written over, and always content only.
+    static let imported: [Format] = [.xls, .sqlite, .jsonl, .ics, .vcf, .gpx, .kml, .geojson]
+    static let geo: Set<Format> = [.gpx, .kml, .geojson]
     /// Rows per sheet `extract` returns, so an agent's context isn't flooded.
     static let extractRowLimit = 2000
 
     public static func targets(from source: Format) -> [Target] {
+        if imported.contains(source) { return importedTargets(from: source) }
         guard sources.contains(source) else { return [] }
         let workbook = source == .xlsx || source == .ods
+        let records = SheetImport.records.map {
+            Target(to: $0, fidelity: .contentOnly, losslessAvailable: false, drops: ["columns Folio can't map"], notes: SheetImport.notes(for: $0))
+        }
+        let data = source == .json ? DataConverter.targets(from: .json) : []
         return outputs.filter { $0 != source }.map { target in
             switch target {
             case .xlsx, .ods:
@@ -36,16 +44,42 @@ public nonisolated enum SheetConverter: FamilyConverter {
             case .csv, .tsv:
                 return Target(
                     to: target, fidelity: .contentOnly, losslessAvailable: false, notes: "Numbers and text are no longer told apart.")
+            case .sqlite:
+                return Target(
+                    to: target, fidelity: .contentOnly, losslessAvailable: false, drops: workbook ? ["formulas", "formatting"] : [],
+                    notes: "One table per sheet; the first row names the columns.")
             default:
                 return Target(
                     to: target, fidelity: .contentOnly, losslessAvailable: false, drops: workbook ? ["formulas", "formatting"] : [])
             }
-        }
+        } + records + data
+    }
+
+    static func importedTargets(from source: Format) -> [Target] {
+        let drops: [String] =
+            switch source {
+            case .xls: ["formulas (their values are kept)", "formatting", "charts"]
+            case .sqlite: ["column types", "indexes and constraints", "binary data"]
+            case .ics: ["alarms", "attendees", "time zone rules"]
+            case .vcf: ["photos", "extra fields"]
+            default: []
+            }
+        let tables = outputs.filter { $0 != source }.map { Target(to: $0, fidelity: .contentOnly, losslessAvailable: false, drops: drops) }
+        let points = geo.contains(source)
+            ? [Format.gpx, .kml, .geojson].filter { $0 != source }.map {
+                Target(to: $0, fidelity: .contentOnly, losslessAvailable: false, drops: ["styles", "extensions"])
+            } : []
+        return tables + points
     }
 
     public static func convert(_ job: Job) async throws -> Outcome {
+        if job.target.family == .data { return try await DataConverter.convert(job) }
+        return try await offPool { try convertNow(job) }
+    }
+
+    static func convertNow(_ job: Job) throws -> Outcome {
         let pair = targets(from: job.source).first { $0.to == job.target }
-        let wb = try read(job.input, as: job.source)
+        let (wb, notes) = try readWithNotes(job.input, as: job.source)
         let engine = FormulaEngine()
         engine.recalculateAll(wb)
         job.progress(0.4)
@@ -55,7 +89,15 @@ public nonisolated enum SheetConverter: FamilyConverter {
         switch job.target {
         case .xlsx, .ods:
             try spreadsheetFormat(job.target).write(wb, values: engine.values).write(to: job.output)
-        case .csv, .tsv, .json:
+        case .sqlite:
+            do { try SQLiteCodec.write(wb.sheets.map { ($0.name, valueRows($0, engine: engine)) }, to: job.output) } catch {
+                throw ConvertError(.internal, error.localizedDescription)
+            }
+        case _ where SheetImport.records.contains(job.target):
+            let rows = valueRows(wb.activeSheet, engine: engine).map { $0.map(display) }
+            try SheetImport.writeRecords(rows, as: job.target).write(to: job.output)
+            if wb.sheets.count > 1 { dropped.append("sheets other than “\(wb.activeSheet.name)”") }
+        case .csv, .tsv, .json, .jsonl:
             if wb.sheets.count > 1 {
                 // One file per sheet, so nothing is left behind.
                 isDirectory = true
@@ -70,6 +112,7 @@ public nonisolated enum SheetConverter: FamilyConverter {
             dropped = []
             if wb.sheets.contains(where: { $0.cells.values.contains { $0.hasPrefix("=") } }) { dropped.append("formulas") }
             if wb.sheets.contains(where: { !$0.styles.isEmpty }) { dropped.append("formatting") }
+            if SheetImport.formats.contains(job.source) { dropped = pair?.drops ?? [] }
         case .html:
             try Data(html(wb, engine: engine, title: job.input.deletingPathExtension().lastPathComponent).utf8).write(to: job.output)
         case .md:
@@ -84,14 +127,15 @@ public nonisolated enum SheetConverter: FamilyConverter {
             verification = try verify(wb, engine: engine, output: job.output, as: job.target, isDirectory: isDirectory)
         }
         let cells = wb.sheets.reduce(0) { $0 + $1.cells.count }
+        for item in notes.dropped where !dropped.contains(item) && !SheetImport.formats.contains(job.source) { dropped.append(item) }
         return Outcome(
             fidelity: pair?.fidelity ?? .contentOnly, method: "convert",
             details: ["sheets": .int(Int64(wb.sheets.count)), "cells": .int(Int64(cells))], dropped: dropped,
-            verification: verification, isDirectory: isDirectory)
+            warnings: notes.warnings, verification: verification, isDirectory: isDirectory)
     }
 
     public static func inspect(_ url: URL, format: Format) async throws -> [String: JSONValue] {
-        let wb = try read(url, as: format)
+        let wb = try await offPool { try read(url, as: format) }
         let sheets: [JSONValue] = wb.sheets.map { sheet in
             .object([
                 "name": .string(sheet.name), "rows": .int(Int64(sheet.usedRange.map { $0.end.row + 1 } ?? 0)),
@@ -102,7 +146,7 @@ public nonisolated enum SheetConverter: FamilyConverter {
     }
 
     public static func extract(_ url: URL, format: Format, as kind: ExtractKind, options: ExtractOptions) async throws -> String {
-        var wb = try read(url, as: format)
+        var wb = try await offPool { try read(url, as: format) }
         if let name = options.sheet {
             guard let index = wb.index(ofSheetNamed: name) else {
                 throw ConvertError(
@@ -129,8 +173,15 @@ public nonisolated enum SheetConverter: FamilyConverter {
 
     // MARK: Reading
 
-    static func read(_ url: URL, as format: Format) throws -> Workbook {
-        if SheetImport.formats.contains(format) { return try SheetImport.workbook(url, as: format) }
+    static func read(_ url: URL, as format: Format) throws -> Workbook { try readWithNotes(url, as: format).workbook }
+
+    /// Blocking: reads the whole file.
+    static func readWithNotes(_ url: URL, as format: Format) throws -> (workbook: Workbook, notes: SheetImport.Notes) {
+        if SheetImport.formats.contains(format) { return try SheetImport.read(url, as: format) }
+        return (try readNative(url, as: format), SheetImport.Notes())
+    }
+
+    static func readNative(_ url: URL, as format: Format) throws -> Workbook {
         let data: Data
         do { data = try Data(contentsOf: url, options: .mappedIfSafe) } catch {
             throw ConvertError(.notFound, "Couldn't read \(url.lastPathComponent).")
@@ -193,6 +244,8 @@ public nonisolated enum SheetConverter: FamilyConverter {
             return CSVCodec.write(sheet, values: { text(sheet, $0, engine: engine) }, delimiter: format == .tsv ? "\t" : ",")
         case .json:
             return Data(JSONSheet.json(valueRows(sheet, engine: engine)).utf8)
+        case .jsonl:
+            return Data(JSONSheet.jsonl(valueRows(sheet, engine: engine)).utf8)
         default:
             throw ConvertError(.unsupportedPair, "\(format.title) isn't a value-only format.")
         }
@@ -298,14 +351,23 @@ public nonisolated enum SheetConverter: FamilyConverter {
             return Verification(
                 passed: differing == 0, checks: ["opens", differing == 0 ? "values and formulas identical" : "cells differ"],
                 metrics: ["differing_cells": Double(differing), "formulas": Double(formulas)])
-        case .csv, .tsv, .json:
+        case .sqlite:
+            let back = try SQLiteCodec.read(output).workbook
+            let expected = wb.sheets.map { valueRows($0, engine: engine).count }
+            let actual = back.sheets.map { $0.usedRange.map { $0.end.row + 1 } ?? 0 }
+            return Verification(
+                passed: expected == actual, checks: ["opens", expected == actual ? "same rows" : "rows differ"],
+                metrics: ["tables": Double(back.sheets.count)])
+        case .csv, .tsv, .json, .jsonl:
             var differing = 0
             let urls = isDirectory ? sheetFiles(wb, in: output, as: format) : [output]
             for (sheet, url) in zip(wb.sheets, urls) {
                 let back = try read(url, as: format).sheets[0]
                 let backEngine = FormulaEngine()
-                let expected = valueRows(sheet, engine: engine).map { trimmed($0.map(display)) }
-                let actual = valueRows(back, engine: backEngine).map { trimmed($0.map(display)) }
+                // CSV and TSV hold text, so "00123" is compared as written, not as the number it reads as.
+                let plain = format == .csv || format == .tsv
+                let expected = plain ? textRows(sheet, engine: engine) : valueRows(sheet, engine: engine).map { trimmed($0.map(display)) }
+                let actual = plain ? textRows(back, engine: backEngine) : valueRows(back, engine: backEngine).map { trimmed($0.map(display)) }
                 differing += zip(expected, actual).count { $0 != $1 } + abs(expected.count - actual.count)
             }
             return Verification(
@@ -314,6 +376,12 @@ public nonisolated enum SheetConverter: FamilyConverter {
         default:
             return nil
         }
+    }
+
+    static func textRows(_ sheet: Sheet, engine: FormulaEngine) -> [[String]] {
+        var byRow: [Int: Int] = [:]
+        for ref in sheet.cells.keys { byRow[ref.row] = max(byRow[ref.row] ?? 0, ref.col) }
+        return byRow.keys.sorted().map { row in trimmed((0...byRow[row]!).map { text(sheet, CellRef(row: row, col: $0), engine: engine) }) }
     }
 
     static func trimmed(_ row: [String]) -> [String] {
