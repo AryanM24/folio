@@ -60,6 +60,9 @@ nonisolated struct EditRecipe: Codable, Equatable, Sendable {
     /// Perspective correction: these corners (unit coordinates of the oriented source,
     /// top-left origin) become the canvas rectangle. Applied before flips and turns.
     var perspective: Quad?
+    /// Image › Canvas Size: transparent space added around the crop, in cropped pixels
+    /// (before resize). `nil` = none. Shrinking the canvas crops instead.
+    var canvasMargins: CanvasMargins?
 
     // MARK: Saving
 
@@ -85,6 +88,7 @@ nonisolated struct EditRecipe: Codable, Equatable, Sendable {
         var copy = self
         copy.crop = Self.fullCrop
         copy.resize = nil
+        copy.canvasMargins = nil
         return copy
     }
 
@@ -96,6 +100,7 @@ nonisolated struct EditRecipe: Codable, Equatable, Sendable {
         crop = crop.standardized.intersection(Self.fullCrop)
         if crop.isNull || crop.width <= 0 || crop.height <= 0 { crop = Self.fullCrop }
         tone.normalize()
+        if canvasMargins?.isZero == true { canvasMargins = nil }
     }
 }
 
@@ -129,6 +134,7 @@ nonisolated extension EditRecipe {
         raw = try c.decodeIfPresent(RAWSettings.self, forKey: .raw)
         hdr = try value(.hdr, hdr)
         perspective = try c.decodeIfPresent(Quad.self, forKey: .perspective)
+        canvasMargins = try c.decodeIfPresent(CanvasMargins.self, forKey: .canvasMargins)
     }
 }
 
@@ -139,6 +145,7 @@ nonisolated extension EditRecipe {
     mutating func rotateClockwise() {
         quarterTurns = (quarterTurns + 1) % 4
         crop = CropMath.rotatedClockwise(crop)
+        canvasMargins = canvasMargins.map { CanvasMargins(top: $0.left, left: $0.bottom, bottom: $0.right, right: $0.top) }
         if let size = resize { resize = PixelSize(width: size.height, height: size.width) }
     }
 
@@ -153,13 +160,24 @@ nonisolated extension EditRecipe {
         if quarterTurns % 2 == 0 { flipHorizontal.toggle() } else { flipVertical.toggle() }
         straighten = -straighten
         crop = CropMath.flippedHorizontally(crop)
+        canvasMargins = canvasMargins.map { CanvasMargins(top: $0.top, left: $0.right, bottom: $0.bottom, right: $0.left) }
     }
 
     mutating func flipVerticallyOnScreen() {
         if quarterTurns % 2 == 0 { flipVertical.toggle() } else { flipHorizontal.toggle() }
         straighten = -straighten
         crop = CropMath.flippedVertically(crop)
+        canvasMargins = canvasMargins.map { CanvasMargins(top: $0.bottom, left: $0.left, bottom: $0.top, right: $0.right) }
     }
+}
+
+/// Space around the picture, in whole pixels.
+nonisolated struct CanvasMargins: Codable, Equatable, Sendable {
+    var top = 0.0
+    var left = 0.0
+    var bottom = 0.0
+    var right = 0.0
+    var isZero: Bool { top == 0 && left == 0 && bottom == 0 && right == 0 }
 }
 
 /// A pixel size that encodes as integers.

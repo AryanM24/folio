@@ -42,6 +42,7 @@ public struct ImageCommands: Commands {
         Button("Clear Guides") { editor?.clearGuides() }.disabled(editor?.recipe.guides.isEmpty ?? true)
         Divider()
         Button("Image Size…") { editor?.tool = .crop }.keyboardShortcut("i", modifiers: [.command, .option])
+        Button("Canvas Size…") { editor?.showingCanvasSize = true }
         Button("Trim Transparent Edges") { editor?.trimTransparentEdges() }
         Button("Rotate Left") { editor?.rotateLeft() }.keyboardShortcut("l")
         Button("Rotate Right") { editor?.rotateRight() }.keyboardShortcut("r")

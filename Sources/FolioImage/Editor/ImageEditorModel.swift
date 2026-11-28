@@ -157,6 +157,8 @@ final class ImageEditorModel {
     /// Perspective corners being dragged over the original (unit coordinates); `nil` when
     /// not adjusting. The canvas shows the original meanwhile.
     var perspectiveDraft: Quad?
+    /// Image › Canvas Size… is open.
+    var showingCanvasSize = false
 
     // 0.3 tools. Each work package keeps its editing state in its own class (extensions
     // can't add stored properties), declared next to its commands.
@@ -288,7 +290,7 @@ final class ImageEditorModel {
         cropAspect = .free
         commit("Reset Crop") {
             $0.crop = EditRecipe.fullCrop; $0.straighten = 0; $0.quarterTurns = 0; $0.flipHorizontal = false; $0.flipVertical = false;
-            $0.resize = nil; $0.perspective = nil
+            $0.resize = nil; $0.perspective = nil; $0.canvasMargins = nil
         }
     }
 
@@ -463,11 +465,18 @@ final class ImageEditorModel {
         guard tab != .crop, let preview, let box = Self.opaqueBounds(preview),
             box.width < Double(preview.width) || box.height < Double(preview.height)
         else { return showToast("Nothing to trim") }
-        let w = Double(preview.width), h = Double(preview.height), c = recipe.crop
+        // Preview pixels → cropped pixels, minus any canvas margins, clipped to the crop.
+        let g = geometry, out = g.croppedSize, crop = g.cropRect, m = g.margins, canvas = g.canvasSize
+        let sx = out.width / Double(preview.width), sy = out.height / Double(preview.height)
+        let inPicture = CGRect(x: box.minX * sx - m.left, y: box.minY * sy - m.top, width: box.width * sx, height: box.height * sy)
+            .intersection(CGRect(origin: .zero, size: crop.size))
+        guard !inPicture.isNull else { return showToast("Nothing to trim") }
         commit("Trim") {
             $0.crop = CGRect(
-                x: c.minX + box.minX / w * c.width, y: c.minY + box.minY / h * c.height, width: box.width / w * c.width,
-                height: box.height / h * c.height)
+                x: (crop.minX + inPicture.minX) / canvas.width, y: (crop.minY + inPicture.minY) / canvas.height,
+                width: inPicture.width / canvas.width, height: inPicture.height / canvas.height)
+            $0.canvasMargins = nil
+            $0.resize = nil
         }
     }
 
