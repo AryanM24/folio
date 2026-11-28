@@ -1,6 +1,7 @@
 import AVFoundation  // not Foundation: with Testing it needs an overlay the Command Line Tools lack
 import Synchronization
 import Testing
+import VideoToolbox
 
 @testable import FolioConvert
 
@@ -17,8 +18,12 @@ extension Fixture {
         let input = AVAssetWriterInput(
             mediaType: .video,
             outputSettings: [
-                AVVideoCodecKey: AVVideoCodecType.h264, AVVideoWidthKey: width, AVVideoHeightKey: height,
-                AVVideoCompressionPropertiesKey: [AVVideoAverageBitRateKey: Int(Double(width * height * Int(fps)) * 0.15)],
+                AVVideoCodecKey: AVVideoCodecType.h264,
+                AVVideoEncoderSpecificationKey: [kVTVideoEncoderSpecification_EnableHardwareAcceleratedVideoEncoder as String: false],
+                AVVideoWidthKey: width, AVVideoHeightKey: height,
+                AVVideoCompressionPropertiesKey: [
+                    AVVideoAverageBitRateKey: Int(Double(width * height * Int(fps)) * 0.15), AVVideoAllowFrameReorderingKey: false,
+                ],
             ])
         input.expectsMediaDataInRealTime = false
         let adaptor = AVAssetWriterInputPixelBufferAdaptor(

@@ -238,6 +238,13 @@ nonisolated enum Remux {
                 continue
             }
             input.expectsMediaDataInRealTime = false
+            // Video tracks default to a 1/600 s timescale, which moves Matroska's 1 ms times by up to 1.7 ms.
+            // Use the file's own tick instead (1000 for the usual 1 ms TimestampScale).
+            if media == .video, demuxer.scale > 0, 1_000_000_000 % demuxer.scale == 0,
+                let ticks = Int32(exactly: 1_000_000_000 / demuxer.scale)
+            {
+                input.mediaTimeScale = ticks
+            }
             writer.add(input)
             let lane = Lane(track: track, input: input, format: format, media: media)
             lanes[track.number] = lane
