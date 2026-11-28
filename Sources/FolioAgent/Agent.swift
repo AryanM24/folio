@@ -138,6 +138,7 @@ public nonisolated enum Agent {
 
     public static func run(
         tool id: String, paths: [String], options: [String: String] = [:], outputDir: String? = nil, dryRun: Bool = false,
+        secrets: [String: String] = [:], environment: [String: String] = ProcessInfo.processInfo.environment,
         context: ToolContext
     ) async -> ToolOutput {
         let start = ContinuousClock.now
@@ -151,10 +152,24 @@ public nonisolated enum Agent {
             guard let option = tool.options.first(where: { $0.id == key }) else {
                 return failAll(ConvertError(.unsupportedInput, "\(id) has no option “\(key)”.", hint: optionHint(tool)))
             }
-            guard option.choices.contains(where: { $0.value == value }) else {
-                return failAll(ConvertError(.unsupportedInput, "“\(value)” isn't a choice for \(key).", hint: optionHint(tool)))
+            switch option.kind {
+            case .choice:
+                guard option.choices.contains(where: { $0.value == value }) else {
+                    return failAll(ConvertError(.unsupportedInput, "“\(value)” isn't a choice for \(key).", hint: optionHint(tool)))
+                }
+            case .text:
+                guard value.count <= 2000 else { return failAll(ConvertError(.unsupportedInput, "Option “\(key)” is too long.")) }
+            case .secret:
+                // Arguments end up in shell history, process lists and MCP transcripts.
+                return failAll(
+                    ConvertError(
+                        .unsupportedInput, "\(key) can't be passed as an option.",
+                        hint: "Set \(option.environmentKey) in the environment, or use folio run --password-stdin."))
             }
             values[key] = value
+        }
+        for option in tool.options where option.kind == .secret {
+            if let secret = secrets[option.id] ?? environment[option.environmentKey], !secret.isEmpty { values[option.id] = secret }
         }
         var inputs: [URL] = []
         do {
@@ -167,7 +182,7 @@ public nonisolated enum Agent {
                         hint: "Call folio_inspect to see which tools accept it.")
                 }
                 // Catalog tools write next to their inputs.
-                _ = try context.policy.check(url.deletingLastPathComponent().path, .write)
+                if !tool.readOnly { _ = try context.policy.check(url.deletingLastPathComponent().path, .write) }
                 inputs.append(url)
             }
             guard inputs.count >= tool.minimumInputs else {
@@ -182,6 +197,24 @@ public nonisolated enum Agent {
         }
         let bytesIn = inputs.reduce(0) { $0 + Engine.fileSize($1) }
 
+        if let report = tool.report, dryRun || tool.readOnly {
+            // A preview (pdf.redact) or a read-only answer (pdf.compare): JSON in details.report, no files.
+            context.progress?(0, inputs[0].lastPathComponent)
+            do {
+                try Task.checkCancellation()
+                let text = try await report(inputs, values)
+                var result = ConvertResult(
+                    input: inputs[0].path, status: dryRun ? .planned : .ok, bytesIn: bytesIn, durationMs: milliseconds(since: start))
+                result.method = "report"
+                result.details = ["tool": .string(tool.id), "report": JSONValue(parsing: text) ?? .string(text)]
+                if inputs.count > 1 { result.details["inputs"] = .array(inputs.map { .string($0.path) }) }
+                var output = finish([result], start: start)
+                output.text += "\n" + text
+                return output
+            } catch {
+                return failAll(error)
+            }
+        }
         if dryRun {
             return finish(
                 inputs.map { ConvertResult(input: $0.path, status: .planned, bytesIn: Engine.fileSize($0), durationMs: 0) }, start: start)
@@ -220,7 +253,7 @@ public nonisolated enum Agent {
     private static func optionHint(_ tool: FolioTool) -> String {
         tool.options.isEmpty
             ? "\(tool.id) takes no options."
-            : "Options: " + tool.options.map { "\($0.id) = \($0.choices.map(\.value).joined(separator: " | "))" }.joined(separator: "; ")
+            : "Options: " + tool.options.map { AgentCatalog.summary(of: $0) }.joined(separator: "; ")
     }
 
     /// Moves tool outputs into `folder` under free names. `moveItem` never overwrites.

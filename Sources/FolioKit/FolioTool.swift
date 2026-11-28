@@ -27,6 +27,10 @@ public nonisolated struct FolioTool: Identifiable, Sendable {
     public let minimumInputs: Int
     /// Optional options UI shown before running. `nil` runs immediately.
     public let options: [Option]
+    /// Writes nothing for agents: they get ``report`` instead of ``run`` (in the app, ``run`` may still export a file).
+    public let readOnly: Bool
+    /// JSON describing what the tool found or would change, for `dry_run` and read-only tools.
+    public let report: (@Sendable (_ inputs: [URL], _ options: [String: String]) async throws -> String)?
     public let run: @Sendable (_ inputs: [URL], _ options: [String: String]) async throws -> [URL]
 
     public init(
@@ -37,6 +41,8 @@ public nonisolated struct FolioTool: Identifiable, Sendable {
         inputTypes: [UTType],
         minimumInputs: Int = 1,
         options: [Option] = [],
+        readOnly: Bool = false,
+        report: (@Sendable (_ inputs: [URL], _ options: [String: String]) async throws -> String)? = nil,
         run: @escaping @Sendable (_ inputs: [URL], _ options: [String: String]) async throws -> [URL]
     ) {
         self.id = id
@@ -46,21 +52,39 @@ public nonisolated struct FolioTool: Identifiable, Sendable {
         self.inputTypes = inputTypes
         self.minimumInputs = minimumInputs
         self.options = options
+        self.readOnly = readOnly
+        self.report = report
         self.run = run
     }
 
     /// A choice the user makes before the tool runs, e.g. output format or quality.
     public struct Option: Identifiable, Sendable {
+        /// `choice` picks one of `choices`; `text` is free text; `secret` is a password, which agents
+        /// can't pass as an argument (the CLI and MCP server read it from stdin or ``environmentKey``).
+        public enum Kind: Sendable { case choice, text, secret }
         public let id: String
         public let label: String
         public let choices: [(value: String, label: String)]
         public let defaultValue: String
+        public let kind: Kind
         public init(id: String, label: String, choices: [(value: String, label: String)], defaultValue: String) {
+            self.init(id: id, label: label, choices: choices, defaultValue: defaultValue, kind: .choice)
+        }
+        private init(id: String, label: String, choices: [(value: String, label: String)], defaultValue: String, kind: Kind) {
             self.id = id
             self.label = label
             self.choices = choices
             self.defaultValue = defaultValue
+            self.kind = kind
         }
+        public static func text(id: String, label: String, defaultValue: String = "") -> Option {
+            Option(id: id, label: label, choices: [], defaultValue: defaultValue, kind: .text)
+        }
+        public static func secret(id: String, label: String) -> Option {
+            Option(id: id, label: label, choices: [], defaultValue: "", kind: .secret)
+        }
+        /// The environment variable the CLI and MCP server read a secret from: `FOLIO_PASSWORD` for `password`.
+        public var environmentKey: String { "FOLIO_" + id.uppercased() }
     }
 
     public func accepts(_ url: URL) -> Bool {

@@ -57,9 +57,8 @@ public final class PDFFileDocument: ReferenceFileDocument {
         guard let data = configuration.file.regularFileContents, let pdf = PDFDocument(data: data) else {
             throw FolioError("This file isn't a PDF, or it's damaged.")
         }
-        guard !pdf.isLocked else {
-            throw FolioError("This PDF is protected with a password. Folio can't open protected PDFs yet.")
-        }
+        // A locked PDF opens behind the editor's password prompt (see `UnlockView`). PDFKit
+        // keeps the file's encryption when it saves, so edits stay protected.
         access = PDFAccess(pdf)
         loadedAt = .now
     }
