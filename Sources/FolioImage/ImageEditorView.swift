@@ -49,11 +49,13 @@ public struct ImageEditorView: View {
             model.undoManager = undoManager
             model.fileURL = configuration?.fileURL
             model.backingScale = displayScale
+            if model.canResizeSVG { model.showingSVGSize = true }
             #if DEBUG
                 model.applyDemoStateIfRequested()
             #endif
         }
         .sheet(isPresented: Bindable(model).showingCanvasSize) { CanvasSizeSheet(model: model) }
+        .sheet(isPresented: Bindable(model).showingSVGSize) { SVGSizeSheet(model: model) }
         .onChange(of: undoManager) { model.undoManager = undoManager }
         .onChange(of: displayScale) { model.backingScale = displayScale }
         .task {

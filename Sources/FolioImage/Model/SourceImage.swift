@@ -50,6 +50,9 @@ public nonisolated final class SourceImage: @unchecked Sendable {
     static let proxyMaxPixels = 2048
     /// The long edge SVGs are rasterized to on open.
     static let svgLongEdge = 2048
+    /// The SVG document an SVG source was rasterized from, so it can be opened again at
+    /// another size; `nil` for everything else.
+    let svgData: Data?
 
     private let full = Mutex<CGImage?>(nil)
     private let foregroundMask = Mutex<CIImage?>(nil)
@@ -57,13 +60,15 @@ public nonisolated final class SourceImage: @unchecked Sendable {
     /// Open `data`. An SVG (sniffed from the bytes) is rasterized to `svgLongEdge` pixels on its long edge.
     convenience init(data: Data, typeHint: UTType? = nil, svgLongEdge: Int = SourceImage.svgLongEdge) throws {
         if Self.isSVG(data) {
-            try self.init(decoding: Self.rasterizedSVG(data, longEdge: svgLongEdge), typeHint: .png, presentedAs: .svg)
+            try self.init(decoding: Self.rasterizedSVG(data, longEdge: svgLongEdge), typeHint: .png, presentedAs: .svg, svg: data)
         } else {
             try self.init(decoding: data, typeHint: typeHint)
         }
     }
 
-    private init(decoding data: Data, typeHint: UTType?, presentedAs presented: UTType? = nil, expandsHDR: Bool = false) throws {
+    private init(
+        decoding data: Data, typeHint: UTType?, presentedAs presented: UTType? = nil, expandsHDR: Bool = false, svg: Data? = nil
+    ) throws {
         guard let source = CGImageSourceCreateWithData(data as CFData, [kCGImageSourceShouldCache: false] as CFDictionary),
             CGImageSourceGetCount(source) > 0
         else { throw FolioError("This file isn’t an image Folio can read, or it’s damaged.") }
@@ -104,6 +109,7 @@ public nonisolated final class SourceImage: @unchecked Sendable {
         self.expandsHDR = expandsHDR
         self.base = nil
         self.perspective = nil
+        self.svgData = svg
     }
 
     /// `base` seen through a perspective correction: `quad` becomes the whole picture.
@@ -129,6 +135,7 @@ public nonisolated final class SourceImage: @unchecked Sendable {
         self.expandsHDR = false
         self.base = base
         self.perspective = quad
+        self.svgData = base.svgData
     }
 
     /// The original with `quad` (unit coordinates, top-left origin) straightened into its
