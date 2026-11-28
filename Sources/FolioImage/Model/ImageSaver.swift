@@ -55,14 +55,11 @@ nonisolated enum ImageSaver {
 
     /// Every frame of an animated source with the recipe applied, keeping delays and loop count.
     private static func animated(_ source: SourceImage, recipe: EditRecipe, assets: any AssetStore, as type: UTType) throws -> Data {
-        var animation = try AnimatedImage(data: source.data)
-        for index in animation.frames.indices {
+        try AnimatedImage(data: source.data).encoded(as: type) { image in
             // shortcut: each frame becomes a SourceImage through a PNG round trip; fine at GIF sizes.
-            let frame = try SourceImage(data: ImageCodec.encode(animation.frames[index].image, as: .png))
-            animation.frames[index].image = try RenderPipeline.render(
-                frame, recipe: recipe, assets: assets, final: true, flattenFor: type)
+            let frame = try SourceImage(data: ImageCodec.encode(image, as: .png))
+            return try RenderPipeline.render(frame, recipe: recipe, assets: assets, final: true, flattenFor: type)
         }
-        return try animation.encoded(as: type)
     }
 
     /// A HEIC or JPEG with the source gain map rebuilt from the edited HDR render, or `nil`
