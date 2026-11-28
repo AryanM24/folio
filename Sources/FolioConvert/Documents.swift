@@ -11,8 +11,8 @@ import PDFKit
 public nonisolated enum DocumentFamilyConverter: FamilyConverter {
     public static let family: Format.Family = .document
 
-    static let sources: [Format] = [.docx, .doc, .rtf, .odt, .html, .md, .txt]
-    static let outputs: [Format] = [.pdf, .docx, .rtf, .odt, .html, .md, .txt]
+    static let sources: [Format] = [.docx, .doc, .rtf, .odt, .html, .md, .txt, .rtfd, .webarchive]
+    static let outputs: [Format] = [.pdf, .docx, .rtf, .odt, .html, .md, .txt, .rtfd, .webarchive, .epub]
     /// What the Cocoa text system doesn't read from Word and OpenDocument files.
     static let wordDrops = ["headers and footers", "footnotes", "comments", "tracked changes"]
 
@@ -36,7 +36,9 @@ public nonisolated enum DocumentFamilyConverter: FamilyConverter {
         let lost: [String] =
             switch source {
             case .docx, .odt: wordDrops
-            case .html: ["scripts", "remote images"]
+            case .html, .webarchive: ["scripts", "remote images"]
+            case .epub: ["book styles that need a reader", "embedded fonts"]
+            case .eml, .mbox: ["attachments", "scripts", "remote images"]
             default: []
             }
         switch (source, target) {
@@ -46,6 +48,10 @@ public nonisolated enum DocumentFamilyConverter: FamilyConverter {
             return Target(
                 to: target, fidelity: .contentOnly, losslessAvailable: true, drops: ["Markdown formatting"],
                 notes: "Quality lossless keeps the Markdown source unchanged.")
+        case (_, .epub):
+            return Target(
+                to: target, fidelity: .contentOnly, losslessAvailable: false, drops: ["page layout", "images"] + lost,
+                notes: "One chapter per Title or Heading 1.")
         case (_, .md):
             return Target(to: target, fidelity: .contentOnly, losslessAvailable: false, drops: ["page layout", "fonts", "colours"] + lost)
         case (_, .txt):
@@ -56,7 +62,8 @@ public nonisolated enum DocumentFamilyConverter: FamilyConverter {
     }
 
     public static func convert(_ job: Job) async throws -> Outcome {
-        if let delegate = delegate(job.source) ?? delegate(job.target) { return try await delegate.convert(job) }
+        // EPUB as a target goes through the shared path below (DocumentCodec writes it).
+        if let delegate = delegate(job.source) { return try await delegate.convert(job) }
         let pair = target(from: job.source, to: job.target)
         // Text is already Markdown, and lossless Markdown → text means "keep the source".
         if (job.source, job.target) == (.txt, .md) || ((job.source, job.target) == (.md, .txt) && job.quality == .lossless) {
@@ -74,25 +81,39 @@ public nonisolated enum DocumentFamilyConverter: FamilyConverter {
             try produce(data, from: source, to: target, title: title)
         }
         job.progress(0.8)
-        try produced.data.write(to: job.output)
+        return try await deliver(produced, job: job, fidelity: pair.fidelity, drops: pair.drops)
+    }
+
+    /// Writes `produced` to the job output (RTFD as a package folder), verifies it when asked,
+    /// and reports. Shared by the ebook and mail converters.
+    static func deliver(_ produced: Produced, job: Job, fidelity: Fidelity, drops: [String]) async throws -> Outcome {
+        let target = job.target
+        if target == .rtfd {
+            guard let wrapper = FileWrapper(serializedRepresentation: produced.data) else {
+                throw ConvertError(.internal, "Folio couldn't write the RTFD package.")
+            }
+            try wrapper.write(to: job.output, options: [], originalContentsURL: nil)
+        } else {
+            try produced.data.write(to: job.output)
+        }
 
         var verification: Verification?
         if job.verify {
-            let written = try Data(contentsOf: job.output)
-            let text = try await onMain(target == .html) { try plainText(of: written, as: target) }
+            let written = try readInput(job.output)
+            let text = try await onMain(readsOnMain(target)) { try plainText(of: written, as: target) }
             verification = compare(produced.reference, text)
         }
         var details: [String: JSONValue] = [:]
         if let pages = produced.pages { details["pages"] = .int(Int64(pages)) }
         return Outcome(
-            fidelity: pair.fidelity, method: target == .pdf ? "render" : "convert", details: details, dropped: pair.drops,
+            fidelity: fidelity, method: target == .pdf ? "render" : "convert", details: details, dropped: drops,
             warnings: produced.warnings, verification: verification)
     }
 
     public static func inspect(_ url: URL, format: Format) async throws -> [String: JSONValue] {
         if let delegate = delegate(format) { return try await delegate.inspect(url, format: format) }
         let data = try readInput(url)
-        return try await onMain(format == .html) {
+        return try await onMain(readsOnMain(format)) {
             let (text, attributes) = try read(data, as: format)
             let string = text.string
             var meta: [String: JSONValue] = [
@@ -112,13 +133,13 @@ public nonisolated enum DocumentFamilyConverter: FamilyConverter {
         if let delegate = delegate(format) { return try await delegate.extract(url, format: format, as: kind, options: options) }
         let data = try readInput(url)
         if format == .md || format == .txt { return decode(data) }
-        return try await onMain(format == .html) {
+        return try await onMain(readsOnMain(format)) {
             let (text, _) = try read(data, as: format)
             return kind == .markdown ? Markdown.string(from: text) : plain(text)
         }
     }
 
-    public static func resource(for job: Job) -> Resource { (delegate(job.source) ?? delegate(job.target))?.resource(for: job) ?? .cpu }
+    public static func resource(for job: Job) -> Resource { delegate(job.source)?.resource(for: job) ?? .cpu }
 
     // MARK: Producing
 
@@ -132,8 +153,11 @@ public nonisolated enum DocumentFamilyConverter: FamilyConverter {
 
     /// HTML import (WebKit) and printing run on the main thread; everything else on any thread.
     static func needsMain(_ source: Format, _ target: Format) -> Bool {
-        source == .html || target == .pdf || (source == .md && [.html, .docx].contains(target))
+        readsOnMain(source) || target == .pdf || target == .webarchive || (source == .md && [.html, .docx].contains(target))
     }
+
+    /// Formats whose reader is the WebKit-backed HTML importer (EPUB chapters are HTML too).
+    static func readsOnMain(_ format: Format) -> Bool { [.html, .webarchive, .epub].contains(format) }
 
     /// Runs on the main actor when `main` (after `produce` and friends checked their thread needs).
     static func produce(_ data: Data, from source: Format, to target: Format, title: String) throws -> Produced {
@@ -161,12 +185,29 @@ public nonisolated enum DocumentFamilyConverter: FamilyConverter {
             return Produced(data: docx, reference: reference)
         }
 
-        let (text, attributes) = try read(data, as: source)
+        let (text, original) = try read(data, as: source)
+        var attributes = original
+        if (attributes[.title] as? String)?.isEmpty ?? true { attributes[.title] = title }
+        return try render(text, attributes: attributes, to: target)
+    }
+
+    /// Writes an attributed string as `target`. Runs on the main actor for PDF.
+    static func render(_ text: NSMutableAttributedString, attributes: DocumentCodec.Attributes, to target: Format) throws -> Produced {
         let page = PageSetup(attributes: attributes)
         let reference = plain(text)
         if target == .pdf {
-            let pdf = try MainActor.assumeIsolated { try PDFRenderer.pdf(text, page: page) }
+            // PDF jobs already run on the main actor (needsMain), so the text never leaves it.
+            nonisolated(unsafe) let mainText = text
+            let pdf = try MainActor.assumeIsolated { try PDFRenderer.pdf(mainText, page: page) }
             return Produced(data: pdf, reference: reference, pages: pageCount(pdf))
+        }
+        if target == .rtfd {
+            // Flat RTFD (a serialized package); `deliver` writes it out as the folder.
+            let attrs = attributes.merging(page.attributes) { $1 }.merging([.documentType: NSAttributedString.DocumentType.rtfd]) { $1 }
+            guard let data = text.rtfd(from: NSRange(location: 0, length: text.length), documentAttributes: attrs) else {
+                throw ConvertError(.internal, "Folio couldn't encode this document as RTFD.")
+            }
+            return Produced(data: data, reference: reference)
         }
         guard let format = DocFormat(rawValue: target.rawValue) else {
             throw ConvertError(.unsupportedPair, "Folio can't write \(target.title) documents.")
@@ -326,6 +367,7 @@ public nonisolated enum DocumentFamilyConverter: FamilyConverter {
             return document.string ?? ""
         case .md: return plain(Markdown.attributedString(from: decode(data)))
         case .txt: return decode(data)
+        case .epub: return plain(try EbookConverter.book(data, title: "").text)
         default: return plain(try read(data, as: format).text)
         }
     }
@@ -389,7 +431,14 @@ public nonisolated enum DocumentFamilyConverter: FamilyConverter {
         CGDataProvider(data: pdf as CFData).flatMap(CGPDFDocument.init)?.numberOfPages
     }
 
+    /// The file bytes; a package folder (RTFD) comes back serialized, as Cocoa reads it.
     static func readInput(_ url: URL) throws -> Data {
+        if (try? url.resourceValues(forKeys: [.isDirectoryKey]).isDirectory) == true {
+            guard let data = (try? FileWrapper(url: url))?.serializedRepresentation else {
+                throw ConvertError(.notFound, "Couldn't read \(url.lastPathComponent).")
+            }
+            return data
+        }
         do { return try Data(contentsOf: url, options: .mappedIfSafe) } catch {
             throw ConvertError(.notFound, "Couldn't read \(url.lastPathComponent).")
         }
@@ -400,10 +449,11 @@ public nonisolated enum DocumentFamilyConverter: FamilyConverter {
         String(data: data, encoding: .utf8) ?? String(data: data, encoding: .windowsCP1252) ?? String(decoding: data, as: UTF8.self)
     }
 
-    /// Runs `body` on the main actor when `main` is set. `app` makes sure an `NSApplication`
+    /// Runs `body` on the main actor when `main` is set, otherwise on a GCD thread (never the
+    /// Swift concurrency pool: parsing and encoding block). `app` makes sure an `NSApplication`
     /// exists first: AppKit printing expects one, and the `folio` CLI never creates it.
-    static func onMain<T: Sendable>(_ main: Bool, app: Bool = false, _ body: @Sendable () throws -> T) async throws -> T {
-        guard main else { return try body() }
+    static func onMain<T: Sendable>(_ main: Bool, app: Bool = false, _ body: @escaping @Sendable () throws -> T) async throws -> T {
+        guard main else { return try await offPool(body) }
         return try await MainActor.run {
             if app, NSApp == nil { NSApplication.shared.setActivationPolicy(.prohibited) }
             return try body()

@@ -146,7 +146,8 @@ public nonisolated enum Markdown {
     private static func escape(_ s: String) -> String {
         var out = ""
         for c in s {
-            if "\\*_`[]".contains(c) { out.append("\\") }
+            // "<" too: "<a@b.com>" would read back as an autolink, losing its brackets.
+            if "\\*_`[]<".contains(c) { out.append("\\") }
             out.append(c)
         }
         return out

@@ -1,4 +1,5 @@
 import AppKit  // not Foundation: with Testing it needs an overlay the Command Line Tools lack
+import FolioDocs
 import Testing
 
 @testable import FolioConvert
@@ -207,8 +208,80 @@ struct DocumentConverterTests {
         #expect(fromHTML.status == .ok, "\(String(describing: fromHTML.error))")
         let fromMarkdown = await convert(md, to: .pdf, into: folder)
         #expect(fromMarkdown.status == .ok, "\(String(describing: fromMarkdown.error))")
+        // The 0.3 readers: EPUB chapters and mail bodies go through the same lockdown.
+        let epub = folder.appending(path: "book.epub")
+        try handmadeEPUB(chapters: [#"<p>Hello there</p><img src="\#(url)"/><link rel="stylesheet" href="\#(url)"/>"#,
+                                    #"<p style="background:url(\#(url))">Two</p>"#]).write(to: epub)
+        let fromEPUB = await convert(epub, to: .pdf, into: folder)
+        #expect(fromEPUB.status == .ok, "\(String(describing: fromEPUB.error))")
+        let eml = folder.appending(path: "note.eml")
+        try sampleEML(remote: url).write(to: eml)
+        let fromMail = await convert(eml, to: .docx, into: folder)
+        #expect(fromMail.status == .ok, "\(String(describing: fromMail.error))")
         try await Task.sleep(for: .milliseconds(200))
         #expect(listener.connections() == 0)
+    }
+
+    @Test("RTFD and web archives convert both ways, verified")
+    func rtfdAndWebArchive() async throws {
+        let folder = try scratchFolder()
+        let input = folder.appending(path: "memo.docx")
+        try writeDocx(to: input)
+        let rtfd = await convert(input, to: .rtfd, into: folder)
+        #expect(rtfd.status == .ok, "\(String(describing: rtfd.error))")
+        #expect(rtfd.verification?.passed == true)
+        let package = URL(fileURLWithPath: try #require(rtfd.output))
+        #expect(FileManager.default.fileExists(atPath: package.appending(path: "TXT.rtf").path))
+        let back = await convert(package, to: .txt, into: folder)
+        #expect(back.status == .ok, "\(String(describing: back.error))")
+        #expect(try String(contentsOf: URL(fileURLWithPath: try #require(back.output)), encoding: .utf8).contains("quick brown fox"))
+
+        let archive = await convert(input, to: .webarchive, into: folder)
+        #expect(archive.status == .ok, "\(String(describing: archive.error))")
+        #expect(archive.verification?.passed == true)
+        let md = await convert(URL(fileURLWithPath: try #require(archive.output)), to: .md, into: folder)
+        #expect(md.status == .ok, "\(String(describing: md.error))")
+        #expect(md.verification?.passed == true)
+    }
+
+    @Test("pptx → Markdown: slide order from presentation.xml, titles, body and notes")
+    func pptxToMarkdown() async throws {
+        func slide(_ title: String, _ body: String) -> Data {
+            Data((#"<p:sld xmlns:a="a" xmlns:p="p"><p:cSld><p:spTree>"#
+                + #"<p:sp><p:nvSpPr><p:nvPr><p:ph type="title"/></p:nvPr></p:nvSpPr><p:txBody><a:p><a:r><a:t>\#(title)</a:t></a:r></a:p></p:txBody></p:sp>"#
+                + #"<p:sp><p:nvSpPr><p:nvPr><p:ph idx="1"/></p:nvPr></p:nvSpPr><p:txBody><a:p><a:r><a:t>\#(body)</a:t></a:r><a:r><a:t> more</a:t></a:r></a:p></p:txBody></p:sp>"#
+                + #"<p:sp><p:nvSpPr><p:nvPr><p:ph type="sldNum"/></p:nvPr></p:nvSpPr><p:txBody><a:p><a:r><a:t>7</a:t></a:r></a:p></p:txBody></p:sp>"#
+                + "</p:spTree></p:cSld></p:sld>").utf8)
+        }
+        let rel = "http://schemas.openxmlformats.org/officeDocument/2006/relationships/"
+        let entries = [
+            ZipArchive.Entry(
+                path: "ppt/presentation.xml",
+                data: Data(#"<p:presentation xmlns:p="p" xmlns:r="r"><p:sldIdLst><p:sldId id="256" r:id="rId9"/><p:sldId id="257" r:id="rId2"/></p:sldIdLst></p:presentation>"#.utf8)),
+            ZipArchive.Entry(
+                path: "ppt/_rels/presentation.xml.rels",
+                data: Data((#"<Relationships><Relationship Id="rId2" Type="\#(rel)slide" Target="slides/slide1.xml"/>"#
+                    + #"<Relationship Target="slides/slide2.xml" Id="rId9" Type="\#(rel)slide"/></Relationships>"#).utf8)),
+            ZipArchive.Entry(path: "ppt/slides/slide1.xml", data: slide("Second", "Beta")),
+            ZipArchive.Entry(path: "ppt/slides/slide2.xml", data: slide("First", "Alpha")),
+            ZipArchive.Entry(
+                path: "ppt/slides/_rels/slide2.xml.rels",
+                data: Data(#"<Relationships><Relationship Id="rId1" Type="\#(rel)notesSlide" Target="../notesSlides/notesSlide1.xml"/></Relationships>"#.utf8)),
+            ZipArchive.Entry(
+                path: "ppt/notesSlides/notesSlide1.xml",
+                data: Data(#"<p:notes xmlns:a="a" xmlns:p="p"><p:cSld><p:spTree><p:sp><p:nvSpPr><p:nvPr><p:ph type="sldImg"/></p:nvPr></p:nvSpPr></p:sp><p:sp><p:nvSpPr><p:nvPr><p:ph type="body" idx="1"/></p:nvPr></p:nvSpPr><p:txBody><a:p><a:r><a:t>Say hello</a:t></a:r></a:p></p:txBody></p:sp></p:spTree></p:cSld></p:notes>"#.utf8)),
+        ]
+        let folder = try scratchFolder()
+        let input = folder.appending(path: "deck.pptx")
+        try ZipArchive.archive(entries).write(to: input)
+        let md = await convert(input, to: .md, into: folder)
+        #expect(md.status == .ok, "\(String(describing: md.error))")
+        #expect(md.details["slides"] == .int(2))
+        let text = try String(contentsOf: URL(fileURLWithPath: try #require(md.output)), encoding: .utf8)
+        #expect(text == "## First\n\nAlpha more\n\nNotes: Say hello\n\n## Second\n\nBeta more\n")
+        let txt = await convert(input, to: .txt, into: folder)
+        #expect(try String(contentsOf: URL(fileURLWithPath: try #require(txt.output)), encoding: .utf8).hasPrefix("First\n\nAlpha more"))
+        #expect(await convert(input, to: .pdf, into: folder).error?.code == .unsupportedPair)
     }
 
     @Test("Inspect and extract a Word document")
