@@ -24,6 +24,7 @@ Sources/
   FolioMedia/     Audio and video player, trimming and export (AVFoundation)
   FolioArchive/   Archive viewer: browse and extract zip, tar, 7z, rar, iso (libarchive)
   FolioPreview/   Read-only Quick Look window for files Folio can't edit (iWork, PowerPoint, fonts, 3D)
+  FolioIntelligence/  On-device AI: summaries, smart names, translation, tables from scans, video upscaling
   CArchive/       Module map and hand-written header for the system libarchive (the SDK has no headers)
   FolioConvert/   The conversion engine: one converter per file family, no UI
   FolioAgent/     The `folio` CLI, the MCP server, path policy and agent setup
@@ -37,7 +38,7 @@ docs/             This folder
 
 `FileKind` (FolioKit) lists the content types each editor opens; `Resources/Info.plist` declares the same ones (and imports the types macOS leaves dynamic, like `.mkv` and `.srt`). `make check-plist` fails when the two drift.
 
-Each editor is its own module so it can be built, tested and reviewed alone. Editor modules depend only on `FolioKit`, never on each other. `FolioConvert` reuses the document, spreadsheet and Markdown codecs; `FolioAgent` and the app sit on top of everything.
+Each editor is its own module so it can be built, tested and reviewed alone. Editor modules depend only on `FolioKit`, never on each other. The one exception is `FolioIntelligence` (see [editors/intelligence.md](editors/intelligence.md)): the PDF and document editors use its Summary and Translate panels, and it uses `FolioSheets`' codecs and `FolioImage`'s super resolution, so it must never import `FolioPDF`, `FolioDocs` or `FolioConvert`. `FolioConvert` reuses the document, spreadsheet and Markdown codecs; `FolioAgent` and the app sit on top of everything.
 
 ## The document model
 
