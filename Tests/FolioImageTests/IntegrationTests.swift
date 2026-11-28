@@ -56,6 +56,48 @@ import Testing
     }
 }
 
+@MainActor @Suite struct NestedLayerTests {
+    let model: ImageEditorModel
+
+    init() {
+        model = ImageEditorModel(document: ImageDocument())
+        model.undoManager = UndoManager()
+        for name in ["A", "B", "C"] { model.addTextLayer(name) }
+        // Group C, then move the group.
+        model.groupSelectedLayer()
+        model.transformLayer(model.layerState.selectedID!, by: CGAffineTransform(translationX: 100, y: 0))
+    }
+
+    @Test func rowsNestAndCollapse() {
+        let layers = model.recipe.layers
+        let group = layers[2]
+        #expect(LayersPanel.rows(layers, collapsed: []).map(\.layer.name) == ["Group", "C", "B", "A"])
+        #expect(LayersPanel.rows(layers, collapsed: []).map(\.depth) == [0, 1, 0, 0])
+        #expect(LayersPanel.rows(layers, collapsed: [group.id]).map(\.layer.name) == ["Group", "B", "A"])
+    }
+
+    @Test func movingIntoAGroupKeepsThePlaceOnCanvas() throws {
+        let a = model.recipe.layers[0]
+        let before = model.recipe.layers.transformChain(to: a.id)!
+        let rows = LayersPanel.rows(model.recipe.layers, collapsed: [])
+        // Drag A (last row) to just above C (row 1): into the group.
+        let move = try #require(LayersPanel.move(from: [3], to: 1, rows: rows))
+        model.moveLayer(move.id, above: move.anchor)
+        guard case .group(let group) = model.recipe.layers[1].content else {
+            Issue.record("group moved")
+            return
+        }
+        #expect(model.recipe.layers.map(\.name) == ["B", "Group"])
+        #expect(group.layers.map(\.name) == ["C", "A"])
+        #expect(model.recipe.layers.transformChain(to: a.id) == before)
+        // A group can't go inside itself; to the bottom works.
+        model.moveLayer(model.recipe.layers[1].id, above: a.id)
+        #expect(model.recipe.layers.map(\.name) == ["B", "Group"])
+        model.moveLayer(model.recipe.layers[1].id, above: nil)
+        #expect(model.recipe.layers.map(\.name) == ["Group", "B"])
+    }
+}
+
 @Suite struct CanvasSizeTests {
     let source = try! SourceImage(data: TestImages.data(.png))
 
