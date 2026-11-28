@@ -348,10 +348,11 @@ extension MatroskaTests {
         }
         #expect(times.count == shown.count)
         #expect(zip(times, times.dropFirst()).allSatisfy { $0.dts < $1.dts }, "decode times increase")
-        #expect(times.allSatisfy { $0.dts <= $0.pts + 1e-6 }, "nothing decodes after it's shown")
+        #expect(times.allSatisfy { $0.dts <= $0.pts + 1e-6 }, "nothing decodes after it's shown: \(times.prefix(6)) src \(shown.prefix(6))")
         #expect(times.contains { $0.dts < $0.pts - 1e-6 })
-        let expected = source.video.map { ($0.pts * 1000).rounded() }
-        #expect(times.map { (($0.pts - times[0].pts) * 1000).rounded() } == expected.map { $0 - expected[0] })
+        // Shown order survives, to within Matroska's 1 ms timestamp grid.
+        let got = times.map { $0.pts - times[0].pts }, want = source.video.map { $0.pts - source.video[0].pts }
+        #expect(got.count == want.count && zip(got, want).allSatisfy { abs($0 - $1) < 0.0015 }, "\(got) vs \(want)")
     }
 }
 
