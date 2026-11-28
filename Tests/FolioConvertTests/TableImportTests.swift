@@ -227,6 +227,13 @@ struct TableImportTests {
         #expect(SheetConverter.targets(from: .json).map(\.to).contains(.toml))
     }
 
+    @Test("Coordinates must be finite decimal numbers")
+    func geoNumbers() {
+        #expect(GeoTable.number(" 51.5 ") == "51.5")
+        #expect(GeoTable.number("-1e-7") == "-1e-7")
+        for bad in ["nan", "inf", "-infinity", "0x1p3", "north"] { #expect(GeoTable.number(bad) == "", "\(bad)") }
+    }
+
     @Test("CSV to TSV is lossless; only a workbook loses formulas")
     func plainTableFidelity() {
         func target(_ from: Format, _ to: Format) -> Target? { SheetConverter.targets(from: from).first { $0.to == to } }

@@ -27,7 +27,9 @@ nonisolated enum GeoTable {
     /// Only a number goes into a coordinate cell; anything else would break the output file.
     static func number(_ s: String?) -> String {
         let t = (s ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
-        return Double(t) != nil ? t : ""
+        // Double also parses "nan", "inf" and hex floats, which GPX, KML and GeoJSON can't carry.
+        guard let value = Double(t), value.isFinite, !t.lowercased().contains("x") else { return "" }
+        return t
     }
 
     // MARK: Reading
