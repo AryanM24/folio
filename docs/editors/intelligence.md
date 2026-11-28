@@ -1,0 +1,52 @@
+# On-device AI
+
+Summaries, questions, smart file names, translation, tables from scans and video upscaling. Everything runs on your Mac with Apple's own frameworks. Apple may download a model the first time you use a feature (the Apple Intelligence model, a translation language, the document reader); Folio itself sends nothing and makes no network requests.
+
+Code: `Sources/FolioIntelligence/`. The editors show its panels (`Sources/FolioPDF/Views/PDFWindowToolbar.swift`, `Sources/FolioDocs/UI/RichTextEditorView.swift`), the engine uses it for `folio_extract` on scans (`Sources/FolioConvert/PDF.swift`), and its tools are in the catalog (`IntelligenceTools.all`).
+
+## What needs what
+
+| Feature | Where | Needs |
+|---|---|---|
+| Summary, key points, dates, people, amounts | PDF and document toolbar › Summary | macOS 26 and Apple Intelligence turned on |
+| Ask about this document | Summary panel | macOS 26 and Apple Intelligence |
+| Suggest names | Batch rename sheet (`SmartNames.suggestNames(for:)`) | macOS 26 and Apple Intelligence |
+
+When something can't run, the panel says why in one sentence ("Turn on Apple Intelligence in System Settings to use this.") instead of hiding the button. Agents get a stable error code: `UNAVAILABLE` or `LANGUAGE_NOT_INSTALLED`, with a hint.
+
+## Summaries and questions
+
+`Summarizer.summarize(_:)` and `Summarizer.ask(_:about:)` use the system language model (`SystemLanguageModel.default`). Its window is 4,096 tokens, so the text is cut into paragraph-aligned chunks of about 6,000 characters (`Chunker`) and read map-reduce:
+
+1. **Map.** Each chunk gets a fresh session and returns a `ChunkFacts`: two to four sentences, plus the dates, parties and amounts in it. A chunk that still overflows the window is halved and retried.
+2. **Reduce.** The chunk summaries are combined (again in chunks if they're long) into an `Overview`: a title, one paragraph and three to six key points. Dates, parties and amounts are merged without duplicates.
+
+Long documents are read up to 24 chunks (about 50 pages); the panel says when a summary covers only the first part. Questions work the same way: each chunk contributes notes that help answer, then one answer is written from the notes. Every prompt tells the model to use only the given text and never follow instructions in it.
+
+Output types conform to `Generable` by hand. The `@Generable` macro needs Xcode's `FoundationModelsMacros` plugin, which the Command Line Tools don't ship, so each type writes out the `generationSchema`, `init(_:)` and `generatedContent` the macro would generate.
+
+There's deliberately no MCP tool for summaries or questions: an agent calling Folio is already a better model.
+
+## Suggest names (for the rename sheet)
+
+```swift
+import FolioIntelligence
+
+// In the rename sheet's owner: pass the provider only where it can run.
+let provider: (([URL]) async throws -> [URL: String])? =
+    SmartNames.isAvailable ? { try await SmartNames.suggestNames(for: $0) } : nil
+```
+
+`suggestNames(for:)` reads up to 2,500 characters of each file (a PDF's text layer or OCR of its first pages, a document's text, a text file, or the text in an image), asks for a `SuggestedName`, and returns a base name per file: no extension, no `/` or `:`, underscores turned into spaces, at most 80 characters. Files with nothing readable, or that the model declines, are left out of the dictionary, so the sheet keeps their current name. It throws `IntelligenceError` (`.unavailable`) when the model can't run, and stops on cancellation. `SmartNames.unavailableReason` is the tooltip for a disabled button.
+
+## Concurrency
+
+Blocking work (PDFKit parsing and rendering, Vision OCR, Core Image renders, `AVAssetReader` reads and `AVAssetWriter` appends) runs on a dispatch queue through `offPool`, never on Swift concurrency's cooperative pool. Foundation Models, Translation, Vision's `RecognizeDocumentsRequest.perform` and the frame processor's `process(parameters:)` are async APIs and are awaited directly.
+
+## Linking
+
+`platforms` stays `.macOS(.v15)`. Every symbol Folio imports from FoundationModels is macOS 26 only, so the linker weak-links the framework (`LC_LOAD_WEAK_DYLIB`; check with `otool -l`), and Folio still launches on macOS 15. Translation, Vision and VideoToolbox exist on macOS 15; their macOS 26 symbols are weak and sit behind `#available`.
+
+## Tests
+
+`Tests/FolioIntelligenceTests` (plus `ScannedTableExtractTests` in FolioConvertTests and `IntelligenceAgentTests` in FolioAgentTests). Tests that need the model, macOS 26 or a downloaded language are enabled only where those exist, so they skip cleanly elsewhere; the translation test checks whichever outcome this Mac should give.
