@@ -387,7 +387,8 @@ public nonisolated enum VideoConverter: FamilyConverter {
         }
         var videoSettings: [String: Any] = [AVVideoCodecKey: codec, AVVideoWidthKey: width, AVVideoHeightKey: height]
         if codec != .proRes422 { videoSettings[AVVideoCompressionPropertiesKey] = properties }
-        guard writer.canApply(outputSettings: videoSettings, forMediaType: .video) else {
+        guard let accepted = VideoSettings.fitted(videoSettings, writer: writer, fallbackBitRate: Int(Double(width * height) * fps * (small ? 0.06 : 0.1)))
+        else {
             throw ConvertError(.unsupportedPair, "This Mac can't encode \(codecLabel) at \(width)×\(height).")
         }
         if codec == .proRes422 {
@@ -396,7 +397,7 @@ public nonisolated enum VideoConverter: FamilyConverter {
         }
         try preflight(job, bytes: estimate)
 
-        let videoIn = AVAssetWriterInput(mediaType: .video, outputSettings: videoSettings)
+        let videoIn = AVAssetWriterInput(mediaType: .video, outputSettings: accepted)
         videoIn.expectsMediaDataInRealTime = false
         videoIn.transform = info.transform
         writer.add(videoIn)
