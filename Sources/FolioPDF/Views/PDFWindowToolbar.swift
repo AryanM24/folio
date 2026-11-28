@@ -50,6 +50,14 @@ struct PDFWindowToolbar: ToolbarContent {
                 .help("Summarize this PDF and ask about it")
                 .popover(isPresented: $model.showingSummary, arrowEdge: .bottom) { SummaryPanel { model.plainText } }
 
+            Button("Translate", systemImage: "translate") { model.showingTranslate.toggle() }
+                .help("Save a translated copy")
+                .popover(isPresented: $model.showingTranslate, arrowEdge: .bottom) {
+                    TranslatePanel(suggestedName: model.title) {
+                        NSAttributedString(string: model.plainText, attributes: [.font: NSFont.systemFont(ofSize: 12)])
+                    }
+                }
+
             Menu {
                 ExportMenuItems(model: model)
             } label: {

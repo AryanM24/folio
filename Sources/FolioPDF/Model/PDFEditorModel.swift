@@ -70,6 +70,7 @@ final class PDFEditorModel {
     var showingSignatureSheet = false
     var showingInfo = false
     var showingSummary = false
+    var showingTranslate = false
     var showingGoTo = false
     var showingStamps = false
     var showingProtect = false
