@@ -152,7 +152,8 @@ nonisolated enum TextRenderer {
             let text = image(cue.text, style: style.text, height: size.height, highlight: highlight)
             let margin = style.margin * size.height
             let y = style.placement == .bottom ? margin : size.height - margin - text.extent.height
-            let placed = text.transformed(by: CGAffineTransform(translationX: ((size.width - text.extent.width) / 2).rounded(), y: y.rounded()))
+            let placed = text.transformed(
+                by: CGAffineTransform(translationX: ((size.width - text.extent.width) / 2).rounded(), y: y.rounded()))
             result = result.map { placed.composited(over: $0) } ?? placed
         }
         return result

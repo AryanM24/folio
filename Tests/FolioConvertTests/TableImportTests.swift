@@ -23,7 +23,9 @@ struct TableImportTests {
         #expect(sqlite3_exec(db, sql, nil, nil, nil) == SQLITE_OK)
         sqlite3_exec(db, "BEGIN", nil, nil, nil)
         for i in 1...rows {
-            sqlite3_exec(db, "INSERT INTO people (name, score, zip, photo) VALUES ('P\(i)', \(Double(i) * 2.5), '0012\(i % 10)', x'00FF')", nil, nil, nil)
+            sqlite3_exec(
+                db, "INSERT INTO people (name, score, zip, photo) VALUES ('P\(i)', \(Double(i) * 2.5), '0012\(i % 10)', x'00FF')", nil, nil,
+                nil)
         }
         sqlite3_exec(db, "COMMIT", nil, nil, nil)
     }

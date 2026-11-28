@@ -22,7 +22,9 @@ public nonisolated enum SheetConverter: FamilyConverter {
         guard sources.contains(source) else { return [] }
         let workbook = source == .xlsx || source == .ods
         let records = SheetImport.records.map {
-            Target(to: $0, fidelity: .contentOnly, losslessAvailable: false, drops: ["columns Folio can't map"], notes: SheetImport.notes(for: $0))
+            Target(
+                to: $0, fidelity: .contentOnly, losslessAvailable: false, drops: ["columns Folio can't map"],
+                notes: SheetImport.notes(for: $0))
         }
         let data = source == .json ? DataConverter.targets(from: .json) : []
         return outputs.filter { $0 != source }.map { target in
@@ -65,7 +67,8 @@ public nonisolated enum SheetConverter: FamilyConverter {
             default: []
             }
         let tables = outputs.filter { $0 != source }.map { Target(to: $0, fidelity: .contentOnly, losslessAvailable: false, drops: drops) }
-        let points = geo.contains(source)
+        let points =
+            geo.contains(source)
             ? [Format.gpx, .kml, .geojson].filter { $0 != source }.map {
                 Target(to: $0, fidelity: .contentOnly, losslessAvailable: false, drops: ["styles", "extensions"])
             } : []
@@ -367,7 +370,8 @@ public nonisolated enum SheetConverter: FamilyConverter {
                 // CSV and TSV hold text, so "00123" is compared as written, not as the number it reads as.
                 let plain = format == .csv || format == .tsv
                 let expected = plain ? textRows(sheet, engine: engine) : valueRows(sheet, engine: engine).map { trimmed($0.map(display)) }
-                let actual = plain ? textRows(back, engine: backEngine) : valueRows(back, engine: backEngine).map { trimmed($0.map(display)) }
+                let actual =
+                    plain ? textRows(back, engine: backEngine) : valueRows(back, engine: backEngine).map { trimmed($0.map(display)) }
                 differing += zip(expected, actual).count { $0 != $1 } + abs(expected.count - actual.count)
             }
             return Verification(

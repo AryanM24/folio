@@ -22,7 +22,10 @@ struct FontConverterTests {
         let folder = try scratchFolder()
         let ttf = try copy(Self.arial, into: folder)
         let original = try FontConverter.read(ttf, as: .ttf)[0]
-        for (label, data) in [("sfnt", FontConverter.sfnt(original)), ("woff", try FontConverter.woff(original)), ("woff2", try FontConverter.woff2(original))] {
+        for (label, data) in [
+            ("sfnt", FontConverter.sfnt(original)), ("woff", try FontConverter.woff(original)),
+            ("woff2", try FontConverter.woff2(original)),
+        ] {
             let descriptors = CTFontManagerCreateFontDescriptorsFromData(data as CFData) as? [CTFontDescriptor] ?? []
             let glyphs = descriptors.first.map { CTFontGetGlyphCount(CTFontCreateWithFontDescriptor($0, 12, nil)) } ?? -1
             #expect(glyphs == original.glyphCount, "\(label) loads with \(glyphs) glyphs, not \(original.glyphCount)")

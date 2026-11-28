@@ -30,7 +30,9 @@ nonisolated enum OggOpus {
         defer { try? handle.close() }
         var pages = Pages(serial: UInt32.random(in: 1...UInt32.max))
         let preSkip = UInt16(clamping: table.mPrimingFrames)
-        try handle.write(contentsOf: pages.page([head(channels: UInt8(format.mChannelsPerFrame), preSkip: preSkip, rate: inputRate)], granule: 0, flags: 0x02))
+        try handle.write(
+            contentsOf: pages.page(
+                [head(channels: UInt8(format.mChannelsPerFrame), preSkip: preSkip, rate: inputRate)], granule: 0, flags: 0x02))
         try handle.write(contentsOf: pages.page([tags()], granule: 0))
 
         // The last page's granule trims the encoder's padding: priming plus the real samples.

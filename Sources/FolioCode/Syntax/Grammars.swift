@@ -228,7 +228,9 @@ nonisolated enum Grammars {
     /// C plus `@interface`-style directives (attributes) and Objective-C's own types and literals.
     static let objc = Grammar(
         lineComments: slashes, blockComment: cBlock,
-        keywords: c.keywords.union(words("self super in out inout bycopy byref oneway nonatomic atomic strong weak copy assign readonly readwrite nullable nonnull")),
+        keywords: c.keywords.union(
+            words(
+                "self super in out inout bycopy byref oneway nonatomic atomic strong weak copy assign readonly readwrite nullable nonnull")),
         types: words(cTypes + " id instancetype BOOL SEL Class IMP NSInteger NSUInteger CGFloat"),
         literals: words("YES NO nil Nil NULL true false"),
         capitalizedTypes: true, attributePrefix: Char.of("@"), preprocessor: true
@@ -236,14 +238,17 @@ nonisolated enum Grammars {
 
     static let graphql = Grammar(
         lineComments: hash, quotes: [q], tripleQuotes: true,
-        keywords: words("query mutation subscription fragment on type interface union enum input scalar schema extend directive implements repeatable"),
+        keywords: words(
+            "query mutation subscription fragment on type interface union enum input scalar schema extend directive implements repeatable"),
         types: words("Int Float String Boolean ID"), literals: words("true false null"),
         capitalizedTypes: true, attributePrefix: Char.of("@"), variablePrefix: Char.of("$")
     )
 
     static let protobuf = Grammar(
         lineComments: slashes, blockComment: cBlock,
-        keywords: words("syntax edition package import public weak option message enum service rpc returns stream repeated optional required oneof map reserved extend extensions to max"),
+        keywords: words(
+            "syntax edition package import public weak option message enum service rpc returns stream repeated optional required oneof map reserved extend extensions to max"
+        ),
         types: words("double float int32 int64 uint32 uint64 sint32 sint64 fixed32 fixed64 sfixed32 sfixed64 bool string bytes"),
         literals: words("true false"), capitalizedTypes: true
     )
@@ -251,7 +256,9 @@ nonisolated enum Grammars {
     /// HCL and Terraform.
     static let hcl = Grammar(
         lineComments: slashes + hash, blockComment: cBlock, quotes: [q],
-        keywords: words("resource data variable output module provider locals terraform backend required_providers for in if dynamic content moved import check"),
+        keywords: words(
+            "resource data variable output module provider locals terraform backend required_providers for in if dynamic content moved import check"
+        ),
         types: words("string number bool list map set object tuple any"),
         literals: words("true false null"), variablePrefix: Char.of("$")
     )

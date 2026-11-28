@@ -25,8 +25,10 @@ public nonisolated struct MIMEPart: Sendable {
 
     /// The filename from Content-Disposition or Content-Type, decoded.
     public var filename: String? {
-        let names = [header("Content-Disposition").flatMap { MIME.parameter("filename", in: $0) },
-                     header("Content-Type").flatMap { MIME.parameter("name", in: $0) }]
+        let names = [
+            header("Content-Disposition").flatMap { MIME.parameter("filename", in: $0) },
+            header("Content-Type").flatMap { MIME.parameter("name", in: $0) },
+        ]
         return names.compactMap { $0 }.first.map(MIME.decodeWords)
     }
 
@@ -229,7 +231,8 @@ public nonisolated enum MIME {
             let charset = ns.substring(with: match.range(at: 1)).split(separator: "*").first.map(String.init)
             let mode = ns.substring(with: match.range(at: 2)).lowercased()
             let text = ns.substring(with: match.range(at: 3))
-            let bytes = mode == "b" ? Data(base64Encoded: text, options: .ignoreUnknownCharacters) : quotedPrintable(text, underscoreIsSpace: true)
+            let bytes =
+                mode == "b" ? Data(base64Encoded: text, options: .ignoreUnknownCharacters) : quotedPrintable(text, underscoreIsSpace: true)
             out += bytes.map { string($0, charset: charset) } ?? ns.substring(with: match.range)
             last = match.range.location + match.range.length
         }
@@ -269,7 +272,8 @@ public nonisolated enum MIME {
         var chars = s.utf8.makeIterator()
         while let c = chars.next() {
             if c == 0x25 {
-                guard let a = chars.next(), let b = chars.next(), let byte = UInt8(String(bytes: [a, b], encoding: .ascii) ?? "", radix: 16)
+                guard let a = chars.next(), let b = chars.next(),
+                    let byte = UInt8(String(bytes: [a, b], encoding: .ascii) ?? "", radix: 16)
                 else { return nil }
                 out.append(byte)
             } else {

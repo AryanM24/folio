@@ -54,13 +54,16 @@ public nonisolated enum FontConverter: FamilyConverter {
                 }
             let cff = face.tables["CFF "] != nil || face.tables["CFF2"] != nil
             if job.target == .ttf, cff { warnings.append("This font has PostScript (CFF) outlines; .otf is the usual extension for it.") }
-            if job.target == .otf, !cff, face.tables["glyf"] != nil { warnings.append("This font has TrueType outlines; .ttf is the usual extension for it.") }
+            if job.target == .otf, !cff, face.tables["glyf"] != nil {
+                warnings.append("This font has TrueType outlines; .ttf is the usual extension for it.")
+            }
             let url = isDirectory ? job.output.appending(path: "\(fileName(face, index: i)).\(job.target.fileExtension)") : job.output
             try data.write(to: url, options: .withoutOverwriting)
             written.append(data)
         }
         var outcome = Outcome(
-            fidelity: .lossless, method: "repack", details: ["faces": .int(Int64(faces.count)), "tables": .int(Int64(faces[0].tables.count))],
+            fidelity: .lossless, method: "repack",
+            details: ["faces": .int(Int64(faces.count)), "tables": .int(Int64(faces[0].tables.count))],
             warnings: Array(Set(warnings)).sorted(), isDirectory: isDirectory)
         if job.verify {
             // CoreText must load every output with the source's glyph count.
@@ -80,7 +83,8 @@ public nonisolated enum FontConverter: FamilyConverter {
 
     public static func inspect(_ url: URL, format: Format) async throws -> [String: JSONValue] {
         try await offPool {
-            guard let descriptors = CTFontManagerCreateFontDescriptorsFromURL(url as CFURL) as? [CTFontDescriptor], let first = descriptors.first
+            guard let descriptors = CTFontManagerCreateFontDescriptorsFromURL(url as CFURL) as? [CTFontDescriptor],
+                let first = descriptors.first
             else { throw ConvertError(.corruptInput, "CoreText can't read \(url.lastPathComponent) as a font.") }
             let font = CTFontCreateWithFontDescriptor(first, 12, nil)
             func name(_ key: CFString) -> JSONValue? { (CTFontCopyName(font, key) as String?).map(JSONValue.string) }
@@ -138,12 +142,16 @@ public nonisolated enum FontConverter: FamilyConverter {
 
     static func read(_ url: URL, as format: Format) throws -> [Face] {
         let data: Data
-        do { data = try Data(contentsOf: url, options: .mappedIfSafe) } catch { throw ConvertError(.notFound, "Couldn't read \(url.lastPathComponent).") }
+        do { data = try Data(contentsOf: url, options: .mappedIfSafe) } catch {
+            throw ConvertError(.notFound, "Couldn't read \(url.lastPathComponent).")
+        }
         guard data.count >= 12 else { throw ConvertError(.corruptInput, "\(url.lastPathComponent) is too short to be a font.") }
         switch be32(data, 0) {
         case 0x7474_6366:  // 'ttcf'
             let count = Int(be32(data, 8))
-            guard count > 0, count < 1000, 12 + count * 4 <= data.count else { throw ConvertError(.corruptInput, "This font collection is damaged.") }
+            guard count > 0, count < 1000, 12 + count * 4 <= data.count else {
+                throw ConvertError(.corruptInput, "This font collection is damaged.")
+            }
             return try (0..<count).map { try sfntFace(data, at: Int(be32(data, 12 + $0 * 4))) }
         case 0x774F_4646: return [try woffFace(data)]  // 'wOFF'
         case 0x774F_4632: return try coreTextFaces(data)  // 'wOF2'
@@ -186,7 +194,8 @@ public nonisolated enum FontConverter: FamilyConverter {
 
     /// WOFF2 through CoreText: every face it finds, with the tables it reconstructs.
     static func coreTextFaces(_ data: Data) throws -> [Face] {
-        guard let descriptors = CTFontManagerCreateFontDescriptorsFromData(data as CFData) as? [CTFontDescriptor], !descriptors.isEmpty else {
+        guard let descriptors = CTFontManagerCreateFontDescriptorsFromData(data as CFData) as? [CTFontDescriptor], !descriptors.isEmpty
+        else {
             throw ConvertError(.corruptInput, "CoreText can't read this WOFF2 file.")
         }
         return descriptors.map { descriptor in
@@ -210,7 +219,8 @@ public nonisolated enum FontConverter: FamilyConverter {
         var length = uLongf(size)
         let status = out.withUnsafeMutableBytes { dst in
             data.withUnsafeBytes { src in
-                uncompress(dst.bindMemory(to: Bytef.self).baseAddress, &length, src.bindMemory(to: Bytef.self).baseAddress, uLong(data.count))
+                uncompress(
+                    dst.bindMemory(to: Bytef.self).baseAddress, &length, src.bindMemory(to: Bytef.self).baseAddress, uLong(data.count))
             }
         }
         guard status == Z_OK, Int(length) == size else { throw ConvertError(.corruptInput, "A compressed table in this font is damaged.") }
@@ -309,7 +319,8 @@ public nonisolated enum FontConverter: FamilyConverter {
         var out = Data(count: Int(length))
         let status = out.withUnsafeMutableBytes { dst in
             data.withUnsafeBytes { src in
-                compress2(dst.bindMemory(to: Bytef.self).baseAddress, &length, src.bindMemory(to: Bytef.self).baseAddress, uLong(data.count), 9)
+                compress2(
+                    dst.bindMemory(to: Bytef.self).baseAddress, &length, src.bindMemory(to: Bytef.self).baseAddress, uLong(data.count), 9)
             }
         }
         guard status == Z_OK else { throw ConvertError(.internal, "zlib couldn't compress a font table.") }

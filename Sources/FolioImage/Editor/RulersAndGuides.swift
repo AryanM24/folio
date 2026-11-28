@@ -63,7 +63,10 @@ struct RulersAndGuides: View {
                 line.stroke(Hero.accent, lineWidth: 1)
                     .contentShape(line.strokedPath(StrokeStyle(lineWidth: 8)))
                     .gesture(drag(guide, inverse: transform.inverted()))
-                    .pointerStyle((guide.axis == .horizontal) != model.guidesSwapAxes ? .frameResize(position: .top) : .frameResize(position: .leading))
+                    .pointerStyle(
+                        (guide.axis == .horizontal) != model.guidesSwapAxes
+                            ? .frameResize(position: .top) : .frameResize(position: .leading)
+                    )
                     .allowsHitTesting(model.tool == .move)
                     .accessibilityElement()
                     .accessibilityLabel("\(guide.axis == .horizontal ? "Horizontal" : "Vertical") guide")
@@ -80,7 +83,9 @@ struct RulersAndGuides: View {
             guide.axis == .horizontal
             ? (CGPoint(x: 0, y: guide.position), CGPoint(x: s.width, y: guide.position))
             : (CGPoint(x: guide.position, y: 0), CGPoint(x: guide.position, y: s.height))
-        return Path { $0.move(to: a.applying(transform)); $0.addLine(to: b.applying(transform)) }
+        return Path {
+            $0.move(to: a.applying(transform)); $0.addLine(to: b.applying(transform))
+        }
     }
 
     private func drag(_ guide: Guide, inverse: CGAffineTransform) -> some Gesture {
@@ -89,7 +94,8 @@ struct RulersAndGuides: View {
                 let p = value.location.applying(inverse)
                 var position = guide.axis == .horizontal ? p.y : p.x
                 let tolerance = 6 / max(0.0001, model.zoomScale)
-                position = GuideSnapping.snap(position, to: model.snapTargets(guide.axis, excluding: guide.id), tolerance: tolerance) ?? position
+                position =
+                    GuideSnapping.snap(position, to: model.snapTargets(guide.axis, excluding: guide.id), tolerance: tolerance) ?? position
                 model.live { recipe in
                     if let i = recipe.guides.firstIndex(where: { $0.id == guide.id }) { recipe.guides[i].position = position.rounded() }
                 }
@@ -142,7 +148,10 @@ struct CanvasRulers: View {
         let cursor = model.cursor.map { $0.point.applying(model.displayTransform(for: model.displayPixelSize)) }
         return Canvas { ctx, size in
             ctx.fill(Path(CGRect(origin: .zero, size: size)), with: .color(Hero.surface))
-            let edge = top ? CGRect(x: 0, y: size.height - 1, width: size.width, height: 1) : CGRect(x: size.width - 1, y: 0, width: 1, height: size.height)
+            let edge =
+                top
+                ? CGRect(x: 0, y: size.height - 1, width: size.width, height: 1)
+                : CGRect(x: size.width - 1, y: 0, width: 1, height: size.height)
             ctx.fill(Path(edge), with: .color(Hero.border))
             let step = GuideSnapping.tickStep(zoom: viewport.zoom)
             let length = top ? size.width : size.height
@@ -154,9 +163,17 @@ struct CanvasRulers: View {
                 let v = top ? viewport.toView(CGPoint(x: value, y: 0)).x : viewport.toView(CGPoint(x: 0, y: value)).y
                 for minor in 1..<5 {
                     let m = v + Double(minor) * step / 5 * viewport.zoom
-                    if top { ticks.addRect(CGRect(x: m, y: size.height - 5, width: 1, height: 4)) } else { ticks.addRect(CGRect(x: size.width - 5, y: m, width: 4, height: 1)) }
+                    if top {
+                        ticks.addRect(CGRect(x: m, y: size.height - 5, width: 1, height: 4))
+                    } else {
+                        ticks.addRect(CGRect(x: size.width - 5, y: m, width: 4, height: 1))
+                    }
                 }
-                if top { ticks.addRect(CGRect(x: v, y: 4, width: 1, height: size.height - 4)) } else { ticks.addRect(CGRect(x: 4, y: v, width: size.width - 4, height: 1)) }
+                if top {
+                    ticks.addRect(CGRect(x: v, y: 4, width: 1, height: size.height - 4))
+                } else {
+                    ticks.addRect(CGRect(x: 4, y: v, width: size.width - 4, height: 1))
+                }
                 let label = ctx.resolve(Text("\(Int(value))").font(.system(size: 10)).monospacedDigit().foregroundStyle(Hero.muted))
                 if top {
                     ctx.draw(label, at: CGPoint(x: v + 3, y: 2), anchor: .topLeading)
@@ -171,7 +188,9 @@ struct CanvasRulers: View {
             ctx.fill(ticks, with: .color(Hero.muted.opacity(0.6)))
             if let cursor {
                 let v = viewport.toView(cursor)
-                ctx.fill(Path(top ? CGRect(x: v.x, y: 0, width: 1, height: size.height) : CGRect(x: 0, y: v.y, width: size.width, height: 1)), with: .color(Hero.accent))
+                ctx.fill(
+                    Path(top ? CGRect(x: v.x, y: 0, width: 1, height: size.height) : CGRect(x: 0, y: v.y, width: size.width, height: 1)),
+                    with: .color(Hero.accent))
             }
         }
         .contentShape(.rect)
