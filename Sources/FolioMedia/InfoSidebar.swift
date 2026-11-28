@@ -152,6 +152,9 @@ struct InfoSidebar: View {
                 }
                 .disabled(controller.job != nil)
             }
+            Button("Edit in Timeline", systemImage: "film.stack") { controller.editInTimeline() }
+                .buttonStyle(.hero(.secondary, size: .sm, fullWidth: true))
+                .help("Open in a new video project, with the selection as the clip ⌥⌘E")
         }
     }
 }

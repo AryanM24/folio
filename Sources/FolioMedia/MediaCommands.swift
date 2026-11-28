@@ -40,6 +40,8 @@ public struct MediaCommands: Commands {
             ForEach(MediaEdits.speeds, id: \.self) { Text(InfoFormat.speed($0)).tag($0) }
         }
         Divider()
+        Button("Edit in Timeline") { controller?.editInTimeline() }
+            .keyboardShortcut("e", modifiers: [.command, .option])
         Button("Export…") { controller?.export() }
             .keyboardShortcut("e", modifiers: [.command, .shift])
         Button("Save Current Frame…") { controller?.saveFrame() }
