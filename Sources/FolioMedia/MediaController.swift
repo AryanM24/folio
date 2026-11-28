@@ -49,7 +49,8 @@ final class MediaController {
         self.url = url
         player = AVPlayer(url: url)
         VideoConverter.registerDecoders()  // VP9 in MP4/MOV
-        midi = ["mid", "midi", "smf"].contains(url.pathExtension.lowercased()) ? try? AVMIDIPlayer(contentsOf: url, soundBankURL: nil) : nil
+        midi =
+            ["mid", "midi", "smf"].contains(url.pathExtension.lowercased()) ? try? AVMIDIPlayer(contentsOf: url, soundBankURL: nil) : nil
         let type = UTType(filenameExtension: url.pathExtension)
         isAudioOnly = type.map { $0.conforms(to: .audio) && !$0.conforms(to: .movie) } ?? false
         if isAudioOnly {
@@ -234,7 +235,11 @@ final class MediaController {
             open.directoryURL = url.deletingLastPathComponent()
             open.message = burnIn ? "Choose the subtitles to draw into the picture." : "Choose the subtitles to add as a track."
             let picked: NSApplication.ModalResponse
-            if let window = playerView?.window ?? NSApp.keyWindow { picked = await open.beginSheetModal(for: window) } else { picked = open.runModal() }
+            if let window = playerView?.window ?? NSApp.keyWindow {
+                picked = await open.beginSheetModal(for: window)
+            } else {
+                picked = open.runModal()
+            }
             guard picked == .OK, let subtitles = open.url else { return }
             let mp4 = ["mp4", "m4v"].contains(url.pathExtension.lowercased())
             let fileType: AVFileType = mp4 ? .mp4 : .mov

@@ -131,7 +131,8 @@ public nonisolated enum DocumentCodec {
         }
         for range in ranges.reversed() where range.length > 0 {
             let style = text.attribute(.paragraphStyle, at: range.location, effectiveRange: nil) as? NSParagraphStyle
-            let n = ListFormatting.markerLength(in: text.string as NSString, at: range.location, isList: !(style?.textLists.isEmpty ?? true))
+            let n = ListFormatting.markerLength(
+                in: text.string as NSString, at: range.location, isList: !(style?.textLists.isEmpty ?? true))
             if n > 0 { text.deleteCharacters(in: NSRange(location: range.location, length: n)) }
         }
     }

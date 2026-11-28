@@ -42,7 +42,8 @@ public nonisolated enum VideoConverter: FamilyConverter {
                     : "Remuxes without re-encoding when the codecs fit; otherwise re-encodes to HEVC.")
         }
         let subtitles = [Format.srt, .vtt].map {
-            Target(to: $0, fidelity: .lossless, losslessAvailable: true, drops: ["video", "audio"], notes: "The first subtitle track's text.")
+            Target(
+                to: $0, fidelity: .lossless, losslessAvailable: true, drops: ["video", "audio"], notes: "The first subtitle track's text.")
         }
         return (writable.contains(source) ? [compress] : []) + remux + [
             Target(
@@ -387,7 +388,9 @@ public nonisolated enum VideoConverter: FamilyConverter {
         }
         var videoSettings: [String: Any] = [AVVideoCodecKey: codec, AVVideoWidthKey: width, AVVideoHeightKey: height]
         if codec != .proRes422 { videoSettings[AVVideoCompressionPropertiesKey] = properties }
-        guard let accepted = VideoSettings.fitted(videoSettings, writer: writer, fallbackBitRate: Int(Double(width * height) * fps * (small ? 0.06 : 0.1)))
+        guard
+            let accepted = VideoSettings.fitted(
+                videoSettings, writer: writer, fallbackBitRate: Int(Double(width * height) * fps * (small ? 0.06 : 0.1)))
         else {
             throw ConvertError(.unsupportedPair, "This Mac can't encode \(codecLabel) at \(width)×\(height).")
         }
@@ -472,7 +475,8 @@ public nonisolated enum VideoConverter: FamilyConverter {
         }
 
         var details: [String: JSONValue] = [
-            "video_codec": .string(codecLabel), "width": .int(Int64(width)), "height": .int(Int64(height)), "fps": .double((fps * 100).rounded() / 100),
+            "video_codec": .string(codecLabel), "width": .int(Int64(width)), "height": .int(Int64(height)),
+            "fps": .double((fps * 100).rounded() / 100),
             "hardware": true, "frames": .int(Int64(frames)),
             "estimated_s": .double((estimatedSeconds(duration: duration, fps: fps, width: width, height: height) * 10).rounded() / 10),
         ]

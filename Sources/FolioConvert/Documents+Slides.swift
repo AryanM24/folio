@@ -28,7 +28,8 @@ nonisolated enum SlidesConverter: FamilyConverter {
             let slides = try deck(DocumentFamilyConverter.readInput(job.input))
             let text = render(slides, markdown: job.target == .md)
             try Data(text.utf8).write(to: job.output)
-            let verification = job.verify
+            let verification =
+                job.verify
                 ? DocumentFamilyConverter.compare(text, DocumentFamilyConverter.decode(try Data(contentsOf: job.output))) : nil
             return Outcome(
                 fidelity: .contentOnly, method: "extract", details: ["slides": .int(Int64(slides.count))],

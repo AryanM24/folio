@@ -27,7 +27,8 @@ nonisolated enum CapturePermission {
     /// `pane` is the name of the list in System Settings › Privacy & Security.
     static func denied(_ pane: String) -> FolioError {
         let thing = pane == "Microphone" ? "the microphone" : pane == "Camera" ? "the camera" : "the screen"
-        return FolioError("Folio isn’t allowed to use \(thing). Turn on Folio in System Settings › Privacy & Security › \(pane), then try again.")
+        return FolioError(
+            "Folio isn’t allowed to use \(thing). Turn on Folio in System Settings › Privacy & Security › \(pane), then try again.")
     }
 }
 
@@ -76,7 +77,8 @@ final class VoiceOverRecorder: Recorder {
         let input = engine.inputNode
         let format = input.outputFormat(forBus: 0)
         guard format.sampleRate > 0, format.channelCount > 0 else { throw FolioError("There’s no microphone to record from.") }
-        let file = try AVAudioFile(forWriting: url, settings: format.settings, commonFormat: format.commonFormat, interleaved: format.isInterleaved)
+        let file = try AVAudioFile(
+            forWriting: url, settings: format.settings, commonFormat: format.commonFormat, interleaved: format.isInterleaved)
         self.file = file
         input.installTap(onBus: 0, bufferSize: 2048, format: format, block: Self.tap(writing: file, level: onLevel))
         let engine = UncheckedSendable(engine)
@@ -153,7 +155,9 @@ final class CameraRecorder: Recorder {
 
 nonisolated private final class MovieDelegate: NSObject, AVCaptureFileOutputRecordingDelegate, @unchecked Sendable {
     let done = OneShot()
-    func fileOutput(_ output: AVCaptureFileOutput, didFinishRecordingTo url: URL, from connections: [AVCaptureConnection], error: (any Error)?) {
+    func fileOutput(
+        _ output: AVCaptureFileOutput, didFinishRecordingTo url: URL, from connections: [AVCaptureConnection], error: (any Error)?
+    ) {
         // A stop can report an error even though the file finished fine.
         let finished = (error as NSError?)?.userInfo[AVErrorRecordingSuccessfullyFinishedKey] as? Bool ?? (error == nil)
         done.resolve(finished ? .success(()) : .failure(error ?? FolioError("The camera recording didn’t finish.")))

@@ -233,9 +233,12 @@ public nonisolated enum CompositionEncoder {
                     AVVideoYCbCrMatrixKey: AVVideoYCbCrMatrix_ITU_R_2020,
                 ]
             }
-            guard let accepted = VideoSettings.fitted(output, writer: writer, fallbackBitRate: Int(size.width * size.height * fps * 0.1 * max(0.4, video.quality)))
+            guard
+                let accepted = VideoSettings.fitted(
+                    output, writer: writer, fallbackBitRate: Int(size.width * size.height * fps * 0.1 * max(0.4, video.quality)))
             else {
-                throw ConvertError(.unsupportedPair, "This Mac can't encode \(video.codec.rawValue) at \(Int(size.width))×\(Int(size.height)).")
+                throw ConvertError(
+                    .unsupportedPair, "This Mac can't encode \(video.codec.rawValue) at \(Int(size.width))×\(Int(size.height)).")
             }
             output = accepted
             let input = AVAssetWriterInput(mediaType: .video, outputSettings: output)

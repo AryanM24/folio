@@ -51,9 +51,13 @@ nonisolated struct CubeLUT: Equatable, Sendable {
                 values += [r, g, b]
             }
         }
-        guard zip(domainMin, domainMax).allSatisfy({ $0 < $1 }) else { throw FolioError("This LUT's DOMAIN_MIN isn't below its DOMAIN_MAX.") }
+        guard zip(domainMin, domainMax).allSatisfy({ $0 < $1 }) else {
+            throw FolioError("This LUT's DOMAIN_MIN isn't below its DOMAIN_MAX.")
+        }
         if let n = size3D {
-            guard (2...Self.maxSize).contains(n) else { throw FolioError("Folio reads LUTs of 2 to \(Self.maxSize) points per axis; this one has \(n).") }
+            guard (2...Self.maxSize).contains(n) else {
+                throw FolioError("Folio reads LUTs of 2 to \(Self.maxSize) points per axis; this one has \(n).")
+            }
             guard values.count == n * n * n * 3 else { throw Self.wrongCount(values.count / 3, n * n * n) }
             size = n
             var rgba = [Float](repeating: 1, count: n * n * n * 4)

@@ -1,4 +1,4 @@
-public import Foundation
+import Foundation
 
 /// Counts shown in the status bar. Computed off the main thread from a plain `String`
 /// so a 300-page document never stalls typing.

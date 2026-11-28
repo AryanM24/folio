@@ -129,7 +129,8 @@ struct LayerInspector: View {
                 }
                 HeroTabs(
                     TextSpec.Alignment.allCases.map { ($0, $0.rawValue.capitalized, nil) },
-                    selection: Binding(get: { spec.alignment }, set: { a in model.updateLayer(layer.id, "Align Text") { $0.textAlignment = a } }))
+                    selection: Binding(
+                        get: { spec.alignment }, set: { a in model.updateLayer(layer.id, "Align Text") { $0.textAlignment = a } }))
             }
         case .shape(let spec):
             InspectorSection("Shape") {
@@ -190,10 +191,18 @@ struct LayerInspector: View {
     @ViewBuilder private func mask(_ layer: Layer) -> some View {
         InspectorSection("Mask") {
             if let mask = layer.mask {
-                Toggle("Enabled", isOn: Binding(get: { mask.isEnabled }, set: { on in model.updateLayer(layer.id, "Mask Enabled") { $0.mask?.isEnabled = on } }))
-                    .toggleStyle(.hero)
-                Toggle("Inverted", isOn: Binding(get: { mask.inverted }, set: { on in model.updateLayer(layer.id, "Invert Mask") { $0.mask?.inverted = on } }))
-                    .toggleStyle(.hero)
+                Toggle(
+                    "Enabled",
+                    isOn: Binding(
+                        get: { mask.isEnabled }, set: { on in model.updateLayer(layer.id, "Mask Enabled") { $0.mask?.isEnabled = on } })
+                )
+                .toggleStyle(.hero)
+                Toggle(
+                    "Inverted",
+                    isOn: Binding(
+                        get: { mask.inverted }, set: { on in model.updateLayer(layer.id, "Invert Mask") { $0.mask?.inverted = on } })
+                )
+                .toggleStyle(.hero)
                 slider("Feather", layer, \.maskFeather, 0...250, { "\(Int($0)) px" })
                 slider("Density", layer, \.maskDensity, 0...1, percent)
                 Button("Remove mask", systemImage: "trash") { model.updateLayer(layer.id, "Remove Mask") { $0.mask = nil } }
@@ -312,11 +321,29 @@ struct BlendModeItems: View {
 nonisolated extension Layer {
     var textSize: Double {
         get { if case .text(let s) = content { s.runs.first?.size ?? 48 } else { 0 } }
-        set { if case .text(var s) = content { s.runs = s.runs.map { var r = $0; r.size = newValue; return r }; content = .text(s) } }
+        set {
+            if case .text(var s) = content {
+                s.runs = s.runs.map {
+                    var r = $0; r.size = newValue; return r
+                }; content = .text(s)
+            }
+        }
     }
     var textColor: RGBA {
-        get { if case .text(let s) = content { s.runs.first?.color ?? RGBA(red: 0, green: 0, blue: 0) } else { RGBA(red: 0, green: 0, blue: 0) } }
-        set { if case .text(var s) = content { s.runs = s.runs.map { var r = $0; r.color = newValue; return r }; content = .text(s) } }
+        get {
+            if case .text(let s) = content {
+                s.runs.first?.color ?? RGBA(red: 0, green: 0, blue: 0)
+            } else {
+                RGBA(red: 0, green: 0, blue: 0)
+            }
+        }
+        set {
+            if case .text(var s) = content {
+                s.runs = s.runs.map {
+                    var r = $0; r.color = newValue; return r
+                }; content = .text(s)
+            }
+        }
     }
     var textAlignment: TextSpec.Alignment {
         get { if case .text(let s) = content { s.alignment } else { .left } }
@@ -327,8 +354,12 @@ nonisolated extension Layer {
         set { if case .shape(var s) = content { s.fill = .solid(newValue); content = .shape(s) } }
     }
     var shapeStroke: RGBA {
-        get { if case .shape(let s) = content { s.stroke?.color ?? RGBA(red: 0, green: 0, blue: 0) } else { RGBA(red: 0, green: 0, blue: 0) } }
-        set { if case .shape(var s) = content { s.stroke = s.stroke ?? StrokeSpec(width: 0); s.stroke?.color = newValue; content = .shape(s) } }
+        get {
+            if case .shape(let s) = content { s.stroke?.color ?? RGBA(red: 0, green: 0, blue: 0) } else { RGBA(red: 0, green: 0, blue: 0) }
+        }
+        set {
+            if case .shape(var s) = content { s.stroke = s.stroke ?? StrokeSpec(width: 0); s.stroke?.color = newValue; content = .shape(s) }
+        }
     }
     var strokeWidth: Double {
         get { if case .shape(let s) = content { s.stroke?.width ?? 0 } else { 0 } }

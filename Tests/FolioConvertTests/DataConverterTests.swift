@@ -113,7 +113,8 @@ struct DataConverterTests {
 
         let fromJSON = await convert(try output(jsonResult), to: .plist, into: folder.appending(path: "back"))
         #expect(fromJSON.status == .ok, "\(String(describing: fromJSON.error))")
-        let back = try PropertyListSerialization.propertyList(from: try Data(contentsOf: try output(fromJSON)), format: nil) as? [String: Any]
+        let back =
+            try PropertyListSerialization.propertyList(from: try Data(contentsOf: try output(fromJSON)), format: nil) as? [String: Any]
         #expect(back?["Count"] as? Int == 3 && back?["Ratio"] as? Double == 1.5 && back?["On"] as? Bool == true)
     }
 
@@ -121,7 +122,9 @@ struct DataConverterTests {
     func xml() async throws {
         let folder = try scratchFolder()
         let input = folder.appending(path: "feed.xml")
-        try write("<feed version=\"2\">\n        <item id=\"1\">One</item>\n        <item id=\"2\">Two</item>\n        <title>News</title>\n</feed>\n", to: input)
+        try write(
+            "<feed version=\"2\">\n        <item id=\"1\">One</item>\n        <item id=\"2\">Two</item>\n        <title>News</title>\n</feed>\n",
+            to: input)
         let result = await convert(input, to: .json, into: folder)
         #expect(result.status == .ok, "\(String(describing: result.error))")
         #expect(

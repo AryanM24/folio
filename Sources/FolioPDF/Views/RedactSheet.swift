@@ -65,8 +65,10 @@ struct RedactSheet: View {
         if matches.isEmpty {
             Text("Nothing matched.").font(.system(size: 13)).foregroundStyle(Hero.muted)
         } else {
-            Text("\(matches.count) match\(matches.count == 1 ? "" : "es") on \(Set(matches.map(\.page)).count) page\(Set(matches.map(\.page)).count == 1 ? "" : "s")")
-                .font(.system(size: 13, weight: .medium))
+            Text(
+                "\(matches.count) match\(matches.count == 1 ? "" : "es") on \(Set(matches.map(\.page)).count) page\(Set(matches.map(\.page)).count == 1 ? "" : "s")"
+            )
+            .font(.system(size: 13, weight: .medium))
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 2) {
                     ForEach(matches) { match in row(match) }

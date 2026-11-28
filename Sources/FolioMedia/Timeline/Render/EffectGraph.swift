@@ -115,7 +115,8 @@ nonisolated enum EffectGraph {
                 parameters: [
                     "inputRVector": CIVector(x: s[0], y: 0, z: 0, w: 0), "inputGVector": CIVector(x: 0, y: s[1], z: 0, w: 0),
                     "inputBVector": CIVector(x: 0, y: 0, z: s[2], w: 0),
-                    "inputBiasVector": CIVector(x: -lut.domainMin[0] * s[0], y: -lut.domainMin[1] * s[1], z: -lut.domainMin[2] * s[2], w: 0),
+                    "inputBiasVector": CIVector(
+                        x: -lut.domainMin[0] * s[0], y: -lut.domainMin[1] * s[1], z: -lut.domainMin[2] * s[2], w: 0),
                 ]
             ).applyingFilter("CIColorClamp")
         }
@@ -217,7 +218,8 @@ nonisolated enum EffectGraph {
                 patch = image.clampedToExtent().applyingFilter(
                     "CIPixellate",
                     parameters: [
-                        kCIInputScaleKey: max(2, region.amount * 0.08 * extent.height), kCIInputCenterKey: CIVector(x: rect.minX, y: rect.minY),
+                        kCIInputScaleKey: max(2, region.amount * 0.08 * extent.height),
+                        kCIInputCenterKey: CIVector(x: rect.minX, y: rect.minY),
                     ])
             case .fill: patch = CIImage(color: region.fill.ciColor)
             }

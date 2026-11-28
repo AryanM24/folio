@@ -152,7 +152,8 @@ nonisolated class Compositor: NSObject, AVVideoCompositing, @unchecked Sendable 
             let fill = max(size.width / b.width, size.height / b.height)
             let behind = backdropSource.transformed(
                 by: CGAffineTransform(scaleX: fill, y: fill)
-                    .concatenating(CGAffineTransform(translationX: (size.width - b.width * fill) / 2, y: (size.height - b.height * fill) / 2)))
+                    .concatenating(
+                        CGAffineTransform(translationX: (size.width - b.width * fill) / 2, y: (size.height - b.height * fill) / 2)))
             image = image.composited(over: behind.clampedToExtent().applyingGaussianBlur(sigma: radius * size.height).cropped(to: canvas))
         }
 
@@ -197,7 +198,8 @@ nonisolated class Compositor: NSObject, AVVideoCompositing, @unchecked Sendable 
                 .transformed(by: CGAffineTransform(translationX: e.midX, y: e.midY))
         }
         guard let shape else { return image }
-        return image.applyingFilter("CIBlendWithMask", parameters: [kCIInputBackgroundImageKey: CIImage.empty(), kCIInputMaskImageKey: shape])
+        return image.applyingFilter(
+            "CIBlendWithMask", parameters: [kCIInputBackgroundImageKey: CIImage.empty(), kCIInputMaskImageKey: shape])
     }
 }
 
