@@ -133,7 +133,7 @@ nonisolated enum OggOpus {
 
     private static func property<T>(_ file: AudioFileID, _ id: AudioFilePropertyID, _ value: inout T) throws {
         var size = UInt32(MemoryLayout<T>.size)
-        let status = AudioFileGetProperty(file, id, &size, &value)
+        let status = withUnsafeMutablePointer(to: &value) { AudioFileGetProperty(file, id, &size, $0) }
         guard status == noErr else { throw ConvertError(.internal, "Couldn't read the Opus packet table (\(status)).") }
     }
 }
