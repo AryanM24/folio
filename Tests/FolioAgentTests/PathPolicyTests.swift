@@ -63,6 +63,13 @@ struct PathPolicyTests {
         #expect(denied(policy, "~/.ssh/id_rsa"))
         #expect(denied(policy, home.path + "/.SSH/id_rsa"))  // case-insensitive volumes
         #expect(denied(policy, "~/.aws/credentials"))
+        for file in [
+            ".netrc", ".git-credentials", ".npmrc", ".pypirc", ".docker/config.json", ".kube/config", ".zsh_history",
+            ".bash_history", ".config/gh/hosts.yml", ".gnupg/secring.gpg",
+        ] {
+            #expect(denied(policy, "~/" + file), "\(file)")
+        }
+        #expect(!denied(policy, "~/.netrc-notes.txt"))
         #expect(denied(policy, "~/Library/Preferences/x.plist"))
         #expect(denied(policy, "~/Library/LaunchAgents/evil.plist", .write))
         #expect(!denied(policy, "~/Library/Mobile Documents/com~apple~CloudDocs/report.docx"))
