@@ -42,6 +42,29 @@ struct PDFToolAgentTests {
         #expect(schema["properties"]?["password"] == nil)
     }
 
+    @Test func redactDryRunPreviewsWithoutWriting() async throws {
+        let folder = try makeTempFolder()
+        let input = try Self.pdf(["Contact bob@example.org", "Nothing here"], in: folder, name: "memo")
+        let preview = await Agent.run(
+            tool: "pdf.redact", paths: [input.path], options: ["patterns": "email"], dryRun: true, context: context(folder))
+        let result = try #require(preview.structured["results"]?.array?.first)
+        #expect(result["status"] == "planned")
+        #expect(result["details"]?["report"]?["count"] == .int(1))
+        #expect(result["details"]?["report"]?["matches"]?.array?.first?["text"] == "bob@example.org")
+        let files = try FileManager.default.contentsOfDirectory(atPath: folder.path)
+        #expect(files == ["memo.pdf"])
+
+        let applied = await Agent.run(
+            tool: "pdf.redact", paths: [input.path], options: ["patterns": "email", "searchable": "no"], context: context(folder))
+        let path = try #require(output(applied))
+        let redacted = try #require(PDFDocument(url: URL(fileURLWithPath: path)))
+        #expect(redacted.page(at: 0)?.string?.contains("bob@example.org") != true)
+
+        let bad = await Agent.run(
+            tool: "pdf.redact", paths: [input.path], options: ["patterns": "horoscope"], dryRun: true, context: context(folder))
+        #expect(bad.isError)
+    }
+
     @Test func protectThenUnlockWithEnvironmentPassword() async throws {
         let folder = try makeTempFolder()
         let input = try Self.pdf(["Quarterly numbers"], in: folder, name: "report")

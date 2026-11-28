@@ -14,6 +14,34 @@ extension PDFEditorModel {
         replace([(old: page, new: redacted)], name: "Redact")
     }
 
+    /// Every match for `kinds` and `regex`, found off the main thread, for the review list.
+    func findRedactions(kinds: Set<RedactionFinder.Kind>, regex: String) async throws -> [RedactionFinder.Match] {
+        let access = document.access
+        return try await Background.run { try access.withLock { try RedactionFinder.find(in: $0, kinds: kinds, regex: regex) } }
+    }
+
+    /// Redacts the reviewed matches: each page they touch is rebuilt once, as one undo step.
+    func applyRedactions(_ matches: [RedactionFinder.Match]) async {
+        guard !matches.isEmpty, busyMessage == nil else { return }
+        busyMessage = "Redacting…"
+        defer { busyMessage = nil }
+        let access = document.access
+        do {
+            let pages = try await Background.run {
+                try access.withLock { pdf in
+                    Unchecked(
+                        value: try RedactionFinder.redactedPages(pdf, matches: matches).compactMap { index, new in
+                            pdf.page(at: index).map { (old: $0, new: new) }
+                        })
+                }
+            }.value
+            replace(pages, name: "Redact")
+            log.info("Redacted \(matches.count) matches on \(pages.count) pages")
+        } catch {
+            show(error, title: "Redaction failed")
+        }
+    }
+
     /// Recognises text on the target pages (sidebar selection or current page).
     func recognizeTextOnSelectedPages() async {
         await recognizeText(on: targetPages.compactMap { pdf.page(at: $0) }, skipPagesWithText: false)
