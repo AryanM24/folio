@@ -4,12 +4,10 @@ import Foundation
 
 /// JSON as a sheet: an array of flat objects (the keys are the header row) or an array of arrays.
 ///
-/// A small parser of its own because `JSONSerialization` forgets key order, and the key
-/// order is the column order.
+/// Parsed with `DataTools` because `JSONSerialization` forgets key order, and the key order is the column order.
+/// JSON Lines (one value per line) reads the same way.
 nonisolated enum JSONSheet {
-    indirect enum Value {
-        case string(String), number(String), bool(Bool), null, array([Value]), object([(String, Value)])
-    }
+    typealias Value = DataTools.Value
 
     // MARK: Writing
 
@@ -36,6 +34,13 @@ nonisolated enum JSONSheet {
         return ((try? JSONTools.format(minified)) ?? minified) + "\n"
     }
 
+    /// JSON Lines: one object per row, keyed by the first row.
+    static func jsonl(_ rows: [[CellValue]]) -> String {
+        let pretty = json(rows)
+        guard case .array(let objects)? = try? DataTools.parseJSON(Data(pretty.utf8)) else { return "" }
+        return objects.map { DataTools.json($0, pretty: false) + "\n" }.joined()
+    }
+
     static func scalar(_ value: CellValue) -> String {
         switch value {
         case .empty: "null"
@@ -46,41 +51,33 @@ nonisolated enum JSONSheet {
         }
     }
 
-    static func quote(_ s: String) -> String {
-        var out = "\""
-        for scalar in s.unicodeScalars {
-            switch scalar {
-            case "\"": out += "\\\""
-            case "\\": out += "\\\\"
-            case "\n": out += "\\n"
-            case "\r": out += "\\r"
-            case "\t": out += "\\t"
-            case _ where scalar.value < 0x20: out += String(format: "\\u%04x", scalar.value)
-            default: out.unicodeScalars.append(scalar)
-            }
-        }
-        return out + "\""
-    }
-
-    static func text(_ value: Value) -> String {
-        switch value {
-        case .string(let s): quote(s)
-        case .number(let n): n
-        case .bool(let b): b ? "true" : "false"
-        case .null: "null"
-        case .array(let a): "[" + a.map(text).joined(separator: ",") + "]"
-        case .object(let o): "{" + o.map { quote($0.0) + ":" + text($0.1) }.joined(separator: ",") + "}"
-        }
-    }
+    static func quote(_ s: String) -> String { DataTools.quote(s) }
 
     // MARK: Reading
 
     static func workbook(from data: Data) throws -> Workbook {
-        var parser = Parser(bytes: Array(data))
-        let root = try parser.document()
+        let root: Value
+        do { root = try DataTools.parseJSON(data) } catch { throw ConvertError(.corruptInput, error.message) }
         guard case .array(let items) = root else {
             throw ConvertError(.corruptInput, "Folio reads JSON that is an array of objects or an array of arrays.")
         }
+        return try workbook(items: items)
+    }
+
+    /// JSON Lines: one object (or array) per line; blank lines are skipped.
+    static func workbook(lines data: Data) throws -> Workbook {
+        var items: [Value] = []
+        for (n, line) in data.split(separator: 0x0A, omittingEmptySubsequences: false).enumerated() {
+            let trimmed = line.drop { $0 == 0x20 || $0 == 0x09 || $0 == 0x0D || $0 == 0xEF || $0 == 0xBB || $0 == 0xBF }
+            guard !trimmed.allSatisfy({ $0 == 0x20 || $0 == 0x09 || $0 == 0x0D }) else { continue }
+            do { items.append(try DataTools.parseJSON(Data(trimmed))) } catch {
+                throw ConvertError(.corruptInput, "Line \(n + 1) isn't JSON: \(error.message)")
+            }
+        }
+        return try workbook(items: items)
+    }
+
+    static func workbook(items: [Value]) throws -> Workbook {
         var cells: [CellRef: String] = [:]
         if items.allSatisfy({ if case .object = $0 { true } else { false } }) {
             var columns: [String: Int] = [:]
@@ -122,125 +119,7 @@ nonisolated enum JSONSheet {
         case .string(let s):
             if s.hasPrefix("=") || s.hasPrefix("'") || CellValue.literal(s) != .text(s) { return "'" + s }
             return s
-        case .array, .object: return "'" + text(value)  // nested values are kept as their JSON text
-        }
-    }
-
-    struct Parser {
-        let bytes: [UInt8]
-        var i = 0
-
-        init(bytes: [UInt8]) {
-            self.bytes = bytes
-            // Skip a UTF-8 byte order mark.
-            if bytes.starts(with: [0xEF, 0xBB, 0xBF]) { i = 3 }
-        }
-
-        mutating func document() throws -> Value {
-            let value = try parse()
-            skip()
-            guard i == bytes.count else { throw fail("unexpected text after the JSON value") }
-            return value
-        }
-
-        func fail(_ message: String) -> ConvertError { ConvertError(.corruptInput, "This JSON can't be read at byte \(i): \(message).") }
-
-        mutating func skip() { while i < bytes.count, [0x20, 0x09, 0x0A, 0x0D].contains(bytes[i]) { i += 1 } }
-
-        mutating func parse() throws -> Value {
-            skip()
-            guard i < bytes.count else { throw fail("it ends too early") }
-            switch bytes[i] {
-            case UInt8(ascii: "{"):
-                i += 1
-                var pairs: [(String, Value)] = []
-                skip()
-                if i < bytes.count, bytes[i] == UInt8(ascii: "}") { i += 1; return .object(pairs) }
-                while true {
-                    skip()
-                    guard i < bytes.count, bytes[i] == UInt8(ascii: "\"") else { throw fail("expected a key") }
-                    let key = try string()
-                    skip()
-                    guard i < bytes.count, bytes[i] == UInt8(ascii: ":") else { throw fail("expected ':'") }
-                    i += 1
-                    pairs.append((key, try parse()))
-                    skip()
-                    guard i < bytes.count else { throw fail("an object isn't closed") }
-                    if bytes[i] == UInt8(ascii: ",") { i += 1; continue }
-                    if bytes[i] == UInt8(ascii: "}") { i += 1; return .object(pairs) }
-                    throw fail("expected ',' or '}'")
-                }
-            case UInt8(ascii: "["):
-                i += 1
-                var items: [Value] = []
-                skip()
-                if i < bytes.count, bytes[i] == UInt8(ascii: "]") { i += 1; return .array(items) }
-                while true {
-                    items.append(try parse())
-                    skip()
-                    guard i < bytes.count else { throw fail("an array isn't closed") }
-                    if bytes[i] == UInt8(ascii: ",") { i += 1; continue }
-                    if bytes[i] == UInt8(ascii: "]") { i += 1; return .array(items) }
-                    throw fail("expected ',' or ']'")
-                }
-            case UInt8(ascii: "\""): return .string(try string())
-            case UInt8(ascii: "t"): try word("true"); return .bool(true)
-            case UInt8(ascii: "f"): try word("false"); return .bool(false)
-            case UInt8(ascii: "n"): try word("null"); return .null
-            default:
-                let start = i
-                while i < bytes.count, "+-.0123456789eE".utf8.contains(bytes[i]) { i += 1 }
-                let raw = String(decoding: bytes[start..<i], as: UTF8.self)
-                guard !raw.isEmpty, Double(raw) != nil else { throw fail("unexpected character") }
-                return .number(raw)
-            }
-        }
-
-        mutating func word(_ w: String) throws {
-            let u = Array(w.utf8)
-            guard bytes.count - i >= u.count, Array(bytes[i..<i + u.count]) == u else { throw fail("unexpected character") }
-            i += u.count
-        }
-
-        mutating func string() throws -> String {
-            i += 1  // opening quote
-            var out: [UInt8] = []
-            while i < bytes.count {
-                let b = bytes[i]
-                i += 1
-                if b == UInt8(ascii: "\"") { return String(decoding: out, as: UTF8.self) }
-                guard b == UInt8(ascii: "\\") else { out.append(b); continue }
-                guard i < bytes.count else { break }
-                let e = bytes[i]
-                i += 1
-                switch e {
-                case UInt8(ascii: "n"): out.append(0x0A)
-                case UInt8(ascii: "t"): out.append(0x09)
-                case UInt8(ascii: "r"): out.append(0x0D)
-                case UInt8(ascii: "b"): out.append(0x08)
-                case UInt8(ascii: "f"): out.append(0x0C)
-                case UInt8(ascii: "u"):
-                    var code = try hex4()
-                    if (0xD800..<0xDC00).contains(code), bytes.count - i >= 6, bytes[i] == UInt8(ascii: "\\"),
-                        bytes[i + 1] == UInt8(ascii: "u")
-                    {
-                        i += 2
-                        let low = try hex4()
-                        code = 0x10000 + ((code - 0xD800) << 10) + (low - 0xDC00)
-                    }
-                    out += Array(String(Unicode.Scalar(code).map(Character.init) ?? "\u{FFFD}").utf8)
-                default: out.append(e)  // \" \\ \/
-                }
-            }
-            throw fail("a string isn't closed")
-        }
-
-        mutating func hex4() throws -> UInt32 {
-            guard bytes.count - i >= 4, let n = UInt32(String(decoding: bytes[i..<i + 4], as: UTF8.self), radix: 16) else {
-                throw fail("bad \\u escape")
-            }
-            i += 4
-            return n
+        case .array, .object: return "'" + DataTools.json(value, pretty: false)  // nested values are kept as their JSON text
         }
     }
 }

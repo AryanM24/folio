@@ -184,6 +184,7 @@ private nonisolated final class StyleTableParser: NSObject, XMLParserDelegate {
         let delegate = StyleTableParser()
         let parser = XMLParser(data: data)
         parser.delegate = delegate
+        parser.shouldResolveExternalEntities = false
         parser.parse()
         return (delegate.defaults, delegate.styles)
     }
@@ -241,6 +242,7 @@ private nonisolated final class ParagraphParser: NSObject, XMLParserDelegate {
         let delegate = ParagraphParser()
         let parser = XMLParser(data: data)
         parser.delegate = delegate
+        parser.shouldResolveExternalEntities = false
         parser.parse()
         return delegate.result
     }
@@ -294,6 +296,7 @@ private nonisolated final class NumberingParser: NSObject, XMLParserDelegate {
         let delegate = NumberingParser()
         let parser = XMLParser(data: data)
         parser.delegate = delegate
+        parser.shouldResolveExternalEntities = false
         parser.parse()
         return delegate.nums.compactMapValues { delegate.abstract[$0] }
     }
@@ -339,6 +342,7 @@ private nonisolated final class RelationshipParser: NSObject, XMLParserDelegate 
         let delegate = RelationshipParser()
         let parser = XMLParser(data: data)
         parser.delegate = delegate
+        parser.shouldResolveExternalEntities = false
         parser.parse()
         return delegate.targets
     }
