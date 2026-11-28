@@ -44,10 +44,12 @@ struct AutomationsView: View {
                 Text(error).font(.system(size: 12)).foregroundStyle(Hero.dangerSoftForeground)
             }
             if automation.rules.isEmpty {
-                Text("When a file lands in a folder you choose and matches your conditions, Folio runs a tool on it, moves it, tags it or moves it to the Trash.")
-                    .font(.system(size: 13))
-                    .foregroundStyle(Hero.muted)
-                    .fixedSize(horizontal: false, vertical: true)
+                Text(
+                    "When a file lands in a folder you choose and matches your conditions, Folio runs a tool on it, moves it, tags it or moves it to the Trash."
+                )
+                .font(.system(size: 13))
+                .foregroundStyle(Hero.muted)
+                .fixedSize(horizontal: false, vertical: true)
             }
             ForEach(automation.rules) { rule in
                 HStack(spacing: 12) {
@@ -261,7 +263,8 @@ struct RuleEditor: View {
         section("Watch") {
             HStack(spacing: 8) {
                 Image(systemName: "folder").foregroundStyle(Hero.muted)
-                Text((rule.folder as NSString).abbreviatingWithTildeInPath).font(.system(size: 13)).foregroundStyle(Hero.foreground).lineLimit(1).truncationMode(.middle)
+                Text((rule.folder as NSString).abbreviatingWithTildeInPath).font(.system(size: 13)).foregroundStyle(Hero.foreground)
+                    .lineLimit(1).truncationMode(.middle)
                 Spacer()
                 Button("Change…") {
                     if let url = FolderPicker.choose(message: "Choose the folder this rule watches.") { rule.folder = url.path }

@@ -190,7 +190,8 @@ public nonisolated enum Language: String, CaseIterable, Identifiable, Sendable {
     ]
 
     private static let byFileName: [String: Language] = [
-        "makefile": .makefile, "gnumakefile": .makefile, "dockerfile": .dockerfile, "containerfile": .dockerfile, ".bashrc": .shell, ".zshrc": .shell, ".bash_profile": .shell,
+        "makefile": .makefile, "gnumakefile": .makefile, "dockerfile": .dockerfile, "containerfile": .dockerfile, ".bashrc": .shell,
+        ".zshrc": .shell, ".bash_profile": .shell,
         ".profile": .shell, ".env": .ini, ".gitconfig": .ini, ".editorconfig": .ini,
         "gemfile": .ruby, "rakefile": .ruby, "podfile": .ruby, "package.resolved": .json,
     ]

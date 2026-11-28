@@ -22,7 +22,9 @@ struct RenameTests {
 
     @Test func findAndReplaceRunsFirst() throws {
         #expect(try name(a, RenameRule(find: "holiday ", replace: "")) == "Photo.JPG")
-        #expect(try name(a, RenameRule(template: "{n:2} {name}", find: #"(\w+) (\w+)"#, replace: "$2 $1", regex: true)) == "01 Photo Holiday.JPG")
+        #expect(
+            try name(a, RenameRule(template: "{n:2} {name}", find: #"(\w+) (\w+)"#, replace: "$2 $1", regex: true))
+                == "01 Photo Holiday.JPG")
         #expect(throws: RenameError.self) { try name(a, RenameRule(find: "(", regex: true)) }
     }
 

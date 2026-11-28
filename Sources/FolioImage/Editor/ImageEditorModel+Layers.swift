@@ -35,7 +35,7 @@ extension ImageEditorModel {
         guard let image = CIImage(data: data, options: [.applyOrientationProperty: true]), !image.extent.isEmpty else {
             throw FolioError("Folio couldn't read that image.")
         }
-        let id = try document.assets.put(data)
+        let id = document.assets.put(data)
         let size = image.extent.size, doc = documentRect.size
         let fit = min(1, doc.width / size.width, doc.height / size.height)
         var layer = Layer(name: name, content: .pixels(id))
@@ -294,8 +294,9 @@ extension ImageEditorModel {
         let extent = CGRect(x: area.minX, y: doc.height - area.maxY, width: area.width, height: area.height)
         let format: CIFormat = source.bitsPerComponent > 8 ? .RGBA16 : .RGBA8
         guard let cg = try? RenderPipeline.rasterize(image, extent: extent, format: format, colorSpace: source.colorSpace),
-            let data = try? ImageCodec.encode(cg, as: .png), let id = try? document.assets.put(data)
+            let data = try? ImageCodec.encode(cg, as: .png)
         else { return nil }
+        let id = document.assets.put(data)
         return (id, area)
     }
 
@@ -303,8 +304,9 @@ extension ImageEditorModel {
     private func bake(_ paint: PaintSpec) -> PlacedAsset? {
         guard let image = PaintRenderer.image(paint, assets: document.assets, scale: 1), let space = CGColorSpace(name: CGColorSpace.sRGB),
             let cg = try? RenderPipeline.rasterize(image, extent: image.extent, format: .RGBA8, colorSpace: space),
-            let data = try? ImageCodec.encode(cg, as: .png), let id = try? document.assets.put(data)
+            let data = try? ImageCodec.encode(cg, as: .png)
         else { return nil }
+        let id = document.assets.put(data)
         let e = image.extent
         return PlacedAsset(asset: id, rect: CGRect(x: e.minX, y: -e.maxY, width: e.width, height: e.height))
     }

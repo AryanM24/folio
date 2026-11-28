@@ -105,7 +105,6 @@ private struct MediaScreen: View {
     }
 }
 
-
 /// Play/pause and position for a MIDI file, which AVPlayerView can't play.
 private struct MIDIControls: View {
     let controller: MediaController

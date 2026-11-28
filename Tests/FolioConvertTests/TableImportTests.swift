@@ -23,7 +23,9 @@ struct TableImportTests {
         #expect(sqlite3_exec(db, sql, nil, nil, nil) == SQLITE_OK)
         sqlite3_exec(db, "BEGIN", nil, nil, nil)
         for i in 1...rows {
-            sqlite3_exec(db, "INSERT INTO people (name, score, zip, photo) VALUES ('P\(i)', \(Double(i) * 2.5), '0012\(i % 10)', x'00FF')", nil, nil, nil)
+            sqlite3_exec(
+                db, "INSERT INTO people (name, score, zip, photo) VALUES ('P\(i)', \(Double(i) * 2.5), '0012\(i % 10)', x'00FF')", nil, nil,
+                nil)
         }
         sqlite3_exec(db, "COMMIT", nil, nil, nil)
     }
@@ -223,5 +225,30 @@ struct TableImportTests {
         #expect(SheetConverter.targets(from: .csv).map(\.to).contains(.ics))
         #expect(SheetConverter.targets(from: .gpx).map(\.to).contains(.kml))
         #expect(SheetConverter.targets(from: .json).map(\.to).contains(.toml))
+    }
+
+    @Test("A cell can't add its own iCalendar lines")
+    func icsLineBreaks() {
+        let rows = [["Summary", "Start", "Recurrence"], ["Talk\rLOCATION:evil", "2026-01-05", "FREQ=DAILY\nATTACH:evil"]]
+        let lines = String(decoding: ICSCodec.write(rows), as: UTF8.self).components(separatedBy: "\r\n")
+        #expect(!lines.contains { $0.hasPrefix("LOCATION") || $0.hasPrefix("ATTACH") })
+        #expect(lines.contains("SUMMARY:Talk\\nLOCATION:evil"))
+        #expect(lines.contains("RRULE:FREQ=DAILYATTACH:evil"))
+    }
+
+    @Test("Coordinates must be finite decimal numbers")
+    func geoNumbers() {
+        #expect(GeoTable.number(" 51.5 ") == "51.5")
+        #expect(GeoTable.number("-1e-7") == "-1e-7")
+        for bad in ["nan", "inf", "-infinity", "0x1p3", "north"] { #expect(GeoTable.number(bad) == "", "\(bad)") }
+    }
+
+    @Test("CSV to TSV is lossless; only a workbook loses formulas")
+    func plainTableFidelity() {
+        func target(_ from: Format, _ to: Format) -> Target? { SheetConverter.targets(from: from).first { $0.to == to } }
+        #expect(target(.csv, .tsv)?.fidelity == .lossless)
+        #expect(target(.tsv, .csv)?.fidelity == .lossless)
+        #expect(target(.xlsx, .csv)?.drops == ["formulas", "formatting"])
+        #expect(target(.json, .csv)?.notes == "Numbers and text are no longer told apart.")
     }
 }

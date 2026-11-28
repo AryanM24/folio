@@ -12,7 +12,9 @@ public nonisolated enum SQLiteCodec {
     public enum Failure: Error, LocalizedError {
         case unreadable(String)
         public var errorDescription: String? {
-            switch self { case .unreadable(let why): "This SQLite database can't be read: \(why)" }
+            switch self {
+            case .unreadable(let why): "This SQLite database can't be read: \(why)"
+            }
         }
     }
 
@@ -65,7 +67,9 @@ public nonisolated enum SQLiteCodec {
     static func read(_ db: OpaquePointer) throws(Failure) -> Report {
         sqlite3_exec(db, "PRAGMA trusted_schema = OFF; PRAGMA query_only = ON;", nil, nil, nil)
         var objects: [String] = []
-        try query(db, "SELECT name FROM sqlite_master WHERE type IN ('table', 'view') AND name NOT LIKE 'sqlite_%' ORDER BY type = 'view', rowid") {
+        try query(
+            db, "SELECT name FROM sqlite_master WHERE type IN ('table', 'view') AND name NOT LIKE 'sqlite_%' ORDER BY type = 'view', rowid"
+        ) {
             objects.append(text($0, 0))
         }
         var sheets: [Sheet] = []
@@ -77,7 +81,10 @@ public nonisolated enum SQLiteCodec {
                 let quoted = "\"" + name.replacingOccurrences(of: "\"", with: "\"\"") + "\""
                 try query(db, "SELECT * FROM \(quoted) LIMIT \(rowLimit + 1)") { statement in
                     if rows.isEmpty {
-                        rows.append((0..<sqlite3_column_count(statement)).map { TableSheet.text(String(cString: sqlite3_column_name(statement, $0))) })
+                        rows.append(
+                            (0..<sqlite3_column_count(statement)).map {
+                                TableSheet.text(String(cString: sqlite3_column_name(statement, $0)))
+                            })
                     }
                     rows.append((0..<sqlite3_column_count(statement)).map { cell(statement, $0) })
                 }

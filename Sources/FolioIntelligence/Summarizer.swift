@@ -1,6 +1,7 @@
 public import Foundation
+
 #if canImport(FoundationModels)
-import FoundationModels
+    import FoundationModels
 #endif
 
 /// What Folio read out of a document: a summary, its key points and the facts people look for.
@@ -224,7 +225,8 @@ public nonisolated enum SmartNames {
                 notes = next
             }
             let overview = try await generate(
-                Overview.self, "These are notes on consecutive parts of one document. Describe the whole document.\n\n"
+                Overview.self,
+                "These are notes on consecutive parts of one document. Describe the whole document.\n\n"
                     + notes.joined(separator: "\n"))
             return DocumentSummary(
                 title: overview.title, summary: overview.summary, keyPoints: overview.keyPoints,

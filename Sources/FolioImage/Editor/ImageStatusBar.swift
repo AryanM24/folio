@@ -48,7 +48,8 @@ private struct CursorReadout: View {
                 }
             }
             .accessibilityElement(children: .combine)
-            .accessibilityLabel("Pointer at \(Int(cursor.point.x)), \(Int(cursor.point.y))\(cursor.color.map { ", color \($0.hex)" } ?? "")")
+            .accessibilityLabel(
+                "Pointer at \(Int(cursor.point.x)), \(Int(cursor.point.y))\(cursor.color.map { ", color \($0.hex)" } ?? "")")
         }
     }
 }

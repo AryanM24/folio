@@ -35,7 +35,8 @@ nonisolated enum RecordingFiles {
 
     /// A new file in `folder` (made if needed) that doesn't overwrite an earlier take:
     /// a second take in the same second gets “ 2”.
-    static func newURL(for kind: RecordingKind, at date: Date = .now, in folder: URL = folder, timeZone: TimeZone = .current) throws -> URL {
+    static func newURL(for kind: RecordingKind, at date: Date = .now, in folder: URL = folder, timeZone: TimeZone = .current) throws -> URL
+    {
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         let base = name(for: kind, at: date, timeZone: timeZone)
         var url = folder.appendingPathComponent(base).appendingPathExtension(kind.fileExtension)
@@ -123,7 +124,8 @@ extension Project {
     ///   otherwise inserted into the main storyline like a screen recording.
     /// `trim` is cut from the recording's start (input latency).
     @discardableResult
-    nonisolated mutating func placeRecording(_ source: MediaSource, kind: RecordingKind, at time: Time, trim: Time = .zero) throws -> ClipID {
+    nonisolated mutating func placeRecording(_ source: MediaSource, kind: RecordingKind, at time: Time, trim: Time = .zero) throws -> ClipID
+    {
         sources.append(source)
         let length = source.duration ?? .zero
         let skip = min(max(.zero, trim), max(.zero, length - frameRate.frameDuration))
