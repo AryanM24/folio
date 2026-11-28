@@ -154,7 +154,9 @@ public nonisolated enum ICSCodec {
             if !value(summary).isEmpty { out.append("SUMMARY:" + escape(value(summary))) }
             if !value(location).isEmpty { out.append("LOCATION:" + escape(value(location))) }
             if !value(description).isEmpty { out.append("DESCRIPTION:" + escape(value(description))) }
-            if !value(rrule).isEmpty { out.append("RRULE:" + value(rrule).replacingOccurrences(of: "RRULE:", with: "")) }
+            // Unescaped, so line breaks go: a cell must not be able to start a property of its own.
+            let rule = value(rrule).components(separatedBy: .newlines).joined().replacingOccurrences(of: "RRULE:", with: "")
+            if !rule.isEmpty { out.append("RRULE:" + rule) }
             out.append("END:VEVENT")
         }
         out.append("END:VCALENDAR")
@@ -187,7 +189,8 @@ public nonisolated enum ICSCodec {
 
     static func escape(_ s: String) -> String {
         s.replacingOccurrences(of: "\\", with: "\\\\").replacingOccurrences(of: ";", with: "\\;").replacingOccurrences(of: ",", with: "\\,")
-            .replacingOccurrences(of: "\r\n", with: "\\n").replacingOccurrences(of: "\n", with: "\\n")
+            .replacingOccurrences(of: "\r\n", with: "\\n").replacingOccurrences(of: "\n", with: "\\n").replacingOccurrences(
+                of: "\r", with: "\\n")
     }
 
     /// Lines longer than 75 octets continue on the next line after a space (never splitting a character).

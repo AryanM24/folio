@@ -227,6 +227,15 @@ struct TableImportTests {
         #expect(SheetConverter.targets(from: .json).map(\.to).contains(.toml))
     }
 
+    @Test("A cell can't add its own iCalendar lines")
+    func icsLineBreaks() {
+        let rows = [["Summary", "Start", "Recurrence"], ["Talk\rLOCATION:evil", "2026-01-05", "FREQ=DAILY\nATTACH:evil"]]
+        let lines = String(decoding: ICSCodec.write(rows), as: UTF8.self).components(separatedBy: "\r\n")
+        #expect(!lines.contains { $0.hasPrefix("LOCATION") || $0.hasPrefix("ATTACH") })
+        #expect(lines.contains("SUMMARY:Talk\\nLOCATION:evil"))
+        #expect(lines.contains("RRULE:FREQ=DAILYATTACH:evil"))
+    }
+
     @Test("Coordinates must be finite decimal numbers")
     func geoNumbers() {
         #expect(GeoTable.number(" 51.5 ") == "51.5")
