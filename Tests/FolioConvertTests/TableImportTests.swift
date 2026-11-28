@@ -226,4 +226,13 @@ struct TableImportTests {
         #expect(SheetConverter.targets(from: .gpx).map(\.to).contains(.kml))
         #expect(SheetConverter.targets(from: .json).map(\.to).contains(.toml))
     }
+
+    @Test("CSV to TSV is lossless; only a workbook loses formulas")
+    func plainTableFidelity() {
+        func target(_ from: Format, _ to: Format) -> Target? { SheetConverter.targets(from: from).first { $0.to == to } }
+        #expect(target(.csv, .tsv)?.fidelity == .lossless)
+        #expect(target(.tsv, .csv)?.fidelity == .lossless)
+        #expect(target(.xlsx, .csv)?.drops == ["formulas", "formatting"])
+        #expect(target(.json, .csv)?.notes == "Numbers and text are no longer told apart.")
+    }
 }
