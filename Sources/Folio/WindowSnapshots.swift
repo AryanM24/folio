@@ -26,6 +26,12 @@ enum WindowSnapshots {
                 MainActor.assumeIsolated { write(window, to: folder) }
             }
         }
+        // Windows that never become key (the app opened behind another one) are written once too.
+        DispatchQueue.main.asyncAfter(deadline: .now() + delay + 2) {
+            MainActor.assumeIsolated {
+                for window in NSApp.windows where window.isVisible && window.frame.width > 200 { write(window, to: folder) }
+            }
+        }
     }
 
     private static func write(_ window: NSWindow, to folder: URL) {
