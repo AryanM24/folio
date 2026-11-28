@@ -5,9 +5,19 @@ public import UniformTypeIdentifiers
 /// The file formats the spreadsheet editor reads and writes.
 public nonisolated enum SpreadsheetFormat: String, Sendable, CaseIterable {
     case csv, tsv, xlsx, ods
+    /// Read-only: they open in the editor and save as a copy in another format.
+    case xls, sqlite, ics, vcf
 
     public init?(type: UTType) {
-        if type.conforms(to: .xlsx) {
+        if type.conforms(to: .xls) {
+            self = .xls
+        } else if type.conforms(to: .sqlite) {
+            self = .sqlite
+        } else if type.conforms(to: .ics) {
+            self = .ics
+        } else if type.conforms(to: .vCard) {
+            self = .vcf
+        } else if type.conforms(to: .xlsx) {
             self = .xlsx
         } else if type.conforms(to: .ods) {
             self = .ods
@@ -26,6 +36,10 @@ public nonisolated enum SpreadsheetFormat: String, Sendable, CaseIterable {
         case "tsv", "tab": self = .tsv
         case "xlsx", "xlsm": self = .xlsx
         case "ods": self = .ods
+        case "xls": self = .xls
+        case "sqlite", "sqlite3", "db": self = .sqlite
+        case "ics": self = .ics
+        case "vcf", "vcard": self = .vcf
         default: return nil
         }
     }
@@ -36,8 +50,15 @@ public nonisolated enum SpreadsheetFormat: String, Sendable, CaseIterable {
         case .tsv: .tabSeparatedText
         case .xlsx: .xlsx
         case .ods: .ods
+        case .xls: .xls
+        case .sqlite: .sqlite
+        case .ics: .ics
+        case .vcf: .vCard
         }
     }
+
+    /// Formats Folio reads but never writes over: an edited file is saved as a copy (xlsx by default).
+    public var isReadOnly: Bool { [.xls, .sqlite, .ics, .vcf].contains(self) }
 
     public var fileExtension: String { rawValue }
 
@@ -50,6 +71,10 @@ public nonisolated enum SpreadsheetFormat: String, Sendable, CaseIterable {
         case .tsv: CSVCodec.read(data, delimiter: UInt8(ascii: "\t"))
         case .xlsx: try XLSXReader.read(data)
         case .ods: try ODSCodec.read(data)
+        case .xls: try XLSReader.read(data)
+        case .sqlite: try SQLiteCodec.read(data).workbook
+        case .ics: ICSCodec.read(data)
+        case .vcf: try VCardCodec.read(data)
         }
     }
 
@@ -66,6 +91,8 @@ public nonisolated enum SpreadsheetFormat: String, Sendable, CaseIterable {
                 values: { ref in
                     SpreadsheetFormat.plainValue(sheet: sheet, ref: ref, lookup: lookup)
                 }, delimiter: self == .tsv ? "\t" : ",")
+        case .xls, .sqlite, .ics, .vcf:
+            throw FolioError("Folio doesn't write \(rawValue) files. Save a copy as Excel (.xlsx) instead.")
         }
     }
 

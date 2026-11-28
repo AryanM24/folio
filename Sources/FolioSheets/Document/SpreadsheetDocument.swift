@@ -24,7 +24,10 @@ public final class SpreadsheetDocument: ReferenceFileDocument {
     public typealias Snapshot = SpreadsheetSnapshot
 
     public nonisolated static var readableContentTypes: [UTType] { FileKind.spreadsheet.readableTypes }
-    public nonisolated static var writableContentTypes: [UTType] { FileKind.spreadsheet.readableTypes }
+    // xls, SQLite, iCalendar and vCard are never written over (a database must stay byte-identical): edits save as a copy.
+    public nonisolated static var writableContentTypes: [UTType] {
+        FileKind.spreadsheet.readableTypes.filter { SpreadsheetFormat(type: $0)?.isReadOnly != true }
+    }
 
     @MainActor public private(set) var workbook: Workbook
     public let engine: FormulaEngine
