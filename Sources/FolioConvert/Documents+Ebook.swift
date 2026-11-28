@@ -57,16 +57,6 @@ nonisolated enum EbookConverter: FamilyConverter {
     /// The whole book as one attributed string. Main actor only (the HTML importer is WebKit).
     static func book(_ data: Data, title: String) throws -> (text: NSMutableAttributedString, attributes: DocumentCodec.Attributes) {
         if EPUB.isProtected(data) { throw protected }
-        let book = try parse(data)
-        let text = NSMutableAttributedString()
-        for chapter in book.chapters {
-            let html = #"<html><head><meta charset="utf-8"></head><body>"# + chapter + "</body></html>"
-            let part = try DocumentFamilyConverter.importHTML(Data(html.utf8))
-            if text.length > 0, !text.string.hasSuffix("\n") { text.append(NSAttributedString(string: "\n")) }
-            text.append(part)
-        }
-        var attributes: DocumentCodec.Attributes = [.title: book.title ?? title]
-        if let author = book.author { attributes[.author] = author }
-        return (text, attributes)
+        return try DocumentCodec.book(parse(data), title: title)
     }
 }
