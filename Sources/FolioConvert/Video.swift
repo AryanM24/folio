@@ -564,6 +564,9 @@ public nonisolated enum VideoConverter: FamilyConverter {
             }
         }
         watchdog.cancel()
+        // The watchdog can finish the pump while a callback is still reading on `queue`; wait for it,
+        // or the caller cancels and frees the reader under that read (a crash in copyNextSampleBuffer).
+        await withCheckedContinuation { (drained: CheckedContinuation<Void, Never>) in queue.async { drained.resume() } }
         return state.appended
     }
 
