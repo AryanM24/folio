@@ -6,52 +6,85 @@ public import Foundation
 ///
 /// AVAudioFile (ExtAudioFile underneath) is about twice as fast as AVAssetExportSession for
 /// audio, so every encode goes through it. Lossless targets keep the sample rate and bit
-/// depth and are verified sample by sample.
+/// depth and are verified sample by sample. Opus gets its Ogg pages from `OggOpus` and MIDI
+/// is rendered first (`MIDIRender`).
 public nonisolated enum AudioConverter: FamilyConverter {
     public static let family: Format.Family = .audio
 
-    static let losslessTargets: [Format] = [.alac, .flac, .wav, .aiff]
+    static let losslessTargets: [Format] = [.alac, .flac, .wav, .aiff, .caf]
 
-    /// Sources with targets so far; ogg, opus, caf, aac, ac3, w64, m4b and mid join in 0.3.
-    static let sources: Set<Format> = [.m4a, .alac, .flac, .wav, .aiff, .mp3]
+    static let sources: Set<Format> = [.m4a, .alac, .flac, .wav, .aiff, .mp3, .ogg, .opus, .caf, .aac, .ac3, .w64, .m4b, .mid]
+    /// Formats that may hold a lossy codec; a CAF can hold either, so it's only known once open.
+    static let lossyCapable: Set<Format> = [.m4a, .mp3, .ogg, .opus, .aac, .ac3, .m4b, .caf]
+    /// The same MPEG-4 audio file under two names; AAC moves between them as a byte copy, chapters and all.
+    static let mpeg4Audio: Set<Format> = [.m4a, .m4b]
 
     public static func targets(from source: Format) -> [Target] {
         guard sources.contains(source) else { return [] }
-        // An .m4a may hold AAC or ALAC; the codec is only known once the file is open.
-        let maybeLossy = source == .m4a || source == .mp3
+        if source == .mid {
+            return ([.m4a] + losslessTargets).map { to in
+                Target(
+                    to: to, fidelity: to == .m4a ? .lossy : .visuallyLossless, losslessAvailable: false,
+                    notes: "Played with the system General MIDI instruments, so it sounds like a Mac playing it.")
+            }
+        }
+        let maybeLossy = lossyCapable.contains(source)
+        let aacNote = mpeg4Audio.contains(source) ? "AAC is copied as is (chapters kept); anything else becomes AAC 256 kbps." : "AAC 256 kbps."
         let aac = Target(
             to: .m4a, fidelity: .visuallyLossless, losslessAvailable: false, drops: ["tags and artwork"],
-            notes: source == .m4a ? "Re-encodes to AAC 256 kbps; AAC that's already that small is kept as is." : "AAC 256 kbps.")
+            notes: source == .m4a ? "Re-encodes to AAC 256 kbps; AAC that's already that small is kept as is." : aacNote)
+        let audiobook = Target(
+            to: .m4b, fidelity: .visuallyLossless, losslessAvailable: false, drops: ["tags and artwork"],
+            notes: "An audiobook file: " + aacNote)
+        let opus = Target(
+            to: .opus, fidelity: .visuallyLossless, losslessAvailable: false, drops: ["tags and artwork"],
+            notes: "Ogg Opus at 128 kbps stereo, 48 kHz; mono or stereo sources only.")
         let lossless = losslessTargets.filter { $0 != source }.map { to in
             Target(
                 to: to, fidelity: .lossless, losslessAvailable: true, drops: ["tags and artwork"],
-                notes: maybeLossy ? "Lossless from here if the source is AAC or MP3: it can't undo earlier loss." : nil)
+                notes: maybeLossy ? "Lossless from here if the source is lossy: it can't undo earlier loss." : nil)
         }
-        return [aac] + lossless
+        return [aac] + (source == .m4b ? [] : [audiobook]) + (source == .opus ? [] : [opus]) + lossless
     }
 
     public static func convert(_ job: Job) async throws -> Outcome {
+        if job.source == .mid { return try await MIDIRender.convert(job) }
         let input = try open(job.input)
         let source = input.fileFormat.streamDescription.pointee
         let lossySource = isLossy(source.mFormatID)
         var warnings: [String] = []
 
-        // Already-compact AAC into an .m4a: a byte copy, so the engine's never-bigger rule keeps the original.
-        if job.target == .m4a, job.quality == .balanced, job.maxBytes == nil, isAAC(source.mFormatID),
-            let rate = await bitrate(job.input, seconds: Double(input.length) / input.fileFormat.sampleRate), rate <= 270_000
+        // AAC between .m4a and .m4b, or already-compact AAC into an .m4a: a byte copy. In place,
+        // the engine's never-bigger rule then keeps the original.
+        if mpeg4Audio.contains(job.target), mpeg4Audio.contains(job.source), job.quality == .balanced, job.maxBytes == nil,
+            isAAC(source.mFormatID)
         {
-            try FileManager.default.copyItem(at: job.input, to: job.output)
-            return Outcome(fidelity: .lossless, method: "copy", details: try await inspect(job.output, format: .m4a))
+            let rate = await bitrate(job.input, seconds: Double(input.length) / input.fileFormat.sampleRate)
+            if job.source != job.target || (rate ?? .max) <= 270_000 {
+                try FileManager.default.copyItem(at: job.input, to: job.output)
+                return Outcome(fidelity: .lossless, method: "copy", details: try await inspect(job.output, format: job.target))
+            }
         }
 
         let plan: Plan
-        if job.target == .m4a {
-            plan = aacPlan(input, quality: job.quality, maxBytes: job.maxBytes)
-        } else {
+        switch job.target {
+        case .m4a, .m4b: plan = aacPlan(input, quality: job.quality, maxBytes: job.maxBytes)
+        case .opus: plan = try opusPlan(input, quality: job.quality, maxBytes: job.maxBytes)
+        default:
             plan = try losslessPlan(input, target: job.target, lossySource: lossySource)
             if lossySource { warnings.append("lossless from here: the source was already lossy") }
         }
-        let written = try encode(input, to: job.output, plan: plan, progress: job.progress)
+        let written: AudioVerify.Written?
+        if job.target == .opus {
+            // AudioToolbox writes Opus into CAF only; the packets are then re-paged as Ogg.
+            let caf = job.output.deletingLastPathComponent().appending(path: ".folio-\(UUID().uuidString).caf")
+            defer { try? FileManager.default.removeItem(at: caf) }
+            written = try encode(input, to: caf, plan: plan, progress: { job.progress($0 * 0.95) })
+            let (output, rate) = (job.output, input.fileFormat.sampleRate)
+            try await offPool { try OggOpus.write(caf: caf, to: output, inputRate: rate) }
+        } else {
+            written = try encode(input, to: job.output, plan: plan, progress: job.progress)
+        }
 
         var verification: Verification?
         if let written {
@@ -69,6 +102,7 @@ public nonisolated enum AudioConverter: FamilyConverter {
     }
 
     public static func inspect(_ url: URL, format: Format) async throws -> [String: JSONValue] {
+        if format == .mid { return try await MIDIRender.inspect(url) }
         let file = try open(url)
         let asbd = file.fileFormat.streamDescription.pointee
         let rate = file.fileFormat.sampleRate
@@ -157,6 +191,25 @@ public nonisolated enum AudioConverter: FamilyConverter {
         settings[AVEncoderBitRateKey] = bitRate
         let fidelity: Fidelity = quality == .small || lossySource ? .lossy : .visuallyLossless
         return Plan(settings: settings, common: .pcmFormatFloat32, fidelity: fidelity)
+    }
+
+    /// Opus at 48 kHz (the rate Ogg Opus decodes at): 128 kbps stereo, 64 mono; half that at small.
+    static func opusPlan(_ input: AVAudioFile, quality: Quality, maxBytes: Int64?) throws -> Plan {
+        let channels = Int(input.fileFormat.channelCount)
+        guard channels <= 2 else {
+            throw ConvertError(
+                .unsupportedPair, "Folio writes mono or stereo Opus, and this file has \(channels) channels.", hint: "Use m4a or flac.")
+        }
+        var bitRate = (channels == 1 ? 64_000 : 128_000) / (quality == .small ? 2 : 1)
+        if let maxBytes, input.length > 0 {
+            let seconds = Double(input.length) / input.fileFormat.sampleRate
+            bitRate = min(bitRate, max(12_000, Int(Double(maxBytes) * 8 * 0.95 / seconds)))
+        }
+        var settings = base(input, sampleRate: 48_000)
+        settings[AVFormatIDKey] = kAudioFormatOpus
+        settings[AVEncoderBitRateKey] = bitRate
+        let lossySource = isLossy(input.fileFormat.streamDescription.pointee.mFormatID)
+        return Plan(settings: settings, common: .pcmFormatFloat32, fidelity: quality == .small || lossySource ? .lossy : .visuallyLossless)
     }
 
     static func base(_ input: AVAudioFile, sampleRate: Double) -> [String: Any] {
@@ -283,6 +336,7 @@ nonisolated func codecName(_ code: FourCharCode) -> String {
     case kAudioFormatFLAC: "flac"
     case kAudioFormatMPEGLayer3: "mp3"
     case kAudioFormatOpus: "opus"
+    case 0x766f_7262 /* vorb */: "vorbis"
     case kCMVideoCodecType_HEVC, 0x6865_7631 /* hev1 */: "hevc"
     case kCMVideoCodecType_H264: "h264"
     case kCMVideoCodecType_AV1: "av1"

@@ -61,7 +61,7 @@ struct AudioConverterTests {
     @Test("Targets: lossless where it can be, compress in place only for m4a, never mp3")
     func targets() {
         let wav = AudioConverter.targets(from: .wav).map(\.to)
-        #expect(Set(wav) == [.m4a, .alac, .flac, .aiff])
+        #expect(Set(wav) == [.m4a, .m4b, .opus, .alac, .flac, .aiff, .caf])
         #expect(AudioConverter.targets(from: .m4a).contains { $0.to == .m4a && !$0.losslessAvailable })
         #expect(AudioConverter.targets(from: .mp3).allSatisfy { $0.to != .mp3 })
         #expect(AudioConverter.targets(from: .flac).first { $0.to == .alac }?.losslessAvailable == true)
@@ -174,5 +174,95 @@ struct AudioConverterTests {
         #expect(info.meta["codec"] == "pcm")
         #expect(info.meta["bit_depth"] == 16)
         #expect(info.meta["bitrate"] != nil)
+    }
+}
+
+@Suite("Audio formats (0.3)", .timeLimit(.minutes(1)))
+struct AudioFormatTests {
+    @Test("Targets: new sources convert out; caf, m4b and opus are targets; MIDI renders")
+    func targets() {
+        for source in [Format.ogg, .opus, .caf, .aac, .ac3, .w64, .m4b] {
+            #expect(AudioConverter.targets(from: source).contains { $0.to == .flac }, "\(source)")
+        }
+        #expect(Set(AudioConverter.targets(from: .wav).map(\.to)).isSuperset(of: [.caf, .m4b, .opus]))
+        #expect(AudioConverter.targets(from: .caf).first { $0.to == .wav }?.losslessAvailable == true)
+        let midi = AudioConverter.targets(from: .mid)
+        #expect(Set(midi.map(\.to)).isSuperset(of: [.wav, .m4a, .flac, .aiff]))
+        #expect(midi.allSatisfy { !$0.losslessAvailable })
+    }
+
+    @Test("wav → opus writes Ogg Opus that AVFoundation plays at the same length, and it converts back out")
+    func opus() async throws {
+        let dir = try Fixture.folder()
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let wav = dir.appending(path: "tone.wav")
+        try Fixture.tone(wav, seconds: 2, settings: Fixture.pcm(rate: 44_100))
+        let result = await Engine.run(ConvertRequest(inputs: [wav], target: .opus, verify: true)).results[0]
+        #expect(result.status == .ok, "\(String(describing: result.error))")
+        #expect(result.verification?.passed == true)
+        let opus = URL(fileURLWithPath: try #require(result.output))
+        let bytes = try Data(contentsOf: opus)
+        #expect(bytes.prefix(4) == Data("OggS".utf8))
+        #expect(bytes.range(of: Data("OpusHead".utf8)) != nil)
+        #expect(OggOpus.crc(Data("123456789".utf8)) == 0x89A1_897F)  // the CRC-32/MPEG-2 check value
+
+        let file = try AVAudioFile(forReading: opus)
+        #expect(file.fileFormat.sampleRate == 48_000)
+        #expect(abs(Int(file.length) - 96_000) <= 312, "decoded \(file.length) frames for 2 s")
+
+        let flac = await Engine.run(ConvertRequest(inputs: [opus], target: .flac)).results[0]
+        #expect(flac.status == .ok, "\(String(describing: flac.error))")
+        #expect(flac.details["source_codec"] == "opus")
+    }
+
+    @Test("wav → caf is lossless and verified")
+    func caf() async throws {
+        let dir = try Fixture.folder()
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let wav = dir.appending(path: "tone.wav")
+        try Fixture.tone(wav, seconds: 1, settings: Fixture.pcm(bits: 24))
+        let result = await Engine.run(ConvertRequest(inputs: [wav], target: .caf, quality: .lossless)).results[0]
+        #expect(result.status == .ok, "\(String(describing: result.error))")
+        #expect(result.verification?.passed == true)
+        #expect(result.details["bit_depth"] == 24)
+    }
+
+    @Test("m4a ↔ m4b copies the AAC as it is")
+    func audiobook() async throws {
+        let dir = try Fixture.folder()
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let m4a = dir.appending(path: "book.m4a")
+        try Fixture.tone(m4a, seconds: 1, settings: Fixture.aac)
+        let m4b = await Engine.run(ConvertRequest(inputs: [m4a], target: .m4b)).results[0]
+        #expect(m4b.status == .ok, "\(String(describing: m4b.error))")
+        #expect(m4b.method == "copy")
+        let back = await Engine.run(
+            ConvertRequest(inputs: [URL(fileURLWithPath: try #require(m4b.output))], target: .m4a, outputDirectory: dir.appending(path: "out"))
+        ).results[0]
+        #expect(back.method == "copy")
+        #expect(back.details["codec"] == "aac")
+    }
+
+    @Test("MIDI renders through the system General MIDI instruments")
+    func midi() async throws {
+        let dir = try Fixture.folder()
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let mid = dir.appending(path: "notes.mid")
+        // One track at 96 ticks a beat (120 bpm): piano, middle C then E, half a second each.
+        let track: [UInt8] = [0x00, 0xC0, 0x00, 0x00, 0x90, 60, 100, 0x60, 0x80, 60, 0, 0x00, 0x90, 64, 100, 0x60, 0x80, 64, 0, 0x00, 0xFF, 0x2F, 0x00]
+        let header: [UInt8] = [0x4D, 0x54, 0x68, 0x64, 0, 0, 0, 6, 0, 0, 0, 1, 0, 96, 0x4D, 0x54, 0x72, 0x6B, 0, 0, 0, UInt8(track.count)]
+        try Data(header + track).write(to: mid)
+
+        let meta = await Engine.inspect(mid).meta
+        #expect(meta["tracks"] == 1)
+        let result = await Engine.run(ConvertRequest(inputs: [mid], target: .wav)).results[0]
+        #expect(result.status == .ok, "\(String(describing: result.error))")
+        #expect(result.method == "render")
+        let file = try AVAudioFile(forReading: URL(fileURLWithPath: try #require(result.output)))
+        let buffer = try #require(AVAudioPCMBuffer(pcmFormat: file.processingFormat, frameCapacity: AVAudioFrameCount(file.length)))
+        try file.read(into: buffer)
+        let samples = UnsafeBufferPointer(start: buffer.floatChannelData![0], count: Int(buffer.frameLength))
+        #expect((samples.map(abs).max() ?? 0) > 0.02, "the notes are audible")
+        #expect(abs(Double(file.length) / file.fileFormat.sampleRate - 3) < 0.1, "1 s of notes plus the 2 s release tail")
     }
 }
