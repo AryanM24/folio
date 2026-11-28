@@ -35,6 +35,7 @@ public struct ImageEditorView: View {
             .background(Hero.backgroundSecondary)
             ImageStatusBar(model: model)
         }
+        .background(PrintResponderInstaller(model: model))
         .frame(minWidth: 900, minHeight: 560)
         .focusable()
         .focusEffectDisabled()

@@ -93,9 +93,7 @@ extension ImageEditorModel {
         let assets = document.assets
         runBusy("Copying…") {
             do {
-                let png = try await Task.detached(priority: .userInitiated) {
-                    try ImageSaver.data(for: source, recipe: recipe, assets: assets, as: .png)
-                }.value
+                let png = try await offCooperativePool { try ImageSaver.data(for: source, recipe: recipe, assets: assets, as: .png) }
                 let board = NSPasteboard.general
                 board.clearContents()
                 board.setData(png, forType: .png)

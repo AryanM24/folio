@@ -1,3 +1,4 @@
+import AppKit
 import CoreGraphics
 import CoreImage
 import Testing
@@ -144,6 +145,21 @@ import Testing
         #expect(seen == 2)
         let back = try AnimatedImage(data: halved)
         #expect(back.frames.count == 2 && back.frames[0].image.width == 20 && abs(back.frames[1].delay - 0.25) < 0.01)
+    }
+}
+
+@MainActor @Suite struct PrintTests {
+    @Test func printDocumentReachesTheEditorThroughTheWindow() {
+        let model = ImageEditorModel(document: ImageDocument())
+        let window = NSWindow(contentRect: CGRect(x: 0, y: 0, width: 100, height: 100), styleMask: [], backing: .buffered, defer: true)
+        let next = window.nextResponder
+        let installer = PrintResponderInstaller.InstallerView(model: model)
+        window.contentView?.addSubview(installer)
+        #expect(window.nextResponder === installer.responder && installer.responder.nextResponder === next)
+        #expect(installer.responder.responds(to: NSSelectorFromString("printDocument:")))
+        installer.removeFromSuperview()
+        window.contentView?.addSubview(installer)
+        #expect(installer.responder.nextResponder === next, "installs once")
     }
 }
 
