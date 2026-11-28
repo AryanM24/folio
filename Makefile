@@ -68,7 +68,7 @@ p.wait(timeout=5)
 names = [t["name"] for t in tools["tools"]]
 print(f"initialize {t1:.1f} ms, tools/list {t2:.1f} ms after launch; {len(names)} tools: {', '.join(names)}")
 assert init["protocolVersion"] == "2025-11-25", init
-assert len(names) == 6, names
+assert len(names) == 7, names
 assert t1 < 100, f"initialize took {t1:.1f} ms (limit 100)"
 endef
 export MCP_CHECK
