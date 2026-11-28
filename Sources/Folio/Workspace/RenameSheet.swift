@@ -92,7 +92,7 @@ struct RenameSheet: View {
             }
             GridRow {
                 label("Replace with")
-                TextField("Nothing", text: $rule.replace)
+                TextField("Leave empty to remove it", text: $rule.replace)
                     .textFieldStyle(.hero)
                     .accessibilityLabel("Replace with")
             }
