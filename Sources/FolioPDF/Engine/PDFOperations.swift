@@ -130,6 +130,21 @@ nonisolated enum PDFOperations {
         }
     }
 
+    /// Stamps headers and footers on every page of `documents`, in order. Bates numbers
+    /// continue from one document to the next. `names` fill `{file}`.
+    static func addHeaders(_ documents: [PDFDocument], names: [String], layout: PageStamper.Layout, date: Date = .now) {
+        let day = date.formatted(date: .abbreviated, time: .omitted)
+        var sequence = 0
+        for (document, name) in zip(documents, names) {
+            let count = document.pageCount
+            replacePages(document) { page, index in
+                defer { sequence += 1 }
+                return PageStamper.headed(
+                    page, layout: layout, context: .init(page: index + 1, pages: count, file: name, date: day, sequence: sequence))
+            }
+        }
+    }
+
     /// Prints `text` diagonally across every page.
     static func addWatermark(_ document: PDFDocument, text: String) {
         replacePages(document) { page, _ in PageStamper.watermarked(page, text: text) }

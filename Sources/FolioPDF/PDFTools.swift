@@ -134,9 +134,25 @@ public enum PDFTools {
             let (kinds, regex) = (try RedactionFinder.kinds(options["patterns"] ?? ""), options["regex"])
             var outputs: [URL] = []
             for input in inputs {
-                outputs.append(try await PDFToolJobs.redact(input, kinds: kinds, regex: regex, searchable: options["searchable"] != "no"))
+                outputs.append(
+                    try await PDFToolJobs.redact(input, kinds: kinds, regex: regex, searchable: options["searchable"] != "no"))
             }
             return outputs
+        },
+        FolioTool(
+            id: "pdf.stamp", title: "Headers and Footers",
+            subtitle: "Page numbers, dates and Bates numbers that continue across files",
+            symbol: "textformat.123", inputTypes: [.pdf],
+            options: PageStamper.Slot.allCases.map { slot in
+                .text(id: slot.rawValue, label: slot.title, defaultValue: slot == .bottomCenter ? "Page {page} of {pages}" : "")
+            } + [
+                .init(id: "size", label: "Text size", choices: [("8", "8 pt"), ("9", "9 pt"), ("10", "10 pt"), ("12", "12 pt")], defaultValue: "9")
+            ]
+        ) { inputs, options in
+            var layout = PageStamper.Layout(fontSize: CGFloat(Double(options["size"] ?? "") ?? 9))
+            for slot in PageStamper.Slot.allCases { layout.texts[slot] = options[slot.rawValue] }
+            let finished = layout
+            return try await Background.run { try PDFToolJobs.stamp(inputs, layout: finished) }
         },
     ]
 }
@@ -238,6 +254,17 @@ nonisolated enum PDFToolJobs {
             guard let reopened = PDFDocument(data: data) else { throw FolioError("Folio couldn't write the redacted PDF.") }
             try RedactionFinder.verify(reopened, removed: matches)
             return try write(data, nextTo: input, name: "\(input.deletingPathExtension().lastPathComponent) redacted", ext: "pdf")
+        }
+    }
+
+    /// "<name> stamped.pdf" for each input, numbered as one set in input order.
+    static func stamp(_ inputs: [URL], layout: PageStamper.Layout) throws -> [URL] {
+        guard !layout.isEmpty else { throw FolioError("Type a header or footer first.") }
+        let documents = try inputs.map(PDFOperations.load)
+        let names = inputs.map { $0.deletingPathExtension().lastPathComponent }
+        PDFOperations.addHeaders(documents, names: names, layout: layout)
+        return try zip(documents, inputs).map { document, input in
+            try write(document, nextTo: input, name: "\(input.deletingPathExtension().lastPathComponent) stamped")
         }
     }
 
