@@ -1,6 +1,6 @@
 public import CoreGraphics
-public import Foundation
 import FolioSheets
+public import Foundation
 import ImageIO
 import PDFKit
 public import UniformTypeIdentifiers
@@ -74,7 +74,8 @@ public nonisolated enum DocumentTables {
         var tables: [[[String]]] = []
         for url in inputs { tables += try await read(url).flatMap(\.tables) }
         guard !tables.isEmpty else {
-            throw IntelligenceError(.unsupportedInput, "Folio found no tables in \(inputs.count == 1 ? inputs[0].lastPathComponent : "these files").")
+            throw IntelligenceError(
+                .unsupportedInput, "Folio found no tables in \(inputs.count == 1 ? inputs[0].lastPathComponent : "these files").")
         }
         let first = inputs[0]
         let name = first.deletingPathExtension().lastPathComponent + " tables"
@@ -119,7 +120,8 @@ public nonisolated enum DocumentTables {
         let width = max(rows.map(\.count).max() ?? 0, 1)
         func line(_ cells: [String]) -> String {
             let padded = cells + Array(repeating: "", count: width - cells.count)
-            return "| " + padded.map { $0.replacingOccurrences(of: "|", with: "\\|").replacingOccurrences(of: "\n", with: "<br>") }
+            return "| "
+                + padded.map { $0.replacingOccurrences(of: "|", with: "\\|").replacingOccurrences(of: "\n", with: "<br>") }
                 .joined(separator: " | ") + " |"
         }
         return ([line(header), "|" + Array(repeating: " --- |", count: width).joined()] + rows.dropFirst().map(line))

@@ -4,12 +4,16 @@ public import Foundation
 /// vCard files as a table of contacts, and a table back to vCard, through the Contacts framework's vCard
 /// serializer. It works on the file's bytes only: no address book access and no Contacts permission.
 public nonisolated enum VCardCodec {
-    public static let header = ["Name", "First name", "Last name", "Organization", "Job title", "Email", "Phone", "Address", "Birthday", "URL"]
+    public static let header = [
+        "Name", "First name", "Last name", "Organization", "Job title", "Email", "Phone", "Address", "Birthday", "URL",
+    ]
 
     public enum Failure: Error, LocalizedError {
         case unreadable(String)
         public var errorDescription: String? {
-            switch self { case .unreadable(let why): "This vCard file can't be read: \(why)" }
+            switch self {
+            case .unreadable(let why): "This vCard file can't be read: \(why)"
+            }
         }
     }
 
@@ -20,7 +24,8 @@ public nonisolated enum VCardCodec {
         for c in contacts {
             func has(_ key: String) -> Bool { c.isKeyAvailable(key) }
             let name = [c.givenName, c.familyName].filter { !$0.isEmpty }.joined(separator: " ")
-            let address = has(CNContactPostalAddressesKey)
+            let address =
+                has(CNContactPostalAddressesKey)
                 ? c.postalAddresses.first.map { CNPostalAddressFormatter.string(from: $0.value, style: .mailingAddress) } ?? "" : ""
             var birthday = ""
             if has(CNContactBirthdayKey), let b = c.birthday, let month = b.month, let day = b.day {
@@ -51,7 +56,9 @@ public nonisolated enum VCardCodec {
         var contacts: [CNContact] = []
         for row in rows.dropFirst() where !row.allSatisfy(\.isEmpty) {
             func value(_ c: Int?) -> String { c.flatMap { $0 < row.count ? row[$0] : nil }?.trimmingCharacters(in: .whitespaces) ?? "" }
-            func list(_ c: Int?) -> [String] { value(c).split(separator: ";").map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty } }
+            func list(_ c: Int?) -> [String] {
+                value(c).split(separator: ";").map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
+            }
             let contact = CNMutableContact()
             contact.givenName = value(first)
             contact.familyName = value(last)
@@ -63,7 +70,9 @@ public nonisolated enum VCardCodec {
             contact.organizationName = value(org)
             contact.jobTitle = value(title)
             contact.emailAddresses = list(email).map { CNLabeledValue(label: CNLabelWork, value: $0 as NSString) }
-            contact.phoneNumbers = list(phone).map { CNLabeledValue(label: CNLabelPhoneNumberMobile, value: CNPhoneNumber(stringValue: $0)) }
+            contact.phoneNumbers = list(phone).map {
+                CNLabeledValue(label: CNLabelPhoneNumberMobile, value: CNPhoneNumber(stringValue: $0))
+            }
             contact.urlAddresses = list(url).map { CNLabeledValue(label: CNLabelURLAddressHomePage, value: $0 as NSString) }
             if !value(note).isEmpty { contact.note = value(note) }
             let b = value(birthday).split(separator: "-").compactMap { Int($0) }

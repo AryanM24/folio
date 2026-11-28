@@ -237,7 +237,8 @@ struct AudioFormatTests {
         #expect(m4b.status == .ok, "\(String(describing: m4b.error))")
         #expect(m4b.method == "copy")
         let back = await Engine.run(
-            ConvertRequest(inputs: [URL(fileURLWithPath: try #require(m4b.output))], target: .m4a, outputDirectory: dir.appending(path: "out"))
+            ConvertRequest(
+                inputs: [URL(fileURLWithPath: try #require(m4b.output))], target: .m4a, outputDirectory: dir.appending(path: "out"))
         ).results[0]
         #expect(back.method == "copy")
         #expect(back.details["codec"] == "aac")
@@ -249,7 +250,9 @@ struct AudioFormatTests {
         defer { try? FileManager.default.removeItem(at: dir) }
         let mid = dir.appending(path: "notes.mid")
         // One track at 96 ticks a beat (120 bpm): piano, middle C then E, half a second each.
-        let track: [UInt8] = [0x00, 0xC0, 0x00, 0x00, 0x90, 60, 100, 0x60, 0x80, 60, 0, 0x00, 0x90, 64, 100, 0x60, 0x80, 64, 0, 0x00, 0xFF, 0x2F, 0x00]
+        let track: [UInt8] = [
+            0x00, 0xC0, 0x00, 0x00, 0x90, 60, 100, 0x60, 0x80, 60, 0, 0x00, 0x90, 64, 100, 0x60, 0x80, 64, 0, 0x00, 0xFF, 0x2F, 0x00,
+        ]
         let header: [UInt8] = [0x4D, 0x54, 0x68, 0x64, 0, 0, 0, 6, 0, 0, 0, 1, 0, 96, 0x4D, 0x54, 0x72, 0x6B, 0, 0, 0, UInt8(track.count)]
         try Data(header + track).write(to: mid)
 

@@ -6,7 +6,8 @@ dependency-free syntax highlighter, and a live Markdown/HTML/SVG preview.
 ## Features
 
 - **Syntax coloring** for Swift, JavaScript, TypeScript, Java, Kotlin, C, C++, C#, Go, Rust, PHP,
-  Python, Ruby, shell, SQL, HTML, XML/plist, SVG, CSS, JSON, YAML, TOML, INI and Markdown.
+  Python, Ruby, shell, SQL, HTML, XML/plist, SVG, CSS, JSON, YAML, TOML, INI, LaTeX, Dockerfile,
+  Makefile, Lua, R, Dart, Scala, Perl, Objective-C, GraphQL, Protocol Buffers, HCL, diff and Markdown.
   The language comes from the file name, then a shebang, then the content type, and can be
   changed from the status bar.
 - **Editing:** line numbers, current-line highlight, bracket matching, auto-indent (including

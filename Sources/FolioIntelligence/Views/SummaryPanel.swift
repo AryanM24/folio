@@ -141,6 +141,7 @@ public struct SummaryPanel: View {
     private func copy(_ summary: DocumentSummary) {
         let points = summary.keyPoints.map { "- " + $0 }.joined(separator: "\n")
         NSPasteboard.general.clearContents()
-        NSPasteboard.general.setString([summary.title, summary.summary, points].filter { !$0.isEmpty }.joined(separator: "\n\n"), forType: .string)
+        NSPasteboard.general.setString(
+            [summary.title, summary.summary, points].filter { !$0.isEmpty }.joined(separator: "\n\n"), forType: .string)
     }
 }

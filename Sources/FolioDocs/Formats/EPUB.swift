@@ -21,7 +21,9 @@ public nonisolated enum EPUB {
     public static func isProtected(_ zip: Data) -> Bool {
         if ZipArchive.read("META-INF/rights.xml", from: zip) != nil { return true }
         guard let encryption = ZipArchive.read("META-INF/encryption.xml", from: zip) else { return false }
-        return matches(#"Algorithm\s*=\s*"([^"]*)""#, in: String(decoding: encryption, as: UTF8.self)).contains { $0.contains("xmlenc#aes") }
+        return matches(#"Algorithm\s*=\s*"([^"]*)""#, in: String(decoding: encryption, as: UTF8.self)).contains {
+            $0.contains("xmlenc#aes")
+        }
     }
 
     public static func read(_ zip: Data) throws -> Book {

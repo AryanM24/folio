@@ -85,7 +85,8 @@ nonisolated enum MailConverter: FamilyConverter {
         var names = Set<String>()
         var entries: [ZipArchive.Entry] = []
         for attachment in message.attachments {
-            entries.append(ZipArchive.Entry(path: unique(safeName(attachment.name, fallback: "attachment"), in: &names), data: attachment.data))
+            entries.append(
+                ZipArchive.Entry(path: unique(safeName(attachment.name, fallback: "attachment"), in: &names), data: attachment.data))
         }
         try ZipArchive.archive(entries).write(to: output)
         return Outcome(fidelity: .lossless, method: "extract", details: ["attachments": .int(Int64(entries.count))])
@@ -154,7 +155,8 @@ nonisolated enum MailConverter: FamilyConverter {
         pattern: #"<\s*(script|iframe|object|embed|applet|frameset|noscript|template|svg|math)\b.*?<\s*/\s*\1\s*>"#,
         options: [.caseInsensitive, .dotMatchesLineSeparators])
     static let dangerousTag = try! NSRegularExpression(
-        pattern: #"<\s*/?\s*(script|iframe|frame|frameset|object|embed|applet|meta|base|link|form|input|button|textarea|select|svg|math)\b[^>]*>"#,
+        pattern:
+            #"<\s*/?\s*(script|iframe|frame|frameset|object|embed|applet|meta|base|link|form|input|button|textarea|select|svg|math)\b[^>]*>"#,
         options: [.caseInsensitive])
     static let eventHandler = try! NSRegularExpression(
         pattern: #"\son[a-z]+\s*=\s*("[^"]*"|\x27[^\x27]*\x27|[^\s>]+)"#, options: [.caseInsensitive])

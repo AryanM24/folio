@@ -26,7 +26,7 @@ The sheet has:
 
 **Rename** moves only the files marked to change, checks each target again just before moving, and registers the whole batch as one Undo (Edit › Undo, or Undo in the toast).
 
-**Suggest names.** `RenameSheet.suggestNames` is an optional provider, `([URL]) async throws -> [URL: String]`, that returns a new base name per file. The button is hidden while it's `nil`. Suggestions replace `{name}`, so they combine with the counter and other tokens. Folio's on-device intelligence module sets it at launch where it's available; nothing else in the rename code depends on it.
+**Suggest names.** `RenameSheet.suggestNames` is an optional provider, `([URL]) async throws -> [URL: String]`, that returns a new base name per file. The button is hidden while it's `nil`. Suggestions replace `{name}`, so they combine with the counter and other tokens. Folio's on-device intelligence module sets it at launch (`AppDelegate`) where it's available, which means macOS 26 with Apple Intelligence on ([editors/intelligence.md](editors/intelligence.md#suggest-names-for-the-rename-sheet)); nothing else in the rename code depends on it.
 
 Code: `Sources/FolioAgent/Rename.swift` (`RenameRule`, `RenameFacts`, `BatchRename`, shared with agents), `Sources/Folio/Workspace/RenameSheet.swift` (the sheet), `WorkspaceModel.applyRename` (Undo). Tests: `Tests/FolioAgentTests/RenameTests.swift`.
 
