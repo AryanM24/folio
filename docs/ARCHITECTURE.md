@@ -102,6 +102,7 @@ The workspace (`Sources/Folio/Workspace/`) is the app's home window: a single `W
 - **Recent** merges *Open Recent*, a Spotlight query (`kMDItemLastUsedDate` within 30 days, Folio's content types) and recently changed library files. **Favorites** are the Finder tag "Folio Favorite", found with Spotlight. **Locations** are folders the person adds, stored as bookmarks.
 - **Folder views** list one level, off the main thread, and stay live through a kqueue watcher (`FolderWatcher`). Thumbnails come from Quick Look, lazily per visible card, cached in memory.
 - `WorkspaceModel` (`@Observable`, one per app) holds navigation, lists, selection and every file action; menus reach it through `FocusedValues.workspace`. Pure logic (search, fuzzy matching, sorting, filters, dates, rename rules) lives in `WorkspaceLogic.swift` and is tested in `Tests/FolioTests`.
+- **Batch rename, auto-optimize and watched-folder rules** (`Workspace/RenameSheet.swift`, `Sources/Folio/Automation/`) are described in [WORKFLOWS.md](WORKFLOWS.md). Automations run while the app is open, started from `ShelfController.update()` at launch.
 - `FOLIO_LIBRARY_DIR` points the library at another folder and keeps Recent and Favorites inside it, so tests and `scripts/snapshot.sh` never touch real files.
 
 Launch rule: the window draws from in-memory state first; Spotlight, listings and thumbnails start after the first frame and stream in.

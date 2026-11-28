@@ -59,6 +59,8 @@ private struct WorkspaceContent: View {
             switch model.destination {
             case .tools:
                 ToolsGridView()
+            case .automations:
+                AutomationsView()
             case .home:
                 HomeView(model: model)
             default:

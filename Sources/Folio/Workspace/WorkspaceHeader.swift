@@ -7,7 +7,7 @@ import SwiftUI
 struct WorkspaceHeader: View {
     @Bindable var model: WorkspaceModel
 
-    private var showsFileControls: Bool { model.destination != .tools }
+    private var showsFileControls: Bool { model.destination != .tools && model.destination != .automations }
 
     var body: some View {
         HStack(spacing: 8) {

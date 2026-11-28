@@ -28,6 +28,7 @@ final class ShelfController: NSObject, NSDraggingDestination {
     /// was left on (auto-optimize), which runs while Folio is open whether or not the shelf shows.
     func update() {
         AutoOptimizer.shared.update()
+        FolderAutomation.shared.start()
         if Self.isEnabled, item == nil {
             install()
         } else if !Self.isEnabled, let item {
@@ -119,6 +120,7 @@ extension ShelfController: NSWindowDelegate {}
 struct ShelfView: View {
     var history: ConvertHistory
     var optimizer: AutoOptimizer = .shared
+    var automation: FolderAutomation = .shared
     var drop: ([URL]) -> Void = { _ in }
     var hide: () -> Void = {}
     @State private var targeted = false
@@ -127,6 +129,8 @@ struct ShelfView: View {
         VStack(alignment: .leading, spacing: 0) {
             dropZone.padding(12)
             AutoOptimizeSection(optimizer: optimizer)
+                .padding(.horizontal, 16)
+            RulesRow(automation: automation)
                 .padding(.horizontal, 16)
                 .padding(.bottom, 12)
             Text("Recent")

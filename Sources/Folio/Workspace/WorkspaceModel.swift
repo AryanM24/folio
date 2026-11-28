@@ -5,7 +5,7 @@ import SwiftUI
 
 /// Where the workspace is pointed: a sidebar destination or a folder inside one.
 enum Destination: Hashable {
-    case home, recent, favorites, tools
+    case home, recent, favorites, tools, automations
     case folder(URL)
 }
 
@@ -109,7 +109,7 @@ final class WorkspaceModel {
         case .home, .recent: recent
         case .favorites: favorites
         case .folder: folderItems
-        case .tools: []
+        case .tools, .automations: []
         }
     }
 
@@ -141,6 +141,7 @@ final class WorkspaceModel {
         case .recent: "Recent"
         case .favorites: "Favorites"
         case .tools: "Tools"
+        case .automations: "Automations"
         case .folder(let url): url == libraryURL ? "Library" : FileManager.default.displayName(atPath: url.path(percentEncoded: false))
         }
     }

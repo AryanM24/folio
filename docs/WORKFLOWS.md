@@ -42,3 +42,23 @@ Off by default. Switch either on in the menu-bar shelf (the Folio glyph), under 
 The shelf lists the last five results. **Undo** on a clipboard result puts every item and type the clipboard held back (the original is kept in memory until the next optimization). Undo on a screenshot moves the smaller file to the Trash and puts the original back. Nothing is ever deleted.
 
 Code: `Sources/Folio/Automation/AutoOptimizer.swift` (`AutoOptimizer`, `ClipboardImage`, `ScreenshotFile`), `AutoOptimizeSection.swift` (the switches, shared with the workspace). Tests: `Tests/FolioTests/AutoOptimizeTests.swift`. Not built: a global hotkey to optimize on demand.
+
+## Watched folders with rules
+
+A small Hazel. Open **Automations** in the workspace sidebar (or *Rules…* in the menu-bar shelf) and choose **New rule**, which asks for the folder to watch. A rule is:
+
+- **A folder**, chosen in an open panel, optionally with its subfolders. Folders inside `~/Library` and system folders are refused, using the same deny list as agents (`PathPolicy`), even if `Rules.json` is edited by hand.
+- **Conditions**, all of which must hold: kind (`image`, `movie`, `audio`, `pdf`, `text`, `archive`, or any UTType), extension (`png, jpg`), name pattern (`Invoice *.pdf`, ignoring case), larger or smaller than some MB, older than some days, or a Finder tag. Folders, hidden files and partial downloads (`.download`, `.crdownload`, `.part`) never match.
+- **Actions**, run in order: run any catalog tool (its outputs land next to the file, with the tool's default options), move to a folder you choose (under a free name, never over another file), add a Finder tag, or move to the Trash. There is no delete action.
+
+The editor shows a **live preview**: the files in the folder that match right now, recalculated as you edit. *Save rule* leaves those files alone and handles new ones as they arrive; *Save and run on N files* handles them now too.
+
+**How it runs.** One FSEvents stream (`FSEventsWatcher`) covers every enabled rule's folder, recursively. A new or changed file is read twice, a second apart, and handled only once its size has settled, so downloads and copies finish first. Each rule handles a given file once per session (tracked by file number, so a move doesn't make it new), and tool outputs are never picked up by rules, so a rule can't loop on its own results.
+
+**Undo.** Every run is listed under *Activity* with what it did. **Undo** reverses the steps, last first: the file moves back (unless its old name was taken since, in which case it stays put and the run says so), tags come off, and a tool's outputs go to the Trash.
+
+**Storage.** Rules are JSON in `~/Library/Application Support/Folio/Rules.json` (`FOLIO_RULES_FILE` overrides it). A file that can't be read is copied to `Rules.json.unreadable` before anything new is saved.
+
+**When rules run.** While Folio is open, including when only the menu-bar shelf is (closing every window doesn't quit Folio). There's no login-item helper yet: assembling and signing a second bundle in `Contents/Library/LoginItems` from the Makefile was judged too fragile for this change, so after a restart rules start when Folio does. Events that happen while Folio is closed aren't replayed; *Save and run* on the rule catches up.
+
+Code: `Sources/Folio/Automation/FolderRules.swift` (model, matcher, store), `FSEventsWatcher.swift`, `FolderAutomation.swift` (running and Undo), `AutomationsView.swift` (the view, the rule editor, the shelf row). Tests: `Tests/FolioTests/FolderRulesTests.swift`, including a real FSEvents round trip.
