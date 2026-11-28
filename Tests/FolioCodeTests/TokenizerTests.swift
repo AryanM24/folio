@@ -160,6 +160,68 @@ struct TokenizerTests {
         #expect(spans(.markdown, "use snake_case_name here", .punctuation).isEmpty)
     }
 
+    @Test func latexCommandsAndComments() {
+        #expect(spans(.latex, "\\section{Intro} % note", .attribute) == ["\\section"])
+        #expect(spans(.latex, "\\section{Intro} % note", .comment) == ["% note"])
+    }
+
+    @Test func dockerfileInstructionsAnyCase() {
+        #expect(spans(.dockerfile, "FROM swift:6 AS build", .keyword) == ["FROM", "AS"])
+        #expect(spans(.dockerfile, "run echo $HOME # hi", .variable) == ["$HOME"])
+    }
+
+    @Test func makefileDirectivesAndVariables() {
+        #expect(spans(.makefile, "ifeq ($(CC),gcc) # x", .keyword) == ["ifeq"])
+        #expect(spans(.makefile, "ifeq ($(CC),gcc) # x", .comment) == ["# x"])
+        #expect(spans(.makefile, "\t${CC} -o $@", .variable) == ["${CC}", "$@"])
+    }
+
+    @Test func luaBlockCommentBeatsLineComment() {
+        #expect(spans(.lua, "--[[ a ]] local x = nil -- b", .comment) == ["--[[ a ]]", "-- b"])
+        #expect(spans(.lua, "local x = nil", .keyword) == ["local"])
+        let tokens = Language.lua.lexer.tokenize("--[[ open\nstill ]] end")
+        #expect(tokens.filter { $0.kind == .comment }.count == 2)
+    }
+
+    @Test func rLiterals() {
+        #expect(spans(.r, "x <- function(a) TRUE # c", .literal) == ["TRUE"])
+        #expect(spans(.r, "x <- function(a) TRUE # c", .keyword) == ["function"])
+    }
+
+    @Test func dartScalaKeywordsAndTypes() {
+        #expect(spans(.dart, "final int x = await f();", .keyword) == ["final", "await"])
+        #expect(spans(.dart, "final int x = await f();", .type) == ["int"])
+        #expect(spans(.scala, "case class Point(x: Int) extends Shape", .keyword) == ["case", "class", "extends"])
+    }
+
+    @Test func perlVariables() {
+        #expect(spans(.perl, "my $name = 'x'; # c", .variable) == ["$name"])
+        #expect(spans(.perl, "my $name = 'x'; # c", .keyword) == ["my"])
+    }
+
+    @Test func objcDirectivesAndLiterals() {
+        #expect(spans(.objc, "@interface View : NSView", .attribute) == ["@interface"])
+        #expect(spans(.objc, "BOOL ok = YES;", .literal) == ["YES"])
+        #expect(spans(.objc, "BOOL ok = YES;", .type) == ["BOOL"])
+    }
+
+    @Test func graphqlProtobufHCL() {
+        #expect(spans(.graphql, "query Q($id: ID!) { a }", .variable) == ["$id"])
+        #expect(spans(.graphql, "query Q($id: ID!) { a }", .keyword) == ["query"])
+        #expect(spans(.protobuf, "message A { repeated int32 x = 1; }", .keyword) == ["message", "repeated"])
+        #expect(spans(.protobuf, "message A { repeated int32 x = 1; }", .type) == ["A", "int32"])
+        #expect(spans(.hcl, "resource \"aws\" \"b\" { count = true } # c", .keyword) == ["resource"])
+        #expect(spans(.hcl, "resource \"aws\" \"b\" { count = true } # c", .comment) == ["# c"])
+    }
+
+    @Test func diffLines() {
+        let source = "--- a/x\n+++ b/x\n@@ -1 +1 @@\n-old\n+new\n same"
+        #expect(spans(.diff, source, .heading) == ["--- a/x", "+++ b/x"])
+        #expect(spans(.diff, source, .attribute) == ["@@ -1 +1 @@"])
+        #expect(spans(.diff, source, .keyword) == ["-old"])
+        #expect(spans(.diff, source, .string) == ["+new"])
+    }
+
     @Test func plainHasNoTokens() {
         #expect(Language.plain.lexer.tokenize("let x = 1").isEmpty)
     }
@@ -167,8 +229,11 @@ struct TokenizerTests {
     @Test(
         "Detects language from names and extensions",
         arguments: [
-            ("main.swift", Language.swift), ("App.tsx", .typescript), ("Makefile", .shell), ("README.md", .markdown),
+            ("main.swift", Language.swift), ("App.tsx", .typescript), ("Makefile", .makefile), ("README.md", .markdown),
             ("data.JSON", .json), ("ci.yml", .yaml), ("Cargo.toml", .toml), ("x.unknown", .plain), ("icon.svg", .svg),
+            ("Dockerfile", .dockerfile), ("paper.tex", .latex), ("main.tf", .hcl), ("fix.patch", .diff), ("View.m", .objc),
+            ("schema.graphql", .graphql), ("api.proto", .protobuf), ("init.lua", .lua), ("plot.R", .r), ("app.dart", .dart),
+            ("Main.scala", .scala), ("tool.pl", .perl),
         ])
     func detectsLanguage(name: String, expected: Language) {
         #expect(Language.detect(fileName: name) == expected)

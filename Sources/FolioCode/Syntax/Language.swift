@@ -8,6 +8,7 @@ public nonisolated enum Language: String, CaseIterable, Identifiable, Sendable {
     case python, ruby, shell, sql
     case html, xml, svg, css
     case json, yaml, toml, ini
+    case latex, dockerfile, makefile, lua, r, dart, scala, perl, objc, graphql, protobuf, hcl, diff
 
     public var id: String { rawValue }
 
@@ -38,6 +39,19 @@ public nonisolated enum Language: String, CaseIterable, Identifiable, Sendable {
         case .yaml: "YAML"
         case .toml: "TOML"
         case .ini: "INI"
+        case .latex: "LaTeX"
+        case .dockerfile: "Dockerfile"
+        case .makefile: "Makefile"
+        case .lua: "Lua"
+        case .r: "R"
+        case .dart: "Dart"
+        case .scala: "Scala"
+        case .perl: "Perl"
+        case .objc: "Objective-C"
+        case .graphql: "GraphQL"
+        case .protobuf: "Protocol Buffers"
+        case .hcl: "HCL"
+        case .diff: "Diff"
         }
     }
 
@@ -66,17 +80,32 @@ public nonisolated enum Language: String, CaseIterable, Identifiable, Sendable {
         case .yaml: ConfigLexer(flavor: .yaml)
         case .toml: ConfigLexer(flavor: .toml)
         case .ini: ConfigLexer(flavor: .ini)
+        case .latex: GenericLexer(grammar: Grammars.latex)
+        case .dockerfile: GenericLexer(grammar: Grammars.dockerfile)
+        case .makefile: GenericLexer(grammar: Grammars.makefile)
+        case .lua: GenericLexer(grammar: Grammars.lua)
+        case .r: GenericLexer(grammar: Grammars.r)
+        case .dart: GenericLexer(grammar: Grammars.dart)
+        case .scala: GenericLexer(grammar: Grammars.scala)
+        case .perl: GenericLexer(grammar: Grammars.perl)
+        case .objc: GenericLexer(grammar: Grammars.objc)
+        case .graphql: GenericLexer(grammar: Grammars.graphql)
+        case .protobuf: GenericLexer(grammar: Grammars.protobuf)
+        case .hcl: GenericLexer(grammar: Grammars.hcl)
+        case .diff: DiffLexer()
         }
     }
 
     /// Token for ⌘/ on a single line, if the language has one.
     var lineComment: String? {
         switch self {
-        case .swift, .javascript, .typescript, .java, .kotlin, .c, .cpp, .csharp, .go, .rust, .php: "//"
-        case .python, .ruby, .shell, .yaml, .toml: "#"
+        case .swift, .javascript, .typescript, .java, .kotlin, .c, .cpp, .csharp, .go, .rust, .php, .dart, .scala, .objc, .protobuf, .hcl:
+            "//"
+        case .python, .ruby, .shell, .yaml, .toml, .dockerfile, .makefile, .r, .perl, .graphql: "#"
         case .ini: ";"
-        case .sql: "--"
-        case .plain, .markdown, .html, .xml, .svg, .css, .json: nil
+        case .sql, .lua: "--"
+        case .latex: "%"
+        case .plain, .markdown, .html, .xml, .svg, .css, .json, .diff: nil
         }
     }
 
@@ -139,7 +168,7 @@ public nonisolated enum Language: String, CaseIterable, Identifiable, Sendable {
         "js": .javascript, "mjs": .javascript, "cjs": .javascript, "jsx": .javascript,
         "ts": .typescript, "tsx": .typescript, "mts": .typescript, "cts": .typescript,
         "java": .java, "kt": .kotlin, "kts": .kotlin,
-        "c": .c, "h": .c, "m": .c,
+        "c": .c, "h": .c, "m": .objc,
         "cc": .cpp, "cpp": .cpp, "cxx": .cpp, "hpp": .cpp, "hh": .cpp, "hxx": .cpp, "mm": .cpp,
         "cs": .csharp, "go": .go, "rs": .rust, "php": .php,
         "py": .python, "pyw": .python, "pyi": .python,
@@ -152,16 +181,23 @@ public nonisolated enum Language: String, CaseIterable, Identifiable, Sendable {
         "json": .json, "jsonc": .json, "geojson": .json, "webmanifest": .json,
         "yaml": .yaml, "yml": .yaml, "toml": .toml,
         "ini": .ini, "cfg": .ini, "conf": .ini, "properties": .ini, "env": .ini,
+        "tex": .latex, "sty": .latex, "cls": .latex, "ltx": .latex, "bib": .latex,
+        "dockerfile": .dockerfile, "containerfile": .dockerfile, "mk": .makefile, "mak": .makefile,
+        "lua": .lua, "r": .r, "dart": .dart, "scala": .scala, "sc": .scala, "sbt": .scala,
+        "pl": .perl, "pm": .perl, "graphql": .graphql, "gql": .graphql, "graphqls": .graphql,
+        "proto": .protobuf, "tf": .hcl, "tfvars": .hcl, "hcl": .hcl, "nomad": .hcl,
+        "diff": .diff, "patch": .diff, "rej": .diff,
     ]
 
     private static let byFileName: [String: Language] = [
-        "makefile": .shell, "dockerfile": .shell, ".bashrc": .shell, ".zshrc": .shell, ".bash_profile": .shell,
+        "makefile": .makefile, "gnumakefile": .makefile, "dockerfile": .dockerfile, "containerfile": .dockerfile, ".bashrc": .shell, ".zshrc": .shell, ".bash_profile": .shell,
         ".profile": .shell, ".env": .ini, ".gitconfig": .ini, ".editorconfig": .ini,
         "gemfile": .ruby, "rakefile": .ruby, "podfile": .ruby, "package.resolved": .json,
     ]
 
     private static let aliases: [String: Language] = [
-        "objc": .c, "objective-c": .c, "c++": .cpp, "c#": .csharp, "golang": .go,
+        "objc": .objc, "objective-c": .objc, "tex": .latex, "docker": .dockerfile, "make": .makefile,
+        "terraform": .hcl, "patch": .diff, "proto": .protobuf, "objectivec": .objc, "c++": .cpp, "c#": .csharp, "golang": .go,
         "py": .python, "python3": .python, "sh": .shell, "bash": .shell, "zsh": .shell, "console": .shell,
         "js": .javascript, "node": .javascript, "ts": .typescript, "yml": .yaml, "text": .plain, "txt": .plain,
     ]
@@ -169,7 +205,7 @@ public nonisolated enum Language: String, CaseIterable, Identifiable, Sendable {
     private static let byType: [(UTType, Language)] = [
         (.swiftSource, .swift), (.pythonScript, .python), (.shellScript, .shell), (.javaScript, .javascript),
         (.json, .json), (.yaml, .yaml), (.svg, .svg), (.html, .html), (.xml, .xml), (.propertyList, .xml),
-        (.cSource, .c), (.cHeader, .c), (.cPlusPlusSource, .cpp), (.rubyScript, .ruby), (.phpScript, .php),
+        (.objectiveCSource, .objc), (.cSource, .c), (.cHeader, .c), (.cPlusPlusSource, .cpp), (.rubyScript, .ruby), (.phpScript, .php),
         (UTType("net.daringfireball.markdown") ?? .plainText, .markdown),
     ]
 }
