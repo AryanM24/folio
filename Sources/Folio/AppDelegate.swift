@@ -1,4 +1,5 @@
 import AppKit
+import FolioIntelligence
 import FolioKit
 import Quartz
 
@@ -20,6 +21,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         NSApp.servicesProvider = self
         NSUpdateDynamicServices()
         MenuVisibility.install()
+        // Smart names in batch rename, only where the on-device model can run.
+        if SmartNames.isAvailable { RenameSheet.suggestNames = { try await SmartNames.suggestNames(for: $0) } }
         ShelfController.shared.update()
     }
 
