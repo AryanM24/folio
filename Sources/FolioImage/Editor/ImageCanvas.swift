@@ -401,7 +401,11 @@ struct ImageCanvas: View {
                 TransformHandles(model: model, size: size)
                 if model.showGuides { RulersAndGuides(model: model, size: size) }
                 if model.tab == .crop {
-                    if model.perspectiveDraft == nil { CropOverlay(model: model, size: size) } else { PerspectiveOverlay(model: model, size: size) }
+                    if model.perspectiveDraft == nil {
+                        CropOverlay(model: model, size: size)
+                    } else {
+                        PerspectiveOverlay(model: model, size: size)
+                    }
                 }
                 if model.liveTextEnabled, let image = model.preview {
                     LiveTextOverlay(image: image).frame(width: size.width, height: size.height)

@@ -27,7 +27,10 @@ import Testing
     @Test func migratedMarkupRendersWhereMarkupDid() throws {
         let source = try SourceImage(data: TestImages.data(.png, width: 120, height: 80))
         var recipe = EditRecipe()
-        recipe.markup = [MarkupItem(kind: .pen, points: [CGPoint(x: 20, y: 40), CGPoint(x: 100, y: 40)], color: RGBA(red: 0, green: 1, blue: 0), lineWidth: 10)]
+        recipe.markup = [
+            MarkupItem(
+                kind: .pen, points: [CGPoint(x: 20, y: 40), CGPoint(x: 100, y: 40)], color: RGBA(red: 0, green: 1, blue: 0), lineWidth: 10)
+        ]
         let before = try RenderPipeline.render(source, recipe: recipe, final: true)
         recipe.migrateMarkup()
         let after = try RenderPipeline.render(source, recipe: recipe, final: true)

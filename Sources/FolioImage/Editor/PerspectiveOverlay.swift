@@ -53,7 +53,9 @@ extension ImageEditorModel {
         guard let found = rectangles.results?.first ?? document.results?.first else { return nil }
         // Vision's origin is bottom-left.
         func flip(_ p: CGPoint) -> CGPoint { CGPoint(x: p.x, y: 1 - p.y) }
-        return Quad(topLeft: flip(found.topLeft), topRight: flip(found.topRight), bottomRight: flip(found.bottomRight), bottomLeft: flip(found.bottomLeft))
+        return Quad(
+            topLeft: flip(found.topLeft), topRight: flip(found.topRight), bottomRight: flip(found.bottomRight),
+            bottomLeft: flip(found.bottomLeft))
     }
 }
 
