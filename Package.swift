@@ -81,7 +81,7 @@ let package = Package(
         editor("FolioImage"),
         editor("FolioCode"),
         editor("FolioMedia", dependencies: ["FolioConvert"]),
-        editor("FolioArchive", dependencies: ["CArchive"]),
+        editor("FolioArchive", dependencies: ["CArchive", "FolioConvert"]),
         editor("FolioPreview", dependencies: ["FolioConvert"]),
         // The system libarchive (/usr/lib/libarchive.2.dylib). The SDK ships no headers, so
         // `shim.h` declares only the functions Folio calls.

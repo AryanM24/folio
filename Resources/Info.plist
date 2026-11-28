@@ -18,6 +18,7 @@
 			<key>LSItemContentTypes</key>
 			<array>
 				<string>com.adobe.pdf</string>
+				<string>com.adobe.illustrator.ai-image</string>
 			</array>
 			<key>NSUbiquitousDocumentUserActivityType</key>
 			<string>app.folio.editing</string>
@@ -196,7 +197,6 @@
 				<string>public.geometry-definition-format</string>
 				<string>public.standard-tesselated-geometry-format</string>
 				<string>public.polygon-file-format</string>
-				<string>com.adobe.illustrator.ai-image</string>
 				<string>com.adobe.encapsulated-postscript</string>
 			</array>
 			<key>NSUbiquitousDocumentUserActivityType</key>
