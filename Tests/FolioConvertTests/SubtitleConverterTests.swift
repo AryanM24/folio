@@ -71,6 +71,20 @@ struct SubtitleConverterTests {
         #expect(none.error?.code == .unsupportedInput)
     }
 
+    @Test("The subtitles.add tool pairs one subtitles file with each movie, next to the movie")
+    func addTool() async throws {
+        let dir = try Fixture.folder()
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let mov = dir.appending(path: "clip.mov"), srt = dir.appending(path: "cues.srt")
+        try await Fixture.clip(mov, seconds: 2)
+        try Self.srt.write(to: srt, atomically: true, encoding: .utf8)
+        #expect(SubtitleTools.all.map(\.id) == ["subtitles.add", "subtitles.burnIn"])
+        let outputs = try await SubtitleTools.add.run([srt, mov], [:])
+        #expect(outputs.map(\.lastPathComponent) == ["clip subtitled.mov"])
+        #expect(try await AVURLAsset(url: outputs[0]).loadTracks(withMediaType: .subtitle).count == 1)
+        await #expect(throws: ConvertError.self) { try await SubtitleTools.burnIn.run([mov, mov], [:]) }
+    }
+
     @Test("Burning in draws the cue into the bottom of the picture")
     func burnIn() async throws {
         let dir = try Fixture.folder()
