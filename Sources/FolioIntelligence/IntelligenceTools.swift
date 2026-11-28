@@ -7,7 +7,7 @@ import UniformTypeIdentifiers
 /// Summaries, questions and names have no tool on purpose: an agent calling Folio is a better
 /// model than the one on the Mac, and in the app they live in the editors and the rename sheet.
 public enum IntelligenceTools {
-    public nonisolated static let all: [FolioTool] = [translate]
+    public nonisolated static let all: [FolioTool] = [translate, tablesFromScans]
 
     nonisolated static let translate = FolioTool(
         id: "docs.translate",
@@ -25,5 +25,16 @@ public enum IntelligenceTools {
             outputs.append(try await Translator.translateFile(url, to: options["to"] ?? "en"))
         }
         return outputs
+    }
+
+    nonisolated static let tablesFromScans = FolioTool(
+        id: "sheets.fromScan",
+        title: "Tables to Spreadsheet",
+        subtitle: "Read the tables in scans and photos into Excel or CSV (macOS 26)",
+        symbol: "tablecells.badge.ellipsis",
+        inputTypes: DocumentTables.inputTypes,
+        options: [.init(id: "format", label: "Save as", choices: [("xlsx", "Excel (.xlsx)"), ("csv", "CSV")], defaultValue: "xlsx")]
+    ) { inputs, options in
+        [try await DocumentTables.spreadsheet(from: inputs, format: options["format"] ?? "xlsx")]
     }
 }
