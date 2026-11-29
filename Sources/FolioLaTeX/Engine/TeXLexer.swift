@@ -162,7 +162,7 @@ public nonisolated enum TeXLexer {
                     i = min(n, k + 1)
                     continue
                 }
-                if inMath {
+                if inMath, !["label", "ref", "eqref", "tag"].contains(name) {
                     emit(.math, i, nameEnd)
                     i = nameEnd
                     continue

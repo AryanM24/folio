@@ -69,14 +69,16 @@ struct TableBuilder: View {
                 }
             }
 
-            Text(TeXTable.latex(spec))
-                .font(.system(size: 11, design: .monospaced))
-                .foregroundStyle(Hero.muted)
-                .textSelection(.enabled)
-                .lineLimit(10)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(12)
-                .background(Hero.surfaceSecondary, in: .rect(cornerRadius: Hero.Radius.xl))
+            ScrollView {
+                Text(TeXTable.latex(spec))
+                    .font(.system(size: 11, design: .monospaced))
+                    .foregroundStyle(Hero.muted)
+                    .textSelection(.enabled)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(12)
+            }
+            .frame(height: 200)
+            .background(Hero.surfaceSecondary, in: .rect(cornerRadius: Hero.Radius.xl))
                 .accessibilityLabel("Generated LaTeX")
 
             HStack {

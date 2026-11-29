@@ -91,18 +91,19 @@ public nonisolated enum TeXCompiler {
         let stem = request.root.deletingPathExtension().lastPathComponent
         let pdf = out.appending(path: stem + ".pdf")
         let logURL = out.appending(path: stem + ".log")
-        // A stale PDF must never pass for a fresh one.
-        let before = (try? pdf.resourceValues(forKeys: [.contentModificationDateKey]))?.contentModificationDate
+        // A stale PDF must never pass for a fresh one (and Tectonic skips rewriting an unchanged PDF).
+        try? FileManager.default.removeItem(at: pdf)
 
         var arguments: [String]
         switch request.engine.kind {
         case .latexmk:
             // -norc: a project's latexmkrc is Perl and runs on load; a downloaded project must not
             // run code just by being compiled. No shell escape, for the same reason.
+            // The engine choice goes first so the options after it apply to its command too.
             arguments = [
-                "-norc", "-no-shell-escape", "-interaction=nonstopmode", "-file-line-error", "-synctex=1", "-outdir=\(out.path)", "-f",
+                engineFlag(for: request.root), "-norc", "-no-shell-escape", "-interaction=nonstopmode", "-file-line-error", "-synctex=1",
+                "-outdir=\(out.path)", "-f",
             ]
-            arguments.append(engineFlag(for: request.root))
         case .tectonic:
             arguments = [
                 "-X", "compile", "--untrusted", "-Z", "continue-on-errors", "--synctex", "--keep-logs", "--keep-intermediates", "-o", out.path,
@@ -136,8 +137,7 @@ public nonisolated enum TeXCompiler {
             diagnostics.insert(
                 TeXDiagnostic(severity: .error, file: nil, line: nil, message: "The compiler stopped: \(TeXLog.plainTectonic(detail))", raw: detail), at: 0)
         }
-        let after = (try? pdf.resourceValues(forKeys: [.contentModificationDateKey]))?.contentModificationDate
-        let fresh = after != nil && after != before
+        let fresh = FileManager.default.fileExists(atPath: pdf.path)
         let synctex = [stem + ".synctex.gz", stem + ".synctex"].map { out.appending(path: $0) }.first {
             FileManager.default.fileExists(atPath: $0.path)
         }
@@ -152,7 +152,7 @@ public nonisolated enum TeXCompiler {
         let packages = Set(TeXStructure.parse(text).packages)
         // --safer: Lua in a document can't run programs or write outside the build, even with shell escape off.
         if packages.contains("luacode") || packages.contains("luatexja") || text.contains("% !TEX program = lualatex") {
-            return "-lualatex=lualatex --safer --nosocket %O %S"
+            return "-lualatex=lualatex --safer --nosocket --no-shell-escape %O %S"
         }
         if packages.contains("fontspec") || packages.contains("unicode-math") || packages.contains("polyglossia")
             || text.contains("% !TEX program = xelatex")
@@ -181,6 +181,10 @@ nonisolated enum ProcessRunner {
         // latexmk calls pdflatex, bibtex and biber by name.
         environment["PATH"] = (TeXEngine.searchFolders + [environment["PATH"] ?? ""]).joined(separator: ":")
         environment["max_print_line"] = "10000"  // unwrapped log lines
+        // Paranoid file access (TeX Live): no absolute or `..` paths, so a document can only read
+        // and write inside its own folder and the TeX tree.
+        environment["openin_any"] = "p"
+        environment["openout_any"] = "p"
         process.environment = environment
         process.standardInput = FileHandle.nullDevice
         let outPipe = Pipe()

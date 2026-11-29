@@ -12,7 +12,10 @@ public nonisolated enum TeXText {
         func gap(to end: Int) {
             if end > cursor { ranges.append(NSRange(location: cursor, length: end - cursor)) }
         }
+        var previous: TeXTokenKind?
         for token in tokens ?? [] {
+            defer { previous = token.kind }
+            guard token.end > cursor else { continue }
             switch token.kind {
             case .heading:
                 // `\section{Title}`: the title is prose, the command isn't.
@@ -21,14 +24,15 @@ public nonisolated enum TeXText {
                 while open < token.end, line[open] != 123 { open += 1 }
                 if open + 1 < token.end { ranges.append(NSRange(location: open + 1, length: max(0, token.end - open - 2))) }
                 cursor = token.end
-            case .brace where line[token.start] == 91 && token.end - token.start == 1:
-                // `[opt]` right after a command: options, not prose.
+            case .brace where line[token.end - 1] == 91 || (line[token.end - 1] == 123 && previous == .environment):
+                // `[opt]` after a command, or `{lrr}` after `\begin{tabular}`: options, not prose.
                 gap(to: token.start)
+                let closer: UInt16 = line[token.end - 1] == 91 ? 93 : 125
                 var close = token.end
-                while close < line.count, line[close] != 93 { close += 1 }
-                cursor = min(line.count, close + 1)
+                while close < line.count, line[close] != closer { close += 1 }
+                cursor = max(cursor, min(line.count, close + 1))
             default:
-                gap(to: token.start)
+                gap(to: max(cursor, token.start))
                 cursor = max(cursor, token.end)
             }
         }

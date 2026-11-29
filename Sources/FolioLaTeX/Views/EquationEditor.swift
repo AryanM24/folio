@@ -137,10 +137,13 @@ struct EquationEditor: View {
 
     private func symbolImage(_ item: SymbolItem) -> NSImage {
         var options = MathRender.Options()
-        options.fontSize = item.preview.count > 6 ? 11 : 15
+        options.fontSize = 16
         options.display = false
         options.padding = 0
         options.color = scheme == .dark ? .white : .black
+        // One size for every symbol; only the big structures shrink to fit the 40×28 cell.
+        let natural = MathRender.layout(item.preview, options: options).size
+        options.fontSize *= min(1, 40 / max(natural.width, 1), 28 / max(natural.height, 1))
         return MathRender.image(item.preview, options: options)
     }
 
@@ -213,7 +216,7 @@ enum SymbolGroup: CaseIterable, Hashable {
         switch self {
         case .structures:
             return [
-                s("\\frac{${1:a}}{${2:b}}", "Fraction", "\\frac{a}{b}"), s("^{${1:2}}", "Superscript", "x^{2}"), s("_{${1:i}}", "Subscript", "x_{i}"),
+                s("\\frac{${1:a}}{${2:b}}", "Fraction", "\\dfrac{a}{b}"), s("^{${1:2}}", "Superscript", "x^{2}"), s("_{${1:i}}", "Subscript", "x_{i}"),
                 s("\\sqrt{${1:x}}", "Square root", "\\sqrt{x}"), s("\\sqrt[${1:n}]{${2:x}}", "Nth root", "\\sqrt[n]{x}"),
                 s("\\sum_{${1:i=1}}^{${2:n}}", "Sum", "\\sum"), s("\\prod_{${1:i=1}}^{${2:n}}", "Product", "\\prod"),
                 s("\\int_{${1:a}}^{${2:b}}", "Integral", "\\int"), s("\\lim_{${1:x \\to 0}}", "Limit", "\\lim"),

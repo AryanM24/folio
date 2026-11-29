@@ -12,7 +12,7 @@ struct LaTeXSidebar: View {
                 [
                     (SidebarTab.outline, "Outline", nil),
                     (SidebarTab.files, "Files", nil),
-                    (SidebarTab.problems, problemsTitle, nil),
+                    (SidebarTab.problems, "Problems", nil),
                 ], selection: $tab
             )
             .padding(12)
@@ -27,11 +27,6 @@ struct LaTeXSidebar: View {
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         }
         .background(Hero.background)
-    }
-
-    private var problemsTitle: String {
-        let count = controller.diagnostics.filter { $0.severity != .badbox }.count
-        return count > 0 ? "Problems \(count)" : "Problems"
     }
 }
 
@@ -194,21 +189,24 @@ struct ProblemRow: View {
                     .foregroundStyle(Hero.foreground)
                     .fixedSize(horizontal: false, vertical: true)
             }
-            HStack(spacing: 8) {
-                Text(location)
-                    .font(.system(size: 11, design: .monospaced))
-                    .foregroundStyle(Hero.muted)
-                Spacer(minLength: 4)
-                if let fix = diagnostic.fix {
-                    Button(fix.title) { controller.applyFix(diagnostic) }
-                        .buttonStyle(.hero(.secondary, size: .sm))
-                        .controlSize(.small)
-                        .help("Quick fix")
+            Text(location)
+                .font(.system(size: 11, design: .monospaced))
+                .foregroundStyle(Hero.muted)
+                .padding(.leading, 15)
+            if let fix = diagnostic.fix {
+                Button {
+                    controller.applyFix(diagnostic)
+                } label: {
+                    Label(fix.title, systemImage: "wand.and.stars").lineLimit(1)
                 }
+                .buttonStyle(.hero(.secondary, size: .sm))
+                .help("Quick fix")
+                .padding(.leading, 15)
+                .padding(.top, 2)
             }
-            .padding(.leading, 15)
         }
         .padding(10)
+        .frame(maxWidth: .infinity, alignment: .leading)
         .background(Hero.surface, in: .rect(cornerRadius: Hero.Radius.xl))
         .contentShape(.rect)
         .onTapGesture { controller.reveal(diagnostic) }

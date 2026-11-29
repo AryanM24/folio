@@ -19,9 +19,15 @@ enum SidebarTab: Hashable { case outline, files, problems }
 
 struct LaTeXEditorScreen: View {
     @ObservedObject var document: LaTeXDocument
-    @State var controller = LaTeXController()
+    @State var controller: LaTeXController
     @State private var layout = LaTeXLayout.split
-    @State private var sidebarTab = SidebarTab.outline
+    @State private var sidebarTab: SidebarTab
+
+    init(document: LaTeXDocument, controller: LaTeXController = LaTeXController(), initialTab: SidebarTab = .outline) {
+        self.document = document
+        _controller = State(initialValue: controller)
+        _sidebarTab = State(initialValue: initialTab)
+    }
     @SceneStorage("latex.showsSidebar") private var showsSidebar = true
     @AppStorage("code.fontSize") private var fontSize = 13.0
     @State private var showsTemplates = false
@@ -34,7 +40,7 @@ struct LaTeXEditorScreen: View {
             HStack(spacing: 0) {
                 if showsSidebar {
                     LaTeXSidebar(controller: controller, tab: $sidebarTab)
-                        .frame(width: 248)
+                        .frame(width: 272)
                         .transition(.move(edge: .leading).combined(with: .opacity))
                     Rectangle().fill(Hero.separator).frame(width: 1)
                 }
@@ -63,9 +69,10 @@ struct LaTeXEditorScreen: View {
             }
         }
         .onAppear {
-            controller.fileURL = configuration?.fileURL
             controller.undoManager = undoManager
-            if document.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty, configuration?.isEditable ?? true { showsTemplates = true }
+            guard let configuration else { return }  // previews and snapshots set the controller up themselves
+            controller.fileURL = configuration.fileURL
+            if document.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty, configuration.isEditable { showsTemplates = true }
             if controller.engine != nil, controller.autoCompile, !showsTemplates { controller.compile() }
         }
         .onChange(of: configuration?.fileURL) { _, url in controller.fileURL = url }

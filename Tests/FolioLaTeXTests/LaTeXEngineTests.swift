@@ -391,3 +391,19 @@ struct MathRenderTests {
         #expect(MathAlphabet.italic("h") == "ℎ")
     }
 }
+
+@Suite("Spell check ranges", .timeLimit(.minutes(1)))
+struct ProseRangeTests {
+    func prose(_ line: String) -> [String] {
+        let units = Array(line.utf16)
+        let ranges = units.withUnsafeBufferPointer { TeXText.proseRanges($0, state: .initial).ranges }
+        return ranges.map { (line as NSString).substring(with: $0) }.map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
+    }
+
+    @Test func skipsOptionsAndColumnSpecs() {
+        #expect(prose(#"\begin{table}[htbp]"#) == [])
+        #expect(prose(#"\begin{tabular}{lrr} Words"#) == ["Words"])
+        #expect(prose(#"\section{A title} then text"#) == ["A title", "then text"])
+        #expect(prose(#"See $x$ and \cite{key}."#) == ["See", "and", "."])
+    }
+}

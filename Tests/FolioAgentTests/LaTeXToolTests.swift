@@ -60,6 +60,24 @@ struct LaTeXToolTests {
         #expect(output.isError)
     }
 
+    @Test func refusesIncludesOutsideAllowedFolders() async throws {
+        let dir = try makeTempFolder()
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let project = dir.appending(path: "project")
+        try FileManager.default.createDirectory(at: project, withIntermediateDirectories: true)
+        for target in ["../secret", "/etc/hosts"] {
+            try "\\documentclass{article}\\begin{document}\\input{\(target)}\\end{document}".write(
+                to: project.appending(path: "main.tex"), atomically: true, encoding: .utf8)
+            for action in [Agent.LaTeXOptions.Action.check, .compile] {
+                var request = Agent.LaTeXOptions()
+                request.action = action
+                request.path = project.appending(path: "main.tex").path
+                let output = await Agent.latex(request, context: ToolContext(policy: PathPolicy(roots: [project])))
+                #expect(output.isError, "\(target) \(action)")
+            }
+        }
+    }
+
     @Test func listsEngines() async {
         var request = Agent.LaTeXOptions()
         request.action = .engines

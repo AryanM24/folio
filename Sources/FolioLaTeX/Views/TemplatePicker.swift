@@ -18,7 +18,7 @@ struct TemplatePicker: View {
                         .font(.system(size: 13))
                         .foregroundStyle(Hero.muted)
                 }
-                LazyVGrid(columns: [GridItem(.adaptive(minimum: 150, maximum: 190), spacing: 16)], alignment: .leading, spacing: 16) {
+                LazyVGrid(columns: [GridItem(.adaptive(minimum: 150, maximum: 190), spacing: 16, alignment: .top)], alignment: .leading, spacing: 16) {
                     ForEach(TeXTemplate.allCases) { template in
                         Button {
                             controller.applyTemplate(template)
@@ -69,7 +69,7 @@ struct TemplateTile: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            page
+            Color.clear.aspectRatio(8.5 / 11, contentMode: .fit).overlay { page }
             VStack(alignment: .leading, spacing: 2) {
                 Text(template.title).font(.system(size: 13, weight: .medium)).foregroundStyle(Hero.foreground)
                 Text(template.subtitle).font(.system(size: 12)).foregroundStyle(Hero.muted).lineLimit(2)
@@ -90,6 +90,7 @@ struct TemplateTile: View {
         }
         .aspectRatio(landscape ? 4 / 3 : 8.5 / 11, contentMode: .fit)
         .shadow(color: .black.opacity(scheme == .dark ? 0 : 0.06), radius: 2, y: 1)
+        // Every tile reserves a portrait page's height, so names line up across a row.
         .accessibilityHidden(true)
     }
 

@@ -31,7 +31,7 @@ extension Agent {
                 return ToolOutput(structured: ["engines": .array(list)], text: text, image: nil, isError: false, ok: 1, failed: 0)
             case .check:
                 let url = try source(request.path, policy: context.policy)
-                return check(url, start: start)
+                return try check(url, policy: context.policy, start: start)
             case .compile:
                 let url = try source(request.path, policy: context.policy)
                 return try await compile(url, request: request, context: context, start: start)
@@ -61,7 +61,7 @@ extension Agent {
         let text = (try? String(contentsOf: url, encoding: .utf8)) ?? ""
         let project = TeXProject.load(for: url, text: text)
         // Every file the compile reads must be inside the allowed folders.
-        _ = try context.policy.check(project.root.path, .read)
+        try checkReads(project, policy: context.policy)
         var compile = TeXCompiler.Request(root: project.root, engine: engine)
         compile.allowDownloads = request.allowDownloads
         var known = TeXLog.Known()
@@ -110,10 +110,11 @@ extension Agent {
 
     /// Problems you can find without compiling: undefined references and citations,
     /// unmatched environments, missing included files. Plus the outline and word count.
-    private static func check(_ url: URL, start: ContinuousClock.Instant) -> ToolOutput {
+    private static func check(_ url: URL, policy: PathPolicy, start: ContinuousClock.Instant) throws -> ToolOutput {
         let text = (try? String(contentsOf: url, encoding: .utf8)) ?? ""
         let structure = TeXStructure.parse(text)
         let project = TeXProject.load(for: url, text: text)
+        try checkReads(project, policy: policy)
         let labels = Set(structure.labels.map(\.key) + project.labels.map(\.key))
         let keys = Set(project.bibliography.map(\.key))
         var problems: [JSONValue] = []
@@ -148,6 +149,20 @@ extension Agent {
         var summary = "\(url.lastPathComponent): \(words) words, \(structure.sections.count) sections, \(problems.count) problem\(problems.count == 1 ? "" : "s")"
         for p in problems.prefix(30) { summary += "\nwarning: \(p["line"]?.int ?? 0): \(p["message"]?.string ?? "")" }
         return ToolOutput(structured: .object(structured), text: summary, image: nil, isError: false, ok: 1, failed: 0)
+    }
+
+    /// The root, every included file, every bibliography and every image must be readable under
+    /// the policy: a document can't use `\input{/etc/…}` or `../../` to reach outside.
+    private static func checkReads(_ project: TeXProject, policy: PathPolicy) throws {
+        _ = try policy.check(project.root.path, .read)
+        for source in project.sources {
+            _ = try policy.check(source.path, .read)
+            let s = TeXStructure.parse((try? String(contentsOf: source, encoding: .utf8)) ?? "")
+            for path in s.includes.map(\.path) + s.bibliographies {
+                let url = path.hasPrefix("/") || path.hasPrefix("~") ? URL(filePath: path) : project.folder.appending(path: path)
+                _ = try policy.check(url.standardizedFileURL.path, .read)
+            }
+        }
     }
 
     private static func resolve(_ file: String, in folder: URL) -> String {

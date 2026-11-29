@@ -60,7 +60,8 @@ public nonisolated enum MathRender {
         case glyph(String, Kind)
         case group([Node])
         case scripts(base: Node, sup: Node?, sub: Node?)
-        case fraction(Node, Node, bar: Bool)
+        /// `full`: \\dfrac keeps full-size parts even inline.
+        case fraction(Node, Node, bar: Bool, full: Bool = false)
         case root(Node, index: Node?)
         case accent(Node, String, stretch: Bool)
         case bigOperator(String, limits: Bool)
@@ -279,7 +280,7 @@ public nonisolated enum MathRender {
             switch name {
             case "frac", "dfrac", "tfrac", "cfrac":
                 let a = argument()
-                return .fraction(a, argument(), bar: true)
+                return .fraction(a, argument(), bar: true, full: name == "dfrac" || name == "cfrac")
             case "binom":
                 let a = argument()
                 return .delimited("(", .fraction(a, argument(), bar: false), ")")
@@ -451,6 +452,13 @@ public nonisolated enum MathRender {
             }
         }
 
+        /// The glyphs' ink, relative to the baseline origin.
+        static func inkBounds(_ text: String, size: CGFloat) -> CGRect {
+            let line = CTLineCreateWithAttributedString(NSAttributedString(string: text, attributes: [.font: font(size) as Any]))
+            let bounds = CTLineGetBoundsWithOptions(line, .useGlyphPathBounds)
+            return bounds.isNull ? CGRect(x: 0, y: size * 0.5, width: size * 0.3, height: size * 0.1) : bounds
+        }
+
         static func spacing(_ left: Kind?, _ right: Kind, _ style: Style) -> CGFloat {
             guard let left, style.scriptLevel == 0 else { return 0 }
             let em = style.em
@@ -516,7 +524,10 @@ public nonisolated enum MathRender {
                 return glyphs(name, style)
             case .scripts(let base, let sup, let sub):
                 if case .bigOperator(let op, let limits) = base, limits, style.display {
-                    return limitsBox(op, sup: sup, sub: sub, style)
+                    return limitsBox(single(.bigOperator(op, limits: true), style), sup: sup, sub: sub, style)
+                }
+                if case .glyph(let name, .function) = base, style.display, ["lim", "liminf", "limsup", "max", "min", "sup", "inf", "det", "Pr"].contains(name) {
+                    return limitsBox(single(base, style), sup: sup, sub: sub, style)
                 }
                 let b = single(base, style)
                 let script = style.script
@@ -542,8 +553,8 @@ public nonisolated enum MathRender {
                     supBox?.draw(context, CGPoint(x: origin.x + b.width + italicCorrection, y: origin.y + supShift), color)
                     subBox?.draw(context, CGPoint(x: origin.x + b.width, y: origin.y - subShift), color)
                 }
-            case .fraction(let numerator, let denominator, let bar):
-                let inner = style.display && style.scriptLevel == 0 ? style : style.script
+            case .fraction(let numerator, let denominator, let bar, let full):
+                let inner = (style.display || full) && style.scriptLevel == 0 ? style : style.script
                 let n = single(numerator, inner)
                 let d = single(denominator, inner)
                 let thickness = max(1, style.size * 0.05)
@@ -612,11 +623,16 @@ public nonisolated enum MathRender {
                         context.fill(CGRect(x: origin.x + style.size * 0.03, y: origin.y + lift, width: b.width - style.size * 0.06, height: thickness))
                     }
                 }
-                let markBox = glyphs(mark, style)
-                let markShift = b.ascent - style.size * 0.42
-                return Box(width: b.width, ascent: max(b.ascent, markShift + markBox.ascent), descent: b.descent) { context, origin, color in
+                // Sit the mark's ink just above the base's ink, centered on it.
+                let glyph = ["^": "ˆ", "~": "˜"][mark] ?? mark
+                let markSize = glyph == "→" ? style.size * 0.7 : style.size
+                let markBox = glyphs(glyph, style, size: markSize)
+                let ink = inkBounds(glyph, size: markSize)
+                let markShift = b.ascent + style.size * 0.06 - ink.minY
+                let dx = (b.width - ink.width) / 2 - ink.minX + (b.width < style.size * 0.7 ? style.size * 0.04 : 0)
+                return Box(width: b.width, ascent: markShift + ink.maxY, descent: b.descent) { context, origin, color in
                     b.draw(context, origin, color)
-                    markBox.draw(context, CGPoint(x: origin.x + (b.width - markBox.width) / 2 + style.size * 0.05, y: origin.y + markShift), color)
+                    markBox.draw(context, CGPoint(x: origin.x + dx, y: origin.y + markShift), color)
                 }
             case .bigOperator(let op, _):
                 let size = style.display ? style.size * 1.45 : style.size * 1.1
@@ -688,8 +704,7 @@ public nonisolated enum MathRender {
             }
         }
 
-        static func limitsBox(_ op: String, sup: Node?, sub: Node?, _ style: Style) -> Box {
-            let opBox = single(.bigOperator(op, limits: true), style)
+        static func limitsBox(_ opBox: Box, sup: Node?, sub: Node?, _ style: Style) -> Box {
             let script = style.script
             let supBox = sup.map { single($0, script) }
             let subBox = sub.map { single($0, script) }

@@ -122,8 +122,9 @@ extension LaTeXController {
         } else {
             text = status.message ?? "Compile finished"
         }
+        guard let window = textView?.window else { return }
         NSAccessibility.post(
-            element: NSApp.mainWindow as Any, notification: .announcementRequested,
+            element: window, notification: .announcementRequested,
             userInfo: [.announcement: text, .priority: NSAccessibilityPriorityLevel.medium.rawValue])
     }
 
