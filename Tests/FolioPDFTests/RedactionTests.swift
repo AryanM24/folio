@@ -52,14 +52,26 @@ import Testing
         #expect(try PDFOperations.load(input).page(at: 0)?.string?.contains("alice@example.com") == true)
     }
 
-    @Test func verifyChecksTheRedactedAreaNotTheWholePage() throws {
-        let matches = try RedactionFinder.find(in: Self.sample, kinds: [.email])
-        // Unredacted, the text under the box is still there.
-        #expect(throws: FolioError.self) { try RedactionFinder.verify(Self.sample, removed: matches) }
-        // The same word elsewhere on the page doesn't count: only what's inside the box does.
-        let elsewhere = RedactionFinder.Match(
-            page: 0, kind: .custom, text: "Page", location: 0, length: 4, rects: [CGRect(x: 300, y: 100, width: 60, height: 20)])
-        try RedactionFinder.verify(Self.sample, removed: [elsewhere])
+    @Test func repeatedShortTextElsewhereOnThePageStillSaves() throws {
+        let original = Fixtures.document(pages: 1, extra: [0: "Ref 42 and 42"])
+        let originalText = try #require(original.page(at: 0)?.string)
+        // Redact only the first "42"; the output keeps the second one.
+        let first = try #require(try RedactionFinder.find(in: original, kinds: [], regex: "42").first)
+        let output = Fixtures.document(pages: 1, extra: [0: "Ref XX and 42"])
+        try RedactionFinder.verify(output, removed: [first], original: [0: originalText])
+    }
+
+    @Test func survivingTextIsRefusedEvenWhenTheBoxReadsEmpty() throws {
+        let originalText = try #require(Self.sample.page(at: 0)?.string)
+        // The box sits over blank paper, so selection by area finds nothing, but the text survives.
+        let match = RedactionFinder.Match(
+            page: 0, kind: .email, text: "alice@example.com", location: 0, length: 17,
+            rects: [CGRect(x: 300, y: 100, width: 60, height: 20)])
+        #expect(throws: FolioError.self) { try RedactionFinder.verify(Self.sample, removed: [match], original: [0: originalText]) }
+        // A missing page or missing original text fails closed too.
+        let elsewhere = RedactionFinder.Match(page: 5, kind: .email, text: "x", location: 0, length: 1, rects: [])
+        #expect(throws: FolioError.self) { try RedactionFinder.verify(Self.sample, removed: [elsewhere], original: [5: "x"]) }
+        #expect(throws: FolioError.self) { try RedactionFinder.verify(Self.sample, removed: [match], original: [:]) }
     }
 
     @Test func toolRefusesWhenNothingMatches() async throws {

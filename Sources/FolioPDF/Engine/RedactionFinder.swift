@@ -133,18 +133,41 @@ nonisolated enum RedactionFinder {
         return pages
     }
 
-    /// Fails when a match's text can still be read inside its redacted rectangles. Only the
-    /// characters there count, so the same text elsewhere on the page (a short match often
-    /// repeats) doesn't make the check fail.
-    static func verify(_ document: PDFDocument, removed matches: [Match]) throws {
-        for match in matches {
-            guard let page = document.page(at: match.page) else { continue }
-            // PDFKit selects by area the same way it measured the match, so this is the text under the boxes.
-            let inside = match.rects.map { page.selection(for: $0)?.string ?? "" }.joined()
-            if normalized(inside).contains(normalized(match.text)) {
-                throw FolioError("Redacted text is still readable on page \(match.page + 1), so Folio didn't save the file.")
+    /// Fails closed when redacted text may still be readable in the output:
+    /// - a matched page is missing;
+    /// - a redacted string occurs on the output page more often than it did on the original
+    ///   page minus the times it was redacted there (so a short match that repeats elsewhere
+    ///   on the page still saves, without trusting selection by area);
+    /// - and, as an extra check, the text under a match's rectangles still reads as the match.
+    ///
+    /// `original` is each matched page's text before redaction, by 0-based page index.
+    static func verify(_ document: PDFDocument, removed matches: [Match], original: [Int: String]) throws {
+        func refuse(_ page: Int) -> FolioError {
+            FolioError("Redacted text is still readable on page \(page + 1), so Folio didn't save the file.")
+        }
+        for (index, pageMatches) in Dictionary(grouping: matches, by: \.page) {
+            guard let page = document.page(at: index), let before = original[index] else { throw refuse(index) }
+            let after = normalized(page.string ?? ""), source = normalized(before)
+            for (text, redacted) in Dictionary(grouping: pageMatches, by: { normalized($0.text) }) where !text.isEmpty {
+                if occurrences(of: text, in: after) > max(0, occurrences(of: text, in: source) - redacted.count) { throw refuse(index) }
+            }
+            for match in pageMatches {
+                let inside = match.rects.map { page.selection(for: $0)?.string ?? "" }.joined()
+                if normalized(inside).contains(normalized(match.text)) { throw refuse(index) }
             }
         }
+    }
+
+    /// Non-overlapping occurrences of `needle` in `haystack`.
+    static func occurrences(of needle: String, in haystack: String) -> Int {
+        guard !needle.isEmpty else { return 0 }
+        var count = 0
+        var rest = haystack[...]
+        while let range = rest.range(of: needle) {
+            count += 1
+            rest = rest[range.upperBound...]
+        }
+        return count
     }
 
     private static func normalized(_ text: String) -> String {

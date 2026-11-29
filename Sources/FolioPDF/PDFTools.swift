@@ -258,10 +258,13 @@ nonisolated enum PDFToolJobs {
         let (box, matches, redacted) = try await Background.run {
             let document = try PDFOperations.load(input)
             let matches = try RedactionFinder.find(in: document, kinds: kinds, regex: regex)
-            return (Unchecked(value: document), matches, Unchecked(value: try RedactionFinder.redactedPages(document, matches: matches)))
+            let original = Dictionary(uniqueKeysWithValues: Set(matches.map(\.page)).map { ($0, document.page(at: $0)?.string ?? "") })
+            let pages = try RedactionFinder.redactedPages(document, matches: matches)
+            return (Unchecked(value: document), matches, Unchecked(value: (pages, original)))
         }
         guard !matches.isEmpty else { throw FolioError("Nothing in “\(input.lastPathComponent)” matched, so there's nothing to redact.") }
-        var pages = redacted.value
+        var pages = redacted.value.0
+        let original = redacted.value.1
         if searchable {
             for (index, page) in pages { pages[index] = try await TextRecognizer.searchable(page) }
         }
@@ -274,7 +277,7 @@ nonisolated enum PDFToolJobs {
             }
             let data = try PDFOperations.data(document)
             guard let reopened = PDFDocument(data: data) else { throw FolioError("Folio couldn't write the redacted PDF.") }
-            try RedactionFinder.verify(reopened, removed: matches)
+            try RedactionFinder.verify(reopened, removed: matches, original: original)
             return try write(data, nextTo: input, name: "\(input.deletingPathExtension().lastPathComponent) redacted", ext: "pdf")
         }
     }
