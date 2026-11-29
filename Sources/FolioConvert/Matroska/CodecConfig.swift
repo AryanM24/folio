@@ -91,11 +91,31 @@ nonisolated enum CodecConfig {
             extensions[kCMFormatDescriptionExtension_YCbCrMatrix] = value.takeUnretainedValue()
         }
         if t.range == 2 { extensions[kCMFormatDescriptionExtension_FullRangeVideo] = true }
+        if let (h, v) = pixelAspect(t) {
+            extensions[kCMFormatDescriptionExtension_PixelAspectRatio] = [
+                kCMFormatDescriptionKey_PixelAspectRatioHorizontalSpacing: h, kCMFormatDescriptionKey_PixelAspectRatioVerticalSpacing: v,
+            ]
+        }
         var out: CMFormatDescription?
         let status = CMVideoFormatDescriptionCreate(
             allocator: nil, codecType: codec, width: Int32(clamping: t.width), height: Int32(clamping: t.height),
             extensions: extensions as CFDictionary, formatDescriptionOut: &out)
         return status == noErr ? out : nil
+    }
+
+    /// The pixel shape DisplayWidth × DisplayHeight implies for the stored picture, in lowest terms; nil for square pixels.
+    /// The ratio holds whatever DisplayUnit says (pixels, centimetres, inches or an aspect ratio).
+    /// Sizes come straight from the file, so anything outside 1...65535 is ignored rather than multiplied.
+    static func pixelAspect(_ t: MatroskaTrack) -> (Int, Int)? {
+        let sizes = 1...65535
+        guard [t.displayWidth, t.displayHeight, t.width, t.height].allSatisfy(sizes.contains) else { return nil }
+        // Each product is below 2^32, so UInt64 can't overflow.
+        let h = UInt64(t.displayWidth) * UInt64(t.height), v = UInt64(t.displayHeight) * UInt64(t.width)
+        guard h != v else { return nil }
+        var (a, b) = (h, v)
+        while b != 0 { (a, b) = (b, a % b) }
+        guard let x = Int32(exactly: h / a), let y = Int32(exactly: v / a) else { return nil }
+        return (Int(x), Int(y))
     }
 
     static func audio(

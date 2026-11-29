@@ -10,6 +10,24 @@ extension TimelineEditor {
         guard onRecord == nil else { return }
         let capture = CaptureController(editor: self)
         onRecord = { kind, time in capture.open(kind, at: time) }
+        adoptPendingRecordings()
+    }
+
+    /// Takes that finished after this project's window closed go into its media bin now.
+    func adoptPendingRecordings() {
+        guard let fileURL else { return }
+        let urls = PendingRecordings.take(for: fileURL)
+        guard !urls.isEmpty else { return }
+        Task {
+            for url in urls {
+                do {
+                    let source = try await MediaImport.source(for: url)
+                    perform("Add Recording") { $0.sources.append(source) }
+                } catch {
+                    report(error, title: "Couldn’t add “\(url.lastPathComponent)”")
+                }
+            }
+        }
     }
 }
 
@@ -30,11 +48,19 @@ final class CaptureController {
     var recordsSystemAudio = true
     var recordsMicrophone = true
     var zoomsOnClicks = false
+    var recordsArea = false
+    /// The chosen devices; nil is the system default.
+    var cameraID: String?
+    var microphoneID: String?
+    private(set) var cameras: [CaptureDevices.Device] = []
+    private(set) var microphones: [CaptureDevices.Device] = []
 
     @ObservationIgnored private weak var editor: TimelineEditor?
     @ObservationIgnored private var recorder: (any Recorder)?
     @ObservationIgnored private var cursor: CursorRecorder?
     @ObservationIgnored private var url: URL?
+    /// The project file the take is for, so a take that outlives its window can wait for it.
+    @ObservationIgnored private var project: URL?
     @ObservationIgnored private var panel: NSPanel?
     @ObservationIgnored private let log = Log.make("Capture")
 
@@ -48,6 +74,10 @@ final class CaptureController {
         at = time
         state = .ready
         level = 0
+        cameras = kind == .camera ? CaptureDevices.list(.video) : []
+        microphones = CaptureDevices.list(.audio)
+        cameraID = CaptureDevices.resolve(cameraID, among: cameras.map(\.id))
+        microphoneID = CaptureDevices.resolve(microphoneID, among: microphones.map(\.id))
         showPanel()
     }
 
@@ -69,6 +99,7 @@ final class CaptureController {
                 guard state == .recording else { return finishPicker() }
                 let url = try RecordingFiles.newURL(for: kind)
                 self.url = url
+                project = editor?.fileURL
                 try await recorder.start(to: url)
                 startedAt = .now
                 if kind == .screen, let screen = recorder as? ScreenRecorder {
@@ -116,10 +147,18 @@ final class CaptureController {
                     }
                     self.cursor = nil
                 }
-                let source = try await MediaImport.source(for: url)
-                if let editor, !add(source, to: editor, pointer: pointer) {
+                if let editor {
+                    let source = try await MediaImport.source(for: url)
+                    if !add(source, to: editor, pointer: pointer) {
+                        throw FolioError(
+                            "“\(url.lastPathComponent)” is saved in Movies › Folio Recordings, but it couldn’t be added to the project.")
+                    }
+                } else if let project {
+                    // The window closed while recording: the take waits for the project to open again.
+                    try PendingRecordings.add(url, for: project)
+                } else {
                     throw FolioError(
-                        "“\(url.lastPathComponent)” is saved in Movies › Folio Recordings, but it couldn’t be added to the project.")
+                        "The project closed before it was saved, so “\(url.lastPathComponent)” is in Movies › Folio Recordings instead.")
                 }
                 state.handle(.finished)
                 self.recorder = nil
@@ -166,15 +205,21 @@ final class CaptureController {
         case .voiceOver:
             let r = VoiceOverRecorder()
             r.onLevel = { [weak self] in self?.level = $0 }
+            r.microphoneID = microphoneID
             return r
         case .screen:
             let r = ScreenRecorder()
             r.showsCursor = showsCursor
             r.capturesSystemAudio = recordsSystemAudio
             r.capturesMicrophone = recordsMicrophone
+            r.microphoneID = microphoneID
+            r.selectsArea = recordsArea
             return r
         case .camera:
-            return CameraRecorder()
+            let r = CameraRecorder()
+            r.cameraID = cameraID
+            r.microphoneID = microphoneID
+            return r
         }
     }
 
@@ -233,6 +278,7 @@ struct RecordingPanel: View {
                 Text(note).font(.system(size: 13)).foregroundStyle(Hero.muted).fixedSize(horizontal: false, vertical: true)
                 if capture.kind == .screen {
                     VStack(alignment: .leading, spacing: 8) {
+                        Toggle("Record part of the screen", isOn: $capture.recordsArea)
                         Toggle("Show the pointer", isOn: $capture.showsCursor)
                         Toggle("Record system audio", isOn: $capture.recordsSystemAudio)
                         Toggle("Record the microphone", isOn: $capture.recordsMicrophone)
@@ -241,6 +287,7 @@ struct RecordingPanel: View {
                     .toggleStyle(.hero)
                     .font(.system(size: 13))
                 }
+                devicePickers
             }
             if case .failed(let message) = capture.state {
                 Text(message).font(.system(size: 13)).foregroundStyle(Hero.danger).fixedSize(horizontal: false, vertical: true)
@@ -270,6 +317,26 @@ struct RecordingPanel: View {
         .background(Hero.surface)
     }
 
+    /// Camera and microphone choices, where the kind uses them and there's more than one.
+    @ViewBuilder private var devicePickers: some View {
+        @Bindable var capture = capture
+        VStack(alignment: .leading, spacing: 8) {
+            if capture.kind == .camera, capture.cameras.count > 1 {
+                Picker("Camera", selection: $capture.cameraID) {
+                    Text("Default").tag(String?.none)
+                    ForEach(capture.cameras) { Text($0.name).tag(Optional($0.id)) }
+                }
+            }
+            if capture.kind != .screen || capture.recordsMicrophone, capture.microphones.count > 1 {
+                Picker("Microphone", selection: $capture.microphoneID) {
+                    Text("Default").tag(String?.none)
+                    ForEach(capture.microphones) { Text($0.name).tag(Optional($0.id)) }
+                }
+            }
+        }
+        .font(.system(size: 13))
+    }
+
     private var heading: String {
         switch capture.kind {
         case .voiceOver: "Record a voice-over"
@@ -283,7 +350,9 @@ struct RecordingPanel: View {
         let text =
             switch capture.kind {
             case .voiceOver: "The project plays from \(at) while you speak. The take goes on an audio track at \(at)."
-            case .screen: "Choose a display or window next. The recording goes into the timeline at \(at)."
+            case .screen:
+                (capture.recordsArea ? "Drag across the screen to choose the area next" : "Choose a display or window next")
+                    + ". The recording goes into the timeline at \(at)."
             case .camera: "The clip goes into the timeline at \(at), as a round inset when there’s picture there."
             }
         return text + " Files are saved in Movies › Folio Recordings."

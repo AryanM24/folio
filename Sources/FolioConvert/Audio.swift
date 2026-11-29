@@ -176,7 +176,8 @@ public nonisolated enum AudioConverter: FamilyConverter {
         let lossySource = isLossy(input.fileFormat.streamDescription.pointee.mFormatID)
         var settings = base(input, sampleRate: outRate)
         var bitRate: Int
-        if quality == .small, !mono {
+        // HE-AAC's SBR needs a full-band source; AudioToolbox refuses it on 8 kHz sound (error -50).
+        if quality == .small, !mono, outRate >= 32_000 {
             settings[AVFormatIDKey] = kAudioFormatMPEG4AAC_HE
             bitRate = 64_000
         } else {
@@ -189,7 +190,9 @@ public nonisolated enum AudioConverter: FamilyConverter {
             let seconds = Double(input.length) / rate
             bitRate = min(bitRate, max(24_000, Int(Double(maxBytes) * 8 * 0.97 / seconds)))
         }
-        settings[AVEncoderBitRateKey] = bitRate
+        settings[AVEncoderBitRateKey] = aacBitRate(
+            bitRate, sampleRate: outRate, channels: Int(input.fileFormat.channelCount),
+            format: settings[AVFormatIDKey] as? AudioFormatID ?? kAudioFormatMPEG4AAC)
         let fidelity: Fidelity = quality == .small || lossySource ? .lossy : .visuallyLossless
         return Plan(settings: settings, common: .pcmFormatFloat32, fidelity: fidelity)
     }
@@ -211,6 +214,33 @@ public nonisolated enum AudioConverter: FamilyConverter {
         settings[AVEncoderBitRateKey] = bitRate
         let lossySource = isLossy(input.fileFormat.streamDescription.pointee.mFormatID)
         return Plan(settings: settings, common: .pcmFormatFloat32, fidelity: quality == .small || lossySource ? .lossy : .visuallyLossless)
+    }
+
+    /// `wanted`, or the nearest bit rate AudioToolbox's AAC encoder takes at this rate and channel count:
+    /// 8 kHz mono tops out far below 128 kbps, and asking for more fails with "Cannot Encode Media".
+    static func aacBitRate(_ wanted: Int, sampleRate: Double, channels: Int, format: AudioFormatID = kAudioFormatMPEG4AAC) -> Int {
+        var pcm = AudioStreamBasicDescription(
+            mSampleRate: sampleRate, mFormatID: kAudioFormatLinearPCM, mFormatFlags: kAudioFormatFlagIsFloat | kAudioFormatFlagIsPacked,
+            mBytesPerPacket: UInt32(4 * channels), mFramesPerPacket: 1, mBytesPerFrame: UInt32(4 * channels),
+            mChannelsPerFrame: UInt32(channels), mBitsPerChannel: 32, mReserved: 0)
+        var aac = AudioStreamBasicDescription(
+            mSampleRate: sampleRate, mFormatID: format, mFormatFlags: 0, mBytesPerPacket: 0, mFramesPerPacket: 0, mBytesPerFrame: 0,
+            mChannelsPerFrame: UInt32(channels), mBitsPerChannel: 0, mReserved: 0)
+        var converter: AudioConverterRef?
+        guard AudioConverterNew(&pcm, &aac, &converter) == noErr, let converter else { return wanted }
+        defer { AudioConverterDispose(converter) }
+        var size: UInt32 = 0
+        guard AudioConverterGetPropertyInfo(converter, kAudioConverterApplicableEncodeBitRates, &size, nil) == noErr, size > 0 else {
+            return wanted
+        }
+        var ranges = [AudioValueRange](repeating: AudioValueRange(), count: Int(size) / MemoryLayout<AudioValueRange>.size)
+        guard AudioConverterGetProperty(converter, kAudioConverterApplicableEncodeBitRates, &size, &ranges) == noErr else {
+            return wanted
+        }
+        let want = Double(wanted)
+        // The highest rate the encoder takes at or below `wanted`, else its lowest.
+        if let best = ranges.filter({ $0.mMinimum <= want }).map({ min(want, $0.mMaximum) }).max() { return Int(best) }
+        return ranges.map(\.mMinimum).min().map { Int($0) } ?? wanted
     }
 
     static func base(_ input: AVAudioFile, sampleRate: Double) -> [String: Any] {

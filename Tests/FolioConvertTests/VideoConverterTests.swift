@@ -104,6 +104,28 @@ struct VideoConverterTests {
         #expect(VideoConverter.fileType(.threegp) == .mobile3GPP)
     }
 
+    @Test("ts → mp4 remuxes H.264 and AAC without re-encoding, every frame and packet kept")
+    func transportStream() async throws {
+        let dir = try Fixture.folder()
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let mov = dir.appending(path: "clip.mov"), ts = dir.appending(path: "clip.ts")
+        try await Fixture.clip(mov, seconds: 2, width: 320, height: 180)
+        let source = try await EBMLWriter.read(mov)
+        try TSWriter.ts(source).write(to: ts)
+        #expect(Format.detect(ts) == .ts)
+
+        let result = await Engine.run(ConvertRequest(inputs: [ts], target: .mp4, quality: .lossless)).results[0]
+        #expect(result.status == .ok, "\(String(describing: result.error))")
+        #expect(result.method == "remux" && result.fidelity == .lossless)
+        #expect(result.verification?.passed == true, "\(String(describing: result.verification))")
+        #expect(result.details["video_codec"] == "h264" && result.details["audio_codec"] == "aac")
+        let output = URL(filePath: try #require(result.output))
+        let digests = try await MediaVerify.digests(output, types: [.video, .audio])
+        #expect(digests.map(\.samples) == [source.video.count, source.audio.count])
+        guard case .double(let seconds) = result.details["duration_s"] else { Issue.record("no duration"); return }
+        #expect(abs(seconds - 2) < 0.1, "\(seconds) s")
+    }
+
     @Test("mov → ProRes 422, and mov → 3gp as H.264")
     func proresAnd3GP() async throws {
         let dir = try Fixture.folder()

@@ -336,18 +336,95 @@ struct MatroskaTests {
 }
 
 extension MatroskaTests {
-    @Test("Reordered frames: decode times are rebuilt from presentation times, so B-frame order survives")
-    func reordering() async throws {
+    /// 256 KB of laces, 255 frames to a block: empty ones, then one byte each.
+    /// Blocks take turns among `tracks` video tracks.
+    private func laced(_ size: Int, tracks: Int = 1) -> Data {
+        typealias W = EBMLWriter
+        let header = W.master(MKV.ebml, [W.string(MKV.docType, "matroska")])
+        let entries = (1...tracks).map { n in
+            W.master(
+                MKV.trackEntry,
+                [
+                    W.uint(MKV.trackNumber, UInt64(n)), W.uint(MKV.trackType, 1), W.string(MKV.codecID, "V_MPEG4/ISO/AVC"),
+                    W.element(MKV.codecPrivate, Data([1, 0x64, 0, 0x1F, 0xFF, 0xE0, 0])),
+                    W.master(MKV.video, [W.uint(MKV.pixelWidth, 16), W.uint(MKV.pixelHeight, 16)]),
+                ])
+        }
+        let frames = Array(repeating: Data(repeating: 0, count: size), count: 255)
+        let blocks = (1...tracks).map {
+            W.element(MKV.simpleBlock, W.block(track: UInt64($0), relative: 0, key: true, frames: frames, lacing: .xiph))
+        }
+        let count = 262_144 / blocks[0].count
+        let cluster = W.master(MKV.cluster, [W.uint(MKV.timestamp, 0)] + (0..<count).map { blocks[$0 % tracks] })
+        return header + W.element(MKV.segment, W.master(MKV.tracks, entries) + cluster)
+    }
+
+    @Test("Millions of tiny laces fail fast as CORRUPT_INPUT or TOO_LARGE, without a huge allocation")
+    func lacedFlood() async throws {
+        let dir = try Fixture.folder()
+        defer { try? FileManager.default.removeItem(at: dir) }
+        for size in [0, 1] {
+            let mkv = dir.appending(path: "flood\(size).mkv")
+            try laced(size).write(to: mkv)
+            let clock = ContinuousClock(), start = clock.now
+            let result = await Engine.run(ConvertRequest(inputs: [mkv], target: .mov, quality: .lossless)).results[0]
+            #expect(result.status == .failed)
+            #expect([.corruptInput, .tooLarge].contains(result.error?.code), "\(String(describing: result.error))")
+            #expect(clock.now - start < .seconds(10))
+        }
+        // Many tracks share one limit: 8 tracks of 4-byte frames each stay under it alone, not together; 65 tracks is too many.
+        for (size, tracks) in [(4, 8), (1, 65)] {
+            let mkv = dir.appending(path: "tracks\(tracks).mkv")
+            try laced(size, tracks: tracks).write(to: mkv)
+            let result = await Engine.run(ConvertRequest(inputs: [mkv], target: .mov, quality: .lossless)).results[0]
+            #expect(result.error?.code == .tooLarge, "\(tracks) tracks: \(String(describing: result.error))")
+        }
+        #expect(throws: ConvertError.self) { try MatroskaDemuxer.lace(Data([1]), from: 0, mode: 2) }
+    }
+
+    @Test("DisplayWidth and DisplayHeight become the pixel aspect ratio: anamorphic PAL 720×576 shown at 1024×576 is 64:45")
+    func pixelAspect() throws {
+        var track = MatroskaTrack()
+        (track.codecID, track.width, track.height) = ("V_MPEG4/ISO/AVC", 720, 576)
+        track.codecPrivate = Data([1, 0x64, 0, 0x1F, 0xFF, 0xE0, 0])
+        #expect(CodecConfig.pixelAspect(track) == nil)
+        (track.displayWidth, track.displayHeight) = (720, 576)
+        #expect(CodecConfig.pixelAspect(track) == nil, "square pixels need no ratio")
+        (track.displayWidth, track.displayHeight) = (16, 9)  // DisplayUnit 3: only the shape
+        #expect(CodecConfig.pixelAspect(track)! == (64, 45))
+        // A crafted file's sizes: no crash, and no ratio.
+        for (w, h) in [(Int.max, Int.max), (Int.max, 1), (65536, 576), (0, 576)] {
+            (track.displayWidth, track.displayHeight) = (w, h)
+            #expect(CodecConfig.pixelAspect(track) == nil)
+            let format = try #require(CodecConfig.description(track))
+            #expect(CMFormatDescriptionGetExtension(format, extensionKey: kCMFormatDescriptionExtension_PixelAspectRatio) == nil)
+        }
+        (track.displayWidth, track.displayHeight) = (1024, 576)
+        let format = try #require(CodecConfig.description(track))
+        let par = CMFormatDescriptionGetExtension(format, extensionKey: kCMFormatDescriptionExtension_PixelAspectRatio) as? [String: Int]
+        #expect(par?[kCMFormatDescriptionKey_PixelAspectRatioHorizontalSpacing as String] == 64)
+        #expect(par?[kCMFormatDescriptionKey_PixelAspectRatioVerticalSpacing as String] == 45)
+    }
+
+    /// late: plain I P P for the first 20 frames, then decode order P B B B, deeper than anything at the start.
+    @Test("Reordered frames: decode times are rebuilt from presentation times, so B-frame order survives", arguments: [false, true])
+    func reordering(late: Bool) async throws {
         let dir = try Fixture.folder()
         defer { try? FileManager.default.removeItem(at: dir) }
         let mov = dir.appending(path: "clip.mov")
-        try await Fixture.clip(mov, seconds: 1, width: 160, height: 90, audio: false)
+        try await Fixture.clip(mov, seconds: late ? 2 : 1, width: 160, height: 90, audio: false)
         var source = try await EBMLWriter.read(mov)
-        // Decode order I P B, P B …: swap each pair of presentation times after the first frame.
         let shown = source.video.map(\.pts)
-        for i in source.video.indices where i % 2 == 1 && i + 1 < source.video.count {
-            source.video[i].pts = shown[i + 1]
-            source.video[i + 1].pts = shown[i]
+        if late {
+            for i in stride(from: 20, to: source.video.count - 3, by: 4) {
+                for (j, from) in [3, 0, 1, 2].enumerated() { source.video[i + j].pts = shown[i + from] }
+            }
+        } else {
+            // Decode order I P B, P B …: swap each pair of presentation times after the first frame.
+            for i in source.video.indices where i % 2 == 1 && i + 1 < source.video.count {
+                source.video[i].pts = shown[i + 1]
+                source.video[i + 1].pts = shown[i]
+            }
         }
         let mkv = dir.appending(path: "reordered.mkv")
         try EBMLWriter.mkv(source).write(to: mkv)

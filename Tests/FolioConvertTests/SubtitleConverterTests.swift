@@ -81,6 +81,33 @@ struct SubtitleConverterTests {
         #expect(none.error?.code == .unsupportedInput)
     }
 
+    @Test("Adding subtitles keeps the movie's own subtitle and chapter tracks")
+    func addKeepsTracks() async throws {
+        let dir = try Fixture.folder()
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let mov = dir.appending(path: "clip.mov"), srt = dir.appending(path: "cues.srt")
+        let first = dir.appending(path: "first.mov"), second = dir.appending(path: "second.mov")
+        try await Fixture.clip(mov, seconds: 2)
+        try Self.srt.write(to: srt, atomically: true, encoding: .utf8)
+        let span = { (a: Double, b: Double) in
+            CMTimeRange(start: CMTime(seconds: a, preferredTimescale: 600), end: CMTime(seconds: b, preferredTimescale: 600))
+        }
+        try await CompositionEncoder.addText(
+            to: mov, subtitles: [TimedText(text: "Bonjour", range: span(0, 2))],
+            chapters: [TimedText(text: "Opening", range: span(0, 1)), TimedText(text: "Ending", range: span(1, 2))],
+            language: "fr-FR", output: first, fileType: .mov)
+        try await SubtitleConverter.add(srt, to: first, output: second)
+
+        let asset = AVURLAsset(url: second)
+        let subtitles = try await asset.loadTracks(withMediaType: .subtitle)
+        #expect(subtitles.count == 2)
+        var languages: Set<String?> = []
+        for track in subtitles { languages.insert(try await track.load(.languageCode)) }
+        #expect(languages == ["fra", "eng"])
+        let chapters = try await asset.loadChapterMetadataGroups(bestMatchingPreferredLanguages: ["fr"])
+        #expect(chapters.count == 2, "chapters survive: \(chapters.count)")
+    }
+
     @Test("The subtitles.add tool pairs one subtitles file with each movie, next to the movie")
     func addTool() async throws {
         let dir = try Fixture.folder()
@@ -110,26 +137,66 @@ struct SubtitleConverterTests {
         #expect(top < 12, "the rest of the picture is kept (\(top))")
     }
 
-    private func frame(_ url: URL, at seconds: Double) async throws -> [UInt8] {
+    @Test("Burning into a rotated movie puts the cue at the bottom of the picture as it's shown, upright")
+    func burnInRotated() async throws {
+        let dir = try Fixture.folder()
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let mov = dir.appending(path: "clip.mov"), srt = dir.appending(path: "cues.srt")
+        let rotated = dir.appending(path: "rotated.mov"), burned = dir.appending(path: "burned.mov")
+        try await Fixture.clip(mov, seconds: 2, audio: false)
+        // A phone held upright: 640×360 stored, shown 360×640 turned a quarter turn.
+        let movie = AVMutableMovie(url: mov)
+        let track = try #require(try await movie.loadTracks(withMediaType: .video).first)
+        track.preferredTransform = CGAffineTransform(a: 0, b: 1, c: -1, d: 0, tx: 360, ty: 0)
+        try movie.writeHeader(to: rotated, fileType: .mov, options: .addMovieHeaderToDestination)
+        try "1\n00:00:00,000 --> 00:00:02,000\nWWWW\n".write(to: srt, atomically: true, encoding: .utf8)
+        try await SubtitleConverter.burnIn(srt, into: rotated, output: burned)
+
+        let size = (width: 360, height: 640)
+        let before = try await frame(rotated, at: 1, size: size), after = try await frame(burned, at: 1, size: size)
+        let bottom = difference(before, after, rows: 0.86..<0.92, size: size)
+        let top = difference(before, after, rows: 0.05..<0.6, size: size)
+        // The band is wider than tall, as upright text is, and sits low: a sideways caption would be tall and narrow.
+        var box = (minX: Int.max, maxX: 0, minY: Int.max, maxY: 0)
+        // Below the fixture's moving bar and right of its moving stripe.
+        for y in (size.height * 3 / 4)..<size.height {
+            for x in (size.width / 6)..<size.width {
+                let i = (y * size.width + x) * 4
+                guard (0..<3).map({ abs(Int(before[i + $0]) - Int(after[i + $0])) }).reduce(0, +) > 90 else { continue }
+                box = (min(box.minX, x), max(box.maxX, x), min(box.minY, y), max(box.maxY, y))
+            }
+        }
+        #expect(box.maxX - box.minX > 2 * (box.maxY - box.minY), "band \(box)")
+        #expect(SubtitleConverter.orientation(of: track.preferredTransform) == .right)
+        #expect(SubtitleConverter.orientation(of: .identity) == .up)
+        #expect(SubtitleConverter.orientation(of: CGAffineTransform(a: -1, b: 0, c: 0, d: -1, tx: 640, ty: 360)) == .down)
+        #expect(SubtitleConverter.orientation(of: CGAffineTransform(a: 0, b: -1, c: 1, d: 0, tx: 0, ty: 640)) == .left)
+        #expect(bottom > 40, "caption band changes the bottom (\(bottom))")
+        #expect(top < 12, "the rest of the picture is kept (\(top))")
+    }
+
+    /// A frame as it's shown (preferred transform applied), drawn at `size`.
+    private func frame(_ url: URL, at seconds: Double, size: (width: Int, height: Int) = (640, 360)) async throws -> [UInt8] {
         let generator = AVAssetImageGenerator(asset: AVURLAsset(url: url))
+        generator.appliesPreferredTrackTransform = true
         generator.requestedTimeToleranceBefore = .zero
         generator.requestedTimeToleranceAfter = .zero
         let image = try await generator.image(at: CMTime(seconds: seconds, preferredTimescale: 600)).image
-        var pixels = [UInt8](repeating: 0, count: 640 * 360 * 4)
+        var pixels = [UInt8](repeating: 0, count: size.width * size.height * 4)
         let context = CGContext(
-            data: &pixels, width: 640, height: 360, bitsPerComponent: 8, bytesPerRow: 640 * 4, space: CGColorSpaceCreateDeviceRGB(),
-            bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
-        context.draw(image, in: CGRect(x: 0, y: 0, width: 640, height: 360))
+            data: &pixels, width: size.width, height: size.height, bitsPerComponent: 8, bytesPerRow: size.width * 4,
+            space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
+        context.draw(image, in: CGRect(x: 0, y: 0, width: size.width, height: size.height))
         return pixels
     }
 
     /// Mean absolute difference over the middle of the given rows (0 is the top), where the caption sits.
-    private func difference(_ a: [UInt8], _ b: [UInt8], rows: Range<Double>) -> Double {
+    private func difference(_ a: [UInt8], _ b: [UInt8], rows: Range<Double>, size: (width: Int, height: Int) = (640, 360)) -> Double {
         var total = 0, count = 0
-        for y in Int(rows.lowerBound * 360)..<Int(rows.upperBound * 360) {
-            for x in 260..<380 {
+        for y in Int(rows.lowerBound * Double(size.height))..<Int(rows.upperBound * Double(size.height)) {
+            for x in (size.width * 2 / 5)..<(size.width * 3 / 5) {
                 for c in 0..<3 {
-                    let i = (y * 640 + x) * 4 + c
+                    let i = (y * size.width + x) * 4 + c
                     total += abs(Int(a[i]) - Int(b[i]))
                     count += 1
                 }

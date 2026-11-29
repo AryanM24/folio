@@ -49,6 +49,42 @@ struct CaptureFilesTests {
         #expect(RecordingFiles.cursorLogURL(for: movie).lastPathComponent == "Camera 1970-01-01 at 00.00.00.cursor.json")
     }
 
+    @Test func takesWaitForTheirProjectToOpenAgain() throws {
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent("folio-pending-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let list = dir.appendingPathComponent(".pending.json")
+        let a = dir.appendingPathComponent("A.folioproj"), b = dir.appendingPathComponent("B.folioproj")
+        let take1 = dir.appendingPathComponent("Take 1.mov"), take2 = dir.appendingPathComponent("Take 2.mov")
+        let gone = dir.appendingPathComponent("Deleted.mov")
+        try PendingRecordings.add(take1, for: a, file: list)
+        try PendingRecordings.add(gone, for: a, file: list)
+        try PendingRecordings.add(take2, for: b, file: list)
+        try Data().write(to: take1)
+        try Data().write(to: take2)
+
+        #expect(PendingRecordings.take(for: a, file: list).map(\.lastPathComponent) == ["Take 1.mov"])
+        #expect(PendingRecordings.take(for: a, file: list).isEmpty, "taken once")
+        #expect(PendingRecordings.take(for: b, file: list).map(\.lastPathComponent) == ["Take 2.mov"])
+        #expect(!FileManager.default.fileExists(atPath: list.path))
+    }
+
+    @Test func anAreaIsMeasuredFromItsDisplaysTopLeft() {
+        // Main 1440×900 at the origin; a second 1920×1080 display to its right, bottoms aligned.
+        let second = CGRect(x: 1440, y: 0, width: 1920, height: 1080)
+        let drag = CGRect(x: 1540, y: 80, width: 800, height: 600)
+        #expect(ScreenArea.sourceRect(drag, screen: second) == CGRect(x: 100, y: 400, width: 800, height: 600))
+        #expect(ScreenArea.global(drag, mainHeight: 900) == CGRect(x: 1540, y: 220, width: 800, height: 600))
+        // Dragged past the edge: only the part on the display.
+        let past = CGRect(x: 1400, y: 980, width: 200, height: 200)
+        #expect(ScreenArea.sourceRect(past, screen: second) == CGRect(x: 0, y: 0, width: 160, height: 100))
+    }
+
+    @Test func aChosenDeviceThatsGoneFallsBackToTheDefault() {
+        #expect(CaptureDevices.resolve("usb-mic", among: ["built-in", "usb-mic"]) == "usb-mic")
+        #expect(CaptureDevices.resolve("usb-mic", among: ["built-in"]) == nil)
+        #expect(CaptureDevices.resolve(nil, among: ["built-in"]) == nil)
+    }
+
     @Test func stateMachineRunsInOrderAndIgnoresTheRest() {
         var s = CaptureState.ready
         s.handle(.stop)

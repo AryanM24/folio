@@ -52,6 +52,7 @@ nonisolated enum MKV {
     static let block: UInt32 = 0xA1
     static let blockDuration: UInt32 = 0x9B
     static let referenceBlock: UInt32 = 0xFB
+    static let discardPadding: UInt32 = 0x75A2
     /// Level-1 children of Segment (SeekHead, Info, Tracks, Cluster, Cues, Tags, Chapters, Attachments):
     /// meeting one ends an unknown-size Cluster.
     static let topLevel: Set<UInt32> = [seekHead, info, tracks, cluster, 0x1C53_BB6B, 0x1254_C367, 0x1043_A770, 0x1941_A469]
@@ -210,6 +211,13 @@ nonisolated final class EBMLReader {
 
     func uint(_ element: EBMLElement) throws -> UInt64 {
         try payload(element, limit: 8).reduce(0) { $0 << 8 | UInt64($1) }
+    }
+
+    /// A two's-complement signed integer of 0 to 8 bytes.
+    func int(_ element: EBMLElement) throws -> Int64 {
+        let bits = 64 - 8 * Int(element.size ?? 0)
+        let raw = Int64(bitPattern: try uint(element))
+        return bits >= 64 ? 0 : (raw << bits) >> bits
     }
 
     func float(_ element: EBMLElement) throws -> Double {

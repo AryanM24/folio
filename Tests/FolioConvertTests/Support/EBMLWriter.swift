@@ -28,6 +28,8 @@ enum EBMLWriter {
     struct Source {
         var avcC = Data()
         var width = 0, height = 0
+        /// The sound's CodecID; `asc` is its CodecPrivate.
+        var audioCodec = "A_AAC"
         var asc = Data()
         var rate = 48_000.0
         var channels = 2
@@ -215,10 +217,10 @@ enum EBMLWriter {
             master(
                 MKV.trackEntry,
                 [
-                    uint(MKV.trackNumber, 2), uint(0x73C5, 102), uint(MKV.trackType, 2), string(MKV.codecID, "A_AAC"),
-                    element(MKV.codecPrivate, s.asc), uint(MKV.defaultDuration, UInt64(1024 / s.rate * 1e9)), string(MKV.language, "eng"),
+                    uint(MKV.trackNumber, 2), uint(0x73C5, 102), uint(MKV.trackType, 2), string(MKV.codecID, s.audioCodec),
+                    element(MKV.codecPrivate, s.asc), string(MKV.language, "eng"),
                     master(MKV.audio, [float(MKV.samplingFrequency, s.rate), uint(MKV.channels, UInt64(s.channels))]),
-                ]),
+                ] + (s.audioCodec == "A_AAC" ? [uint(MKV.defaultDuration, UInt64(1024 / s.rate * 1e9))] : [])),
         ]
         if s.audio.isEmpty { entries.removeLast() }
         if o.subtitles {
