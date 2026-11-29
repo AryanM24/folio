@@ -21,4 +21,5 @@ nonisolated extension VideoOps {
         .merging(textOps) { a, _ in a }
         .merging(captionOps) { a, _ in a }
         .merging(colorOps) { a, _ in a }
+        .merging(reframeOps) { a, _ in a }
 }
