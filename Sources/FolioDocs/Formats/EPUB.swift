@@ -62,7 +62,7 @@ public nonisolated enum EPUB {
     static let linkTag = try! NSRegularExpression(pattern: #"<link\b[^>]*>"#, options: [.caseInsensitive])
 
     /// The chapter's `<link rel="stylesheet">` files from inside the package, as `<style>`
-    /// blocks. Links that leave the package or aren't CSS are dropped; the lockdown later strips
+    /// blocks. Links that leave the package or aren't CSS are dropped; `HTMLLockdown.safeCSS` strips
     /// `@import` and any URL in them that could reach the network.
     static func linkedStyles(in html: String, chapter: String, zip: Data, types: [String: String]) -> String {
         let head = matches(#"<head\b[^>]*>(.*?)</head\s*>"#, in: html).first ?? ""
@@ -76,9 +76,8 @@ public nonisolated enum EPUB {
                 types[path] == "text/css" || path.lowercased().hasSuffix(".css"),
                 let css = ZipArchive.read(path, from: zip)
             else { continue }
-            // A "</style" inside the sheet would end the block early and let markup through.
-            let text = decode(css).replacingOccurrences(of: "</", with: "<\\/")
-            styles += "<style>" + text + "</style>"
+            // Sanitized here, before it's wrapped: safeCSS leaves no "<" that could end the block.
+            styles += "<style>" + HTMLLockdown.safeCSS(decode(css)) + "</style>"
         }
         return styles
     }

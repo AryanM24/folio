@@ -111,6 +111,22 @@ struct EbookTests {
         #expect((color?.redComponent ?? 0) > 0.9 && (color?.greenComponent ?? 1) < 0.1)
     }
 
+    @Test(
+        "A stylesheet can't inject markup",
+        arguments: [
+            "p{} </style><img src=http://evil.example/x.png>",
+            #"p{} \3c /style\3e \3c img src=http://evil.example/x.png\3e "#,
+            "p{} &lt;/style&gt;&lt;img src=http://evil.example/x.png&gt;",
+        ])
+    func stylesheetBreakouts(css: String) throws {
+        let data = handmadeEPUB(
+            chapters: ["<p>Hi</p>"], extra: [ZipArchive.Entry(path: "OPS/book.css", data: Data(css.utf8))],
+            head: #"<link rel="stylesheet" href="../book.css"/>"#)
+        let locked = HTMLLockdown.lockedDown(try #require(try EPUB.read(data).chapters.first))
+        #expect(!locked.contains("<img") && !locked.contains("evil.example"))
+        #expect(locked.components(separatedBy: "</style>").count == 2)  // the one block it was given
+    }
+
     @Test("Inspect an EPUB, and refuse DRM")
     func inspectAndDRM() async throws {
         let folder = try scratchFolder()

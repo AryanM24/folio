@@ -184,6 +184,19 @@ struct DocumentConverterTests {
         #expect(!HTMLLockdown.withoutRemoteResources(html).contains("evil.example"))
     }
 
+    @Test(
+        "CSS can't break out of its style block or attribute",
+        arguments: [
+            #"<style>p{} \3c /style\3e \3c img src=http://evil.example/x.png\3e </style>"#,
+            #"<style>p{} &lt;/style&gt;&lt;img src=http://evil.example/x.png&gt;</style>"#,
+            #"<p style="color:red\3e \3c img src=http://evil.example/x.png\3e ">x</p>"#,
+        ])
+    func cssBreakouts(html: String) {
+        let safe = HTMLLockdown.lockedDown(html)
+        #expect(!safe.contains("<img") && !safe.contains("evil.example"))
+        #expect(!HTMLLockdown.safeCSS(#"\3c /style\3e &lt;b&gt;</style>"#).contains("<"))
+    }
+
     @Test("Relative, fragment and data URLs survive")
     func safeURLsKept() {
         let html = #"<img src="images/a.png"><img src="data:image/png;base64,AAAA"><style>p { background: url(bg.png) }</style>"#
