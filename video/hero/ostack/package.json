@@ -1,0 +1,21 @@
+{
+  "name": "launch-video",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "media": "node scripts/prepare.mjs --scale 0.5",
+    "pauses": "node scripts/pauses.mjs",
+    "capture": "node scripts/capture.mjs",
+    "speech": "node scripts/speech.mjs",
+    "sfx": "node scripts/sound-effects.mjs",
+    "mix": "node scripts/mix.mjs",
+    "preview": "node scripts/render.mjs --scale 0.5 && node scripts/encode.mjs --scale 0.5",
+    "audit": "node scripts/audit/stillness.mjs && node scripts/audit/overlap.mjs && node scripts/audit/sound.mjs",
+    "teardown": "node scripts/teardown.mjs",
+    "match": "node scripts/match.mjs",
+    "cutout": "node scripts/cutout.mjs"
+  },
+  "dependencies": {
+    "playwright-core": "1.49.1"
+  }
+}

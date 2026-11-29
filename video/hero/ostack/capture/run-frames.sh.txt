@@ -1,0 +1,10 @@
+#!/bin/bash
+S=/private/tmp/claude-501/-Users-aryanmittal-Library-Application-Support-Claude-scratch-workspaces-a4cd0e66-8d4a-4b93-b1cd-9e4be3498f16-7042124f-16e6-457e-99c5-d601f7495391-scratch-2026-11-26-f5e51b/95ec6899-63c6-4f5a-865f-ed85d681c634/scratchpad
+R="/Users/aryanmittal/Library/Application Support/Claude/scratch-workspaces/a4cd0e66-8d4a-4b93-b1cd-9e4be3498f16/7042124f-16e6-457e-99c5-d601f7495391/scratch-2026-11-26-f5e51b/folio"
+rm -rf $S/lib/Folio && cp -R $S/lib-pristine $S/lib/Folio
+# stagger file dates so Recent order looks natural
+i=0; for f in "Studio proposal.pdf" "Q4 Sales.csv" "Tagus at noon.jpg" "Quarterly memo.docx" "Lisbon itinerary.pdf" "Trip notes.md" "Lisbon morning.mov" "Invoice 0142.pdf" "Sunset over Alfama.jpg"; do i=$((i+7)); touch -t $(date -v-${i}M +%Y%m%d%H%M) "$S/lib/Folio/$f"; done
+mkdir -p $S/real
+cd "$R"; F=/Library/Developer/CommandLineTools/Library/Developer/Frameworks
+FOLIO_HERO_OUT=$S/real FOLIO_HERO_LIB=$S/lib/Folio FOLIO_HERO_CLI="$R/.build/debug/folio-cli" FOLIO_HERO_BRIEF="$S/inbox/Launch brief.md" FOLIO_HERO_ONLY="${1:-workspace,shelf,timeline,icons}" \
+  swift test --skip-build --filter HeroFrames -Xswiftc -F$F -Xlinker -F$F -Xlinker -rpath -Xlinker $F 2>&1 | tail -25

@@ -1,0 +1,235 @@
+import AppKit
+import FolioConvert
+import FolioKit
+@testable import FolioMedia
+import FolioPDF
+import SwiftUI
+import Testing
+
+@testable import Folio
+
+// THROWAWAY: renders real Folio views, state by state, for the site's hero video.
+// Deleted after capture. Run: FOLIO_HERO_OUT=dir FOLIO_HERO_LIB=dir swift test --filter HeroFrames
+@Suite("Hero frames", .enabled(if: ProcessInfo.processInfo.environment["FOLIO_HERO_OUT"] != nil))
+struct HeroFramesTests {
+    let out = URL(fileURLWithPath: ProcessInfo.processInfo.environment["FOLIO_HERO_OUT"] ?? "/tmp")
+    let lib = URL(fileURLWithPath: ProcessInfo.processInfo.environment["FOLIO_HERO_LIB"] ?? "/tmp")
+    let cli = ProcessInfo.processInfo.environment["FOLIO_HERO_CLI"] ?? ""
+
+    @Test func all() async throws {
+        setenv("FOLIO_LIBRARY_DIR", lib.path, 1)
+        setenv("FOLIO_RULES_FILE", out.appending(path: "rules.json").path, 1)
+        NSApplication.shared.appearance = NSAppearance(named: .aqua)
+        try FileManager.default.createDirectory(at: out, withIntermediateDirectories: true)
+        let only = ProcessInfo.processInfo.environment["FOLIO_HERO_ONLY"] ?? "workspace,shelf,timeline,icons"
+        if only.contains("icons") { try icons() }
+        if only.contains("shelf") { try await shelf() }
+        if only.contains("workspace") { try await workspace() }
+        if only.contains("timeline") { try await timeline() }
+    }
+
+    // MARK: Workspace, ⌘K, combine, agent
+
+    func workspace() async throws {
+        let model = WorkspaceModel.shared
+        let shot = Shot(WorkspaceWindow(), size: CGSize(width: 1180, height: 760))
+        try await Task.sleep(for: .seconds(4))
+        try await shot.save(out, "ws-home")
+
+        // ⌘K, one letter at a time. Each frame is taken right after the palette lays out,
+        // before its home-folder Spotlight search (120 ms debounce) can list anything.
+        let word = "combine"
+        for n in 0...word.count {
+            model.paletteQuery = String(word.prefix(n))
+            var quiet = Transaction()
+            quiet.disablesAnimations = true
+            withTransaction(quiet) { model.showsPalette = true }
+            try await Task.sleep(for: .milliseconds(60))
+            try await shot.save(out, "ws-palette-\(n)")
+            withTransaction(quiet) { model.showsPalette = false }
+            try await Task.sleep(for: .milliseconds(400))
+        }
+
+        // The library as a grid, three PDFs picked one by one.
+        model.go(.folder(model.libraryURL))
+        try await Task.sleep(for: .seconds(3))
+        try await shot.save(out, "ws-library")
+        let pdfs = ["Studio proposal.pdf", "Lisbon itinerary.pdf", "Invoice 0142.pdf"].map { lib.appending(path: $0).standardizedFileURL }
+        let listed = model.folderItems.map(\.url)
+        let picks = pdfs.compactMap { p in listed.first { $0.standardizedFileURL == p } }
+        for n in 1...picks.count {
+            model.selection = Set(picks.prefix(n))
+            try await Task.sleep(for: .milliseconds(700))
+            try await shot.save(out, "ws-select-\(n)")
+        }
+        // Combine PDFs, the real tool, then the new file selected in the grid.
+        let combined = try await ToolCatalog.tool(id: "pdf.combine")!.run(picks, [:])
+        model.selection = []
+        try await Task.sleep(for: .seconds(3))
+        try await shot.save(out, "ws-combined-0")
+        model.selection = Set(combined)
+        try await Task.sleep(for: .milliseconds(800))
+        try await shot.save(out, "ws-combined-1")
+        model.selection = []
+
+        // An agent runs the real CLI; the PDF lands in the library.
+        let brief = lib.appending(path: "Launch brief.md")
+        try FileManager.default.copyItem(at: URL(fileURLWithPath: ProcessInfo.processInfo.environment["FOLIO_HERO_BRIEF"]!), to: brief)
+        try await Task.sleep(for: .seconds(3))
+        try await shot.save(out, "ws-agent-0")
+        let process = Process()
+        process.executableURL = URL(fileURLWithPath: cli)
+        process.arguments = ["pdf", brief.path, "--out", lib.path]
+        let pipe = Pipe()
+        process.standardOutput = pipe
+        process.standardError = pipe
+        try process.run()
+        process.waitUntilExit()
+        try pipe.fileHandleForReading.readDataToEndOfFile().write(to: out.appending(path: "agent-cli.txt"))
+        try await Task.sleep(for: .seconds(3))
+        try await shot.save(out, "ws-agent-1")
+        model.selection = [lib.appending(path: "Launch brief.pdf").standardizedFileURL]
+        try await Task.sleep(for: .milliseconds(800))
+        try await shot.save(out, "ws-agent-2")
+        model.selection = []
+        model.go(.home)
+        try await Task.sleep(for: .seconds(2))
+        try await shot.save(out, "ws-home-after")
+    }
+
+    // MARK: Menu bar shelf, convert panel, result card
+
+    func shelf() async throws {
+        let photo = lib.appending(path: "Sunset over Alfama.jpg")
+        let history = ConvertHistory()
+        try await Shot.view(ShelfView(history: history), out, "shelf-idle")
+
+        // Clipboard row: an image on the clipboard for a moment, then the person's clipboard back.
+        let board = NSPasteboard.general
+        let saved = (board.pasteboardItems ?? []).map { item in
+            item.types.reduce(into: [NSPasteboard.PasteboardType: Data]()) { $0[$1] = item.data(forType: $1) }
+        }
+        board.clearContents()
+        board.writeObjects([NSImage(contentsOf: photo)!])
+        ShelfPanel.shared.opened()
+        ShelfPanel.shared.closed()  // before its Captures query can list anything from this Mac
+        board.clearContents()
+        board.writeObjects(
+            saved.map { types in
+                let item = NSPasteboardItem()
+                for (type, data) in types { item.setData(data, forType: type) }
+                return item
+            })
+        try await Shot.view(ShelfView(history: history), out, "shelf-clipboard")
+
+        let targets = SharedTargets.intersect([Engine.targets(for: photo)])
+        let choice = ConvertChoice(target: .heic, quality: .balanced, maxMegabytes: nil, stripMetadata: true)
+        try await Shot.view(ConvertPanel(inputs: [photo], targets: targets, choice: choice), out, "convert-panel", pad: 0)
+
+        // The real conversion, with the card and the shelf's Running row on the way.
+        let card = ResultCardModel(count: 1)
+        let job = JobCenter.shared.begin("Converting \(photo.lastPathComponent)")
+        for (i, f) in [0.08, 0.3, 0.55, 0.8].enumerated() {
+            card.fraction = f
+            card.current = photo.lastPathComponent
+            JobCenter.shared.update(job, fraction: f)
+            try await Shot.view(ResultCardView(model: card), out, "card-run-\(i)", pad: 0)
+            try await Shot.view(ShelfView(history: history), out, "shelf-run-\(i)")
+        }
+        let request = ConvertRequest(inputs: [photo], target: .heic, quality: .balanced, stripMetadata: true, outputDirectory: lib)
+        let report = await Engine.run(request)
+        JobCenter.shared.end(job)
+        let rows = report.results.map(ConvertRow.init)
+        history.add(rows)
+        card.rows = rows
+        if let output = rows.first?.output { card.thumbnail = NSImage(contentsOf: output) }
+        try await Shot.view(ResultCardView(model: card), out, "card-done", pad: 0)
+        try await Task.sleep(for: .seconds(2))
+        try await Shot.view(ShelfView(history: history), out, "shelf-done")
+    }
+
+    // MARK: Video editor
+
+    func timeline() async throws {
+        setenv("FOLIO_VIDEO_DEMO_MEDIA", lib.appending(path: "Lisbon morning.mov").path, 1)
+        var keep: [Shot] = []
+        for demo in ["timeline", "color", "captions"] {
+            setenv("FOLIO_VIDEO_DEMO", demo, 1)
+            let document = VideoProjectDocument()
+            let shot = Shot(TimelineEditorView(document: document), size: CGSize(width: 1440, height: 900))
+            keep.append(shot)
+            try await Task.sleep(for: .seconds(5))
+            try await shot.save(out, "tl-\(demo)")
+            // The viewer is a Metal layer that cacheDisplay can't draw; keep the project so the
+            // real renderer (folio video preview) can fill it in.
+            try ProjectFile.encode(document.store.project).write(to: out.appending(path: "tl-\(demo).folio-video"))
+        }
+        _ = keep
+    }
+
+    // MARK: Menu bar glyphs
+
+    func icons() throws {
+        let states: [(String, ShelfController.IconState)] = [("idle", .idle), ("p40", .progress(40)), ("p80", .progress(80))]
+        for (name, state) in states {
+            let image = ShelfController.icon(state)
+            let size = NSSize(width: 66, height: 66)
+            let rep = NSBitmapImageRep(
+                bitmapDataPlanes: nil, pixelsWide: 66, pixelsHigh: 66, bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true,
+                isPlanar: false, colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0)!
+            rep.size = size
+            NSGraphicsContext.saveGraphicsState()
+            NSGraphicsContext.current = NSGraphicsContext(bitmapImageRep: rep)
+            image.draw(in: NSRect(origin: .zero, size: size))
+            NSGraphicsContext.restoreGraphicsState()
+            try rep.representation(using: .png, properties: [:])!.write(to: out.appending(path: "icon-\(name).png"))
+        }
+    }
+}
+
+/// A real titled window (hidden title bar, like the app's) drawn through AppKit at 2x,
+/// traffic lights included.
+final class Shot {
+    let window: NSWindow
+
+    init<V: View>(_ view: V, size: CGSize) {
+        let host = NSHostingController(rootView: view)
+        window = NSWindow(
+            contentRect: NSRect(origin: .zero, size: size), styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView],
+            backing: .buffered, defer: false)
+        window.titlebarAppearsTransparent = true
+        window.titleVisibility = .hidden
+        window.appearance = NSAppearance(named: .aqua)
+        window.contentViewController = host
+        window.setContentSize(size)
+    }
+
+    func save(_ folder: URL, _ name: String) async throws {
+        let view = window.contentView!.superview ?? window.contentView!
+        view.layoutSubtreeIfNeeded()
+        try Shot.write(view, folder.appending(path: name + ".png"))
+    }
+
+    static func view<V: View>(_ view: V, _ folder: URL, _ name: String, pad: CGFloat = 0) async throws {
+        let host = NSHostingView(rootView: view.padding(pad).background(Hero.background).environment(\.colorScheme, .light))
+        host.appearance = NSAppearance(named: .aqua)
+        let size = host.fittingSize
+        let window = NSWindow(contentRect: NSRect(origin: .zero, size: size), styleMask: .borderless, backing: .buffered, defer: false)
+        window.appearance = host.appearance
+        window.contentView = host
+        host.frame = NSRect(origin: .zero, size: size)
+        try await Task.sleep(for: .milliseconds(500))
+        host.layoutSubtreeIfNeeded()
+        try write(host, folder.appending(path: name + ".png"))
+    }
+
+    static func write(_ view: NSView, _ file: URL) throws {
+        let size = view.bounds.size
+        let rep = NSBitmapImageRep(
+            bitmapDataPlanes: nil, pixelsWide: Int(size.width * 2), pixelsHigh: Int(size.height * 2), bitsPerSample: 8,
+            samplesPerPixel: 4, hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0)!
+        rep.size = size
+        view.cacheDisplay(in: view.bounds, to: rep)
+        try rep.representation(using: .png, properties: [:])!.write(to: file)
+    }
+}

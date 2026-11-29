@@ -1,0 +1,182 @@
+/* Layout is in design pixels (edit/brand.js canvas); renders scale it. Light, clear glass over the real picture:
+   no dark panels, no rainbow gradients, no drop or text shadows, normal tracking. */
+* { box-sizing: border-box; margin: 0; padding: 0; letter-spacing: 0; }
+html, body { overflow: hidden; background: #000; }
+body { font-family: var(--font), system-ui, -apple-system, "Segoe UI", sans-serif; -webkit-font-smoothing: antialiased; color: #fff; }
+#base, #overlays, #stage, #heads { position: absolute; inset: 0; }
+#captions, #fx, #styled { position: absolute; inset: 0; pointer-events: none; }
+/* From edit/style.json: flash, fade and vignette over the picture; styled captions; header, sticker, progress and
+   image overlays. Sizes, colours and positions are set inline from the style. */
+#fx > div { position: absolute; inset: 0; }
+/* A cutaway covers the speaker: the whole frame, or an inset card. Its size and place are set inline. */
+#cut { position: absolute; overflow: hidden; visibility: hidden; background: #000; }
+#cutimg { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: block; }
+.cap, .sov { position: absolute; text-align: center; line-height: 1.18; font-kerning: normal; font-feature-settings: "kern", "liga"; text-rendering: geometricPrecision; }
+.sov-row { display: block; text-wrap: wrap; }
+.sov-progress { text-align: left; }
+.cap-line, .sov-text { display: inline-block; max-width: 100%; overflow-wrap: anywhere; text-wrap: balance; stroke-linejoin: round; }
+.sov-text { white-space: pre-line; }
+.cap-word { display: inline-block; }
+.sov img { display: inline-block; height: auto; }
+.ugc-caption { position: absolute; text-align: center; color: #fff; font-weight: 500; line-height: 1.2;
+  white-space: normal; overflow-wrap: anywhere; text-shadow: 0 1px 3px rgba(0, 0, 0, .65), 0 1px 12px rgba(0, 0, 0, .4); }
+.ugc-caption-word.active { text-decoration: underline; text-decoration-thickness: .06em; text-underline-offset: .1em; }
+#footage { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: block; }
+.mark { width: 100%; height: 100%; object-fit: contain; display: block; }
+.corner-mark { position: absolute; top: 56px; width: 60px; height: 60px; }
+
+/* Glass. Only transform may sit on a wrapper (.piece): opacity, filter or will-change there would make it a
+   backdrop root, and the glass would blur nothing. Opacity and blur go on the glass surface itself. */
+.piece { position: absolute; }
+.glass, .tile, .switch, .end-pill, .end-cta {
+  -webkit-backdrop-filter: blur(4px) saturate(180%) brightness(1.06); backdrop-filter: blur(4px) saturate(180%) brightness(1.06);
+}
+.glass {
+  position: relative; display: flex; align-items: center; gap: 24px; color: #fff;
+  background: linear-gradient(150deg, rgba(255, 255, 255, .26) 0%, rgba(255, 255, 255, .10) 45%, rgba(255, 255, 255, .16) 100%);
+  border: 1px solid rgba(255, 255, 255, .55);
+  box-shadow: inset 0 1.5px 0 rgba(255, 255, 255, .75), inset 0 -1px 0 rgba(255, 255, 255, .18), inset 0 0 32px rgba(255, 255, 255, .10);
+  border-radius: 36px;
+}
+.glass::before { content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none;
+  background: linear-gradient(180deg, rgba(255, 255, 255, .26) 0%, rgba(255, 255, 255, 0) 42%); }
+.glass.selected { border-color: rgba(255, 255, 255, .9); background: linear-gradient(150deg, rgba(255, 255, 255, .36), rgba(255, 255, 255, .16)); }
+.row { padding: 24px 34px 24px 24px; min-height: 146px; }
+.row .txt { display: flex; flex-direction: column; gap: 6px; flex: 1; min-width: 0; }
+.row .txt b { font-size: 42px; font-weight: 500; line-height: 1.12; white-space: nowrap; }
+.row .txt em { font-style: normal; font-size: 30px; font-weight: 450; color: rgba(255, 255, 255, .84); }
+.row .txt:first-child { padding-left: 10px; }
+.pill { display: inline-flex; align-items: center; height: 60px; padding: 0 26px; border-radius: 30px; font-size: 34px; font-weight: 500;
+  font-variant-numeric: tabular-nums; background: rgba(255, 255, 255, .92); color: #1d1c1a; text-shadow: none; flex: none; }
+.big-pill { display: inline-flex; gap: 16px; padding: 24px 40px; font-size: 48px; font-weight: 500; font-variant-numeric: tabular-nums; }
+.stat { flex-direction: column; align-items: flex-start; gap: 8px; padding: 40px 48px; }
+.stat .big { font-size: 150px; font-weight: 500; line-height: 1; font-variant-numeric: tabular-nums; }
+.stat .cap { font-size: 36px; font-weight: 450; color: rgba(255, 255, 255, .86); }
+.ck { width: 54px; height: 54px; flex: none; }
+.tile { display: inline-grid; place-items: center; flex: none; overflow: hidden;
+  background: linear-gradient(150deg, rgba(255, 255, 255, .5), rgba(255, 255, 255, .26)); border: 1px solid rgba(255, 255, 255, .6);
+  box-shadow: inset 0 1.5px 0 rgba(255, 255, 255, .75), inset 0 0 20px rgba(255, 255, 255, .12); }
+.tile img { width: 62%; height: 62%; object-fit: contain; }
+.shot-img { display: block; width: 100%; border-radius: 24px; }
+.switch { position: relative; width: 104px; height: 64px; border-radius: 32px; flex: none; background: rgba(255, 255, 255, .28); border: 1px solid rgba(255, 255, 255, .5); }
+.switch i { position: absolute; left: 6px; top: 5px; width: 52px; height: 52px; border-radius: 50%; background: #fff; display: block; }
+
+/* Headlines: medium weight, normal tracking, low on the open side. */
+.headline { position: absolute; bottom: 72px; color: #fff; font-size: 66px; line-height: 1.16; font-weight: 500; }
+.headline .line { white-space: nowrap; }
+.headline.left { left: 72px; }
+.headline.right { right: 72px; text-align: right; }
+.headline.center { left: 0; right: 0; text-align: center; }
+.on-ui .headline { color: #1d1c1a; text-shadow: none; }
+.headline .line:has(.inline-mark) { display: flex; align-items: center; }
+.headline.center .line:has(.inline-mark), .headline.top .line:has(.inline-mark) { justify-content: center; }
+.headline .inline-mark { width: .8em; height: .8em; margin-right: .22em; flex: none; object-fit: contain; }
+
+/* Reels (1080×1920): the speaker is centred, so headlines and glass live in the open space above the head, below the
+   Reels top bar (~200px). Nothing rests in the bottom ~350px (caption and buttons) or on the right rail. Visuals are
+   larger, because viewers watch on phones. */
+.layout-reel .headline.top { top: 214px; bottom: auto; left: 72px; right: 72px; text-align: center; font-size: 76px; line-height: 1.12; }
+.layout-reel .headline.hook { font-size: 96px; line-height: 1.08; }
+.layout-reel .row { min-height: 180px; padding: 28px 40px 28px 28px; gap: 28px; border-radius: 44px; }
+.layout-reel .row .txt b { font-size: 52px; }
+.layout-reel .row .txt em { font-size: 36px; }
+.layout-reel .pill { height: 76px; padding: 0 32px; border-radius: 38px; font-size: 42px; }
+.layout-reel .stat .big { font-size: 170px; }
+.layout-reel .stat .cap { font-size: 44px; }
+.chips { padding: 30px 28px; gap: 14px; }
+.chips .pill { gap: 12px; padding: 0 30px 0 16px; }
+.chips .pill .ck { width: 46px; height: 46px; }
+/* Call to action: a glass capsule that widens from the mark into a link, and a checked claim under it. */
+.capsule { height: 136px; padding: 0 22px; gap: 24px; border-radius: 68px; overflow: hidden; justify-content: flex-start; }
+.capsule .cm { width: 92px; height: 92px; flex: none; display: block; }
+.capsule .cw { font-size: 64px; font-weight: 500; white-space: nowrap; flex: none; padding-right: 18px; }
+.claim { height: 92px; border-radius: 46px; padding: 0 36px 0 22px; gap: 16px; font-size: 44px; font-weight: 500; }
+.claim .ck { width: 52px; height: 52px; }
+
+/* Product UI: the real screen in a frameless rounded card on the brand background. */
+.ui-frame { position: absolute; overflow: hidden; border-radius: 28px; background: #fff; box-shadow: 0 0 0 1px rgba(0, 0, 0, .06); }
+.cursor { position: absolute; left: 0; top: 0; width: 34px; height: 46px; }
+.ripple { position: absolute; width: 64px; height: 64px; margin: -32px 0 0 -32px; border-radius: 50%; border: 3px solid rgba(29, 28, 26, .55); }
+
+/* End card: a glass pill holding the mark and name, and a glass caption beneath. Clearer than other glass. */
+.end-card { position: absolute; inset: 0; }
+.end-pill, .end-cta {
+  position: absolute; left: 50%; display: flex; align-items: center; overflow: hidden; white-space: nowrap; color: #fff;
+  background: linear-gradient(150deg, rgba(255, 255, 255, .14) 0%, rgba(255, 255, 255, .04) 50%, rgba(255, 255, 255, .08) 100%);
+  border: 1px solid rgba(255, 255, 255, .5); box-shadow: inset 0 1.5px 0 rgba(255, 255, 255, .7), inset 0 0 28px rgba(255, 255, 255, .08);
+}
+.end-pill { top: calc(50% - 156px); height: 144px; border-radius: 72px; padding-left: 27px; }
+.end-pill .mk { width: 90px; height: 90px; flex: none; }
+.end-pill .word { padding-left: 20px; padding-right: 36px; font-size: 76px; font-weight: 500; line-height: 1; }
+.end-cta { top: calc(50% + 32px); height: 94px; border-radius: 47px; padding: 0 44px; font-size: 39px; font-weight: 450; }
+.plain .end-pill, .plain .end-cta { color: #1d1c1a; text-shadow: none; background: rgba(255, 255, 255, .7); border-color: rgba(0, 0, 0, .06); }
+
+/* ---------- Folio hero: a Mac desktop holding the app's own windows ---------- */
+#ui { position: absolute; inset: 0; overflow: hidden; }
+.desk { position: absolute; left: 0; top: 0; width: 1600px; height: 1000px; overflow: hidden; }
+.layer { position: absolute; inset: 0; }
+.wall { position: absolute; inset: 0;
+  background:
+    radial-gradient(1200px 700px at 78% 108%, rgba(4, 133, 247, .55), transparent 60%),
+    radial-gradient(900px 600px at 8% -10%, rgba(120, 92, 255, .45), transparent 60%),
+    radial-gradient(800px 500px at 100% 0%, rgba(0, 190, 220, .28), transparent 60%),
+    linear-gradient(160deg, #141a33 0%, #0d1024 45%, #0a0c18 100%); }
+.menubar { position: absolute; left: 0; top: 0; right: 0; height: 28px; display: flex; align-items: center; gap: 20px; padding: 0 18px;
+  font: 500 13.5px -apple-system, system-ui, sans-serif; color: #fff; background: rgba(255, 255, 255, .06); }
+.menubar b { font-weight: 700; }
+.menubar .apple { font-size: 16px; margin-right: 2px; }
+.menubar .right { margin-left: auto; display: flex; align-items: center; gap: 18px; }
+.mb-ico { width: 18px; height: 14px; }
+.mb-ico.bat { width: 26px; }
+.mb-folio { width: 28px; height: 22px; display: grid; place-items: center; border-radius: 6px; }
+.mb-folio.on { background: rgba(255, 255, 255, .22); }
+.mb-folio img { width: 22px; height: 22px; filter: invert(1); }
+.win { position: absolute; border-radius: 16px; overflow: hidden; background: #fff;
+  box-shadow: 0 0 0 .5px rgba(0, 0, 0, .55), inset 0 0 0 .5px rgba(255, 255, 255, .35), 0 30px 80px rgba(0, 0, 0, .55), 0 10px 26px rgba(0, 0, 0, .35); }
+.win img { display: block; }
+.win .lights { position: absolute; left: 0; top: 0; }
+.panel { position: absolute; overflow: hidden; background: #f5f5f5;
+  box-shadow: 0 0 0 .5px rgba(0, 0, 0, .45), 0 24px 60px rgba(0, 0, 0, .45), 0 6px 16px rgba(0, 0, 0, .25); }
+.panel img { display: block; }
+.popover { border-radius: 14px; }
+.drag { position: absolute; width: 120px; display: flex; flex-direction: column; align-items: center; gap: 6px; }
+.drag img { width: 120px; height: 80px; object-fit: cover; border-radius: 6px; box-shadow: 0 0 0 2px #fff, 0 14px 30px rgba(0, 0, 0, .5); }
+.drag span { font: 600 11.5px -apple-system, system-ui; color: #fff; background: #0a64d6; padding: 2px 7px; border-radius: 5px; white-space: nowrap; }
+.cur { position: absolute; width: 24px; height: 34px; }
+.cur .arrow { width: 22px; height: 31px; display: block; filter: drop-shadow(0 2px 3px rgba(0, 0, 0, .35)); }
+.ripple-ring { position: absolute; width: 56px; height: 56px; border-radius: 50%; border: 2.5px solid rgba(4, 133, 247, .9); }
+.ghost { position: absolute; border-radius: 14px; box-shadow: 0 0 0 2px #0485f7, 0 18px 40px rgba(0, 0, 0, .35); }
+.flash { position: absolute; border-radius: 18px; border: 3px solid #0485f7; box-shadow: 0 0 30px rgba(4, 133, 247, .6); }
+.blade { position: absolute; width: 4px; border-radius: 2px; background: #fff; box-shadow: 0 0 12px 3px rgba(4, 133, 247, .9); }
+.wipe { position: absolute; overflow: hidden; border-radius: 7px; }
+.wipe img { position: absolute; left: 0; top: 0; width: 100%; height: 100%; display: block; }
+.wipe .after { position: absolute; left: 0; top: 0; bottom: 0; overflow: hidden; }
+.wipe .after img { height: 100%; }
+.wipe .bar { position: absolute; top: 0; bottom: 0; width: 3px; background: #fff; box-shadow: 0 0 14px rgba(0, 0, 0, .5); }
+.term { position: absolute; width: 640px; height: 430px; border-radius: 14px; overflow: hidden; background: rgba(22, 22, 26, .96);
+  box-shadow: 0 0 0 .5px rgba(255, 255, 255, .2), 0 30px 80px rgba(0, 0, 0, .6); }
+.term .tbar { height: 32px; display: flex; align-items: center; gap: 8px; padding: 0 14px; background: rgba(255, 255, 255, .05);
+  font: 500 12.5px -apple-system, system-ui; color: rgba(255, 255, 255, .55); }
+.term .tbar i { width: 12px; height: 12px; border-radius: 50%; background: #ff5f57; }
+.term .tbar i:nth-child(2) { background: #febc2e; }
+.term .tbar i:nth-child(3) { background: #28c840; }
+.term .tbar span { margin-left: 120px; }
+.term pre { padding: 18px 20px; font: 15.5px/1.6 Menlo, monospace; color: #e8e8ec; white-space: pre-wrap; }
+.term .dim { color: #8a8a95; }
+.term .pr { color: #0485f7; font-weight: 700; }
+.term .dot { color: #34c759; }
+.term .ok { color: #c8c8d0; }
+.term .caret { display: inline-block; width: 8px; height: 17px; background: #e8e8ec; vertical-align: -3px; margin-left: 1px; }
+.label { position: absolute; left: 56px; bottom: 52px; display: flex; align-items: center; gap: 14px; height: 64px; padding: 0 28px 0 24px;
+  border-radius: 32px; background: rgba(18, 18, 22, .78); -webkit-backdrop-filter: blur(18px) saturate(160%); backdrop-filter: blur(18px) saturate(160%);
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, .14), 0 16px 40px rgba(0, 0, 0, .35);
+  font: 600 28px -apple-system, system-ui; color: #fff; letter-spacing: -.01em; white-space: nowrap; }
+.label i { width: 14px; height: 14px; background: #0485f7; border-radius: 3px; display: block; }
+.keys { position: absolute; left: 50%; bottom: 70px; display: flex; gap: 16px; translate: -50% 0; }
+.key { width: 108px; height: 100px; border-radius: 18px; background: linear-gradient(#fdfdfd, #ececef); display: grid; place-items: center;
+  font: 500 52px -apple-system, system-ui; color: #18181b; }
+.key.wide { width: 200px; font-size: 34px; }
+.endcard { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 22px; }
+.endcard .lockup { height: 120px; }
+.endcard .line1 { font: 650 64px -apple-system, system-ui; color: #fff; letter-spacing: -.035em; margin-top: 18px; }
+.endcard .line2 { font: 500 28px -apple-system, system-ui; color: rgba(255, 255, 255, .72); }

@@ -1,0 +1,11 @@
+node_modules/
+media/
+output/
+ugc/
+.ugc/
+references/*/source.*
+references/*/audio.wav
+references/*/comments.json
+trending/raw/
+trending/*-comments.json
+match/

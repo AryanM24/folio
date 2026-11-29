@@ -148,7 +148,18 @@ button { font: inherit; color: inherit; }
 .hero-shot.is-video { height: auto; aspect-ratio: 16 / 10; border-radius: 16px; background: #060607; mask-image: none; -webkit-mask-image: none; }
 .hero-video, .hero-shot.is-video .hero-poster { width: 100%; height: 100%; object-fit: cover; }
 .hero-poster { display: none; }
-@media (prefers-reduced-motion: reduce) { .hero-video { display: none; } .hero-shot.is-video .hero-poster { display: block; } }
+.hero-shot.is-video { position: relative; }
+.hero-sound {
+  position: absolute; right: 16px; bottom: 16px; display: inline-flex; align-items: center; gap: 6px; height: 36px; padding: 0 14px 0 11px;
+  border: 0; border-radius: 18px; background: rgba(18, 18, 22, .72); color: #fff; font-family: inherit; font-size: 13px; font-weight: 500; cursor: pointer;
+  -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px); box-shadow: 0 0 0 1px rgba(255, 255, 255, .16);
+  transition: background-color .15s ease;
+}
+.hero-sound:hover { background: rgba(18, 18, 22, .88); }
+.hero-sound:focus-visible { outline: 2px solid #0485f7; outline-offset: 2px; }
+.hero-sound .icon { stroke-width: 1.8; }
+.hero-sound[aria-pressed="true"] span { display: none; }
+@media (prefers-reduced-motion: reduce) { .hero-video, .hero-sound { display: none; } .hero-shot.is-video .hero-poster { display: block; } }
 
 /* ---------- Features: the bento ---------- */
 
