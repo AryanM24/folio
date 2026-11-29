@@ -2,19 +2,25 @@ import FolioKit
 import SwiftUI
 
 extension ImageEditorModel {
-    /// The file is an SVG and nothing has been edited yet, so it can be drawn again at
-    /// another size (edits are in pixels of the current size, so after that it's fixed).
-    var canResizeSVG: Bool { document.source.svgData != nil && !isEdited }
+    /// The file is an SVG, so it can be drawn again at another size.
+    var canResizeSVG: Bool { document.source.svgData != nil }
 
-    /// Draw the SVG again with `longEdge` pixels on its long side. Not an undo step: it
-    /// only changes how the file opened, before any edit.
+    /// Draw the SVG again with `longEdge` pixels on its long side. Before any edit it
+    /// only changes how the file opened; after edits it's one undo step, and the edits
+    /// (in pixels of the old size) are scaled to the new one.
     func reopenSVG(longEdge: Int) {
         guard canResizeSVG, let svg = document.source.svgData else { return }
-        let recipe = document.recipe
+        let old = document.source.pixelSize
         runBusy("Drawing the SVG…") {
             do {
                 let source = try await offCooperativePool { try SourceImage(data: svg, svgLongEdge: longEdge) }
-                self.document.replace(source: source, recipe: recipe)
+                if self.isEdited {
+                    let new = source.pixelSize
+                    let k = max(new.width, new.height) / max(1, max(old.width, old.height))
+                    self.replaceBase(source, recipe: self.document.recipe.scaled(by: k), actionName: "SVG Size")
+                } else {
+                    self.document.replace(source: source, recipe: self.document.recipe)
+                }
                 self.zoomToFit()
                 self.requestRender()
             } catch {
@@ -34,9 +40,13 @@ struct SVGSizeSheet: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
-            Text("Open SVG").font(.system(size: 13, weight: .semibold)).foregroundStyle(Hero.foreground)
-            Text("Folio edits SVGs as pixels. Choose how large to draw it; the long side gets this many pixels.")
-                .font(.system(size: 12)).foregroundStyle(Hero.muted).fixedSize(horizontal: false, vertical: true)
+            Text(model.isEdited ? "SVG size" : "Open SVG").font(.system(size: 13, weight: .semibold)).foregroundStyle(Hero.foreground)
+            Text(
+                model.isEdited
+                    ? "Folio edits SVGs as pixels. Draw it again at another size; your edits are scaled to match."
+                    : "Folio edits SVGs as pixels. Choose how large to draw it; the long side gets this many pixels."
+            )
+            .font(.system(size: 12)).foregroundStyle(Hero.muted).fixedSize(horizontal: false, vertical: true)
             HStack(spacing: 8) {
                 TextField("Long side", value: $longEdge, format: .number).textFieldStyle(.hero)
                     .accessibilityLabel("Long side in pixels")
@@ -53,7 +63,7 @@ struct SVGSizeSheet: View {
                 Button("Keep \(Int(max(model.source.pixelSize.width, model.source.pixelSize.height))) px") { dismiss() }
                     .buttonStyle(.hero(.tertiary, size: .sm))
                     .keyboardShortcut(.cancelAction)
-                Button("Open at \(longEdge) px") {
+                Button("\(model.isEdited ? "Draw" : "Open") at \(longEdge) px") {
                     model.reopenSVG(longEdge: longEdge)
                     dismiss()
                 }

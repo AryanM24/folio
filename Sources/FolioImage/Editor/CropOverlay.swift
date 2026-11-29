@@ -9,8 +9,13 @@ struct CropOverlay: View {
     @State private var dragStart: CGRect?
     @State private var dragging = false
 
+    /// The crop box with any canvas margins, in unit coordinates of the canvas.
+    private var extended: CGRect {
+        CropMath.extended(model.recipe.crop, margins: model.recipe.canvasMargins, canvas: model.geometry.canvasSize)
+    }
+
     private var crop: CGRect {
-        let c = model.recipe.crop
+        let c = extended
         return CGRect(x: c.minX * size.width, y: c.minY * size.height, width: c.width * size.width, height: c.height * size.height)
     }
 
@@ -20,7 +25,7 @@ struct CropOverlay: View {
             // Dim everything outside the crop (even-odd fill punches the hole).
             Path { p in
                 p.addRect(CGRect(origin: .zero, size: size))
-                p.addRect(box)
+                p.addRect(box.intersection(CGRect(origin: .zero, size: size)))
             }
             .fill(Color.black.opacity(dragging ? 0.35 : 0.5), style: FillStyle(eoFill: true))
             .allowsHitTesting(false)
@@ -35,7 +40,7 @@ struct CropOverlay: View {
                 .gesture(drag(.move))
                 .pointerStyle(.grabIdle)
                 .accessibilityLabel("Crop area")
-                .accessibilityHint("Drag to move the crop.")
+                .accessibilityHint("Drag to move the crop. Past the edge adds transparent canvas.")
 
             ForEach(CropMath.Handle.allCases.filter { $0 != .move }, id: \.self) { handle in
                 HandleView(handle: handle)
@@ -70,7 +75,7 @@ struct CropOverlay: View {
     private func drag(_ handle: CropMath.Handle) -> some Gesture {
         DragGesture(minimumDistance: 1)
             .onChanged { value in
-                let start = dragStart ?? model.recipe.crop
+                let start = dragStart ?? extended
                 dragStart = start
                 dragging = true
                 let delta = CGSize(
@@ -78,7 +83,11 @@ struct CropOverlay: View {
                 let ratio = model.cropAspect.ratio(original: model.geometry.canvasSize)
                 let canvas = model.geometry.canvasSize
                 model.live {
-                    $0.crop = CropMath.drag(handle, from: start, by: delta, ratio: ratio, canvas: canvas)
+                    // Past the picture's edge, the crop becomes canvas margins.
+                    // Moving stays within the picture and the margins it already has.
+                    let bounds = handle == .move ? start.union(EditRecipe.fullCrop) : CropMath.marginBounds
+                    let box = CropMath.drag(handle, from: start, by: delta, ratio: ratio, canvas: canvas, bounds: bounds)
+                    ($0.crop, $0.canvasMargins) = CropMath.split(box, canvas: canvas)
                     // A fixed output size would distort a new crop shape.
                     if handle != .move { $0.resize = nil }
                 }

@@ -31,6 +31,8 @@ struct ToolOptions: Equatable {
     var brushSize = 24.0
     var hardness = 0.8
     var opacity = 1.0
+    /// What tablet pressure changes for the brush and eraser; `nil` = nothing.
+    var pressure: BrushStroke.PressureControl? = .size
     var shape: ShapeKind = .rectangle
     var gradient: GradientSpec.Kind = .linear
     /// Text size in screen points at the current zoom.
@@ -290,9 +292,11 @@ final class ImageEditorModel {
     }
     func resetCrop() {
         cropAspect = .free
+        let original = document.source.pixelSize, assets = document.assets
         commit("Reset Crop") {
             $0.crop = EditRecipe.fullCrop; $0.straighten = 0; $0.quarterTurns = 0; $0.flipHorizontal = false; $0.flipVertical = false;
-            $0.resize = nil; $0.perspective = nil; $0.canvasMargins = nil
+            $0.resize = nil; $0.canvasMargins = nil
+            $0.setPerspective(nil, originalSize: original, assets: assets)
         }
     }
 

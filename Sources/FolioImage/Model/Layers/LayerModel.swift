@@ -31,6 +31,9 @@ nonisolated struct Layer: Codable, Equatable, Sendable, Identifiable {
     /// Clip to the alpha of the layer below (`CISourceAtopCompositing`).
     var clipsToBelow = false
     var effects: [LayerEffect] = []
+    /// Eraser strokes on a pixel layer, in layer space, drawn as paint: their alpha is
+    /// cut out of the pixels, so the asset itself never changes. `nil` = none.
+    var erasure: PaintSpec?
 
     nonisolated enum Content: Codable, Equatable, Sendable {
         /// Pasted image, ML fill, baked paint, upscale: an encoded image in the asset store.
@@ -323,6 +326,12 @@ nonisolated struct BrushStroke: Codable, Equatable, Sendable {
     var flow = 1.0
     /// Erases the layer's pixels (destination-out) instead of painting.
     var isEraser = false
+    /// What the points' pressure changes; `nil` = size, as before 0.4.
+    var pressureControls: PressureControl?
+
+    nonisolated enum PressureControl: String, Codable, Sendable, CaseIterable {
+        case size, opacity
+    }
 }
 
 // MARK: - Geometry helpers

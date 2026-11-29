@@ -366,7 +366,7 @@ private struct LayerThumbnail: View {
         .frame(width: 32, height: 32)
         .clipShape(.rect(cornerRadius: Hero.Radius.sm))
         .imageOutline(cornerRadius: Hero.Radius.sm)
-        .task(id: Key(layer: layer, mask: mask)) {
+        .task(id: Key(layer: layer, mask: mask, placement: model.recipe.layers.transformChain(to: layer.id))) {
             let (source, recipe, assets) = (model.source, model.recipe, model.document.assets)
             let layer = layer, mask = mask
             image = try? await offCooperativePool { Self.render(layer, mask: mask, source: source, recipe: recipe, assets: assets) }
@@ -377,6 +377,8 @@ private struct LayerThumbnail: View {
     private struct Key: Equatable {
         let layer: Layer
         let mask: Bool
+        /// Moving a group redraws its children.
+        let placement: CGAffineTransform?
     }
 
     private var symbol: String {
@@ -411,16 +413,25 @@ private struct LayerThumbnail: View {
             }
         } else {
             if layer.coversDocument { return nil }
-            var plain = layer
-            plain.opacity = 1
-            plain.isVisible = true
-            plain.blend = .normal
-            plain.mask = nil
+            let plain = LayersPanel.thumbnailLayer(layer, in: recipe.layers)
             image = LayerCompositor.composite(
                 base: CIImage(color: .clear).cropped(to: extent), layers: [plain], assets: assets, scale: scale)
         }
         guard let image else { return nil }
         return RenderPipeline.context.createCGImage(image.cropped(to: extent), from: extent)
+    }
+}
+
+extension LayersPanel {
+    /// `layer` drawn plainly where it shows on the canvas, through its groups' transforms.
+    nonisolated static func thumbnailLayer(_ layer: Layer, in layers: [Layer]) -> Layer {
+        var plain = layer
+        plain.transform = layers.transformChain(to: layer.id) ?? layer.transform
+        plain.opacity = 1
+        plain.isVisible = true
+        plain.blend = .normal
+        plain.mask = nil
+        return plain
     }
 }
 

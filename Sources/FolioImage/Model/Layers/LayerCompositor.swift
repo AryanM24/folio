@@ -188,7 +188,10 @@ private nonisolated struct Document {
         case .pixels(let id):
             guard let image = LayerCompositor.decoded(id, assets: assets) else { return nil }
             // Pixel space is y up; flip it into the layer-space-at-1 convention.
-            let local = image.transformed(by: CGAffineTransform(translationX: 0, y: -image.extent.height))
+            var local = image.transformed(by: CGAffineTransform(translationX: 0, y: -image.extent.height))
+            if let erasure = layer.erasure, let marks = PaintRenderer.image(erasure, assets: assets, scale: 1) {
+                local = local.applyingFilter("CISourceOutCompositing", parameters: [kCIInputBackgroundImageKey: marks])
+            }
             return placed(local, layer, at: 1)
         case .text, .shape, .paint:
             let rs = rasterScale(layer.transform)

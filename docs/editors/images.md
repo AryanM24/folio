@@ -17,7 +17,7 @@ ImageDocument
 - `RenderPipeline.composite` builds a Core Image graph for `(source, recipe, assets, scale)`; `rasterize` turns it into pixels. The canvas uses the graph directly on the GPU; saving renders it at full size inside `fileWrapper`, off the main thread.
 - Pipeline order: RAW develop and perspective → cut-out → auto-enhance → adjustments → tone → filter → **layer stack** (source pixels) → flip, turn, straighten, crop, canvas margins → vignette → resize (Lanczos) → flatten for the format.
 - Layers live in source pixels, before geometry, so crop, rotation and straightening apply to the whole document and layers stay glued to the content.
-- Perspective correction (`EditRecipe.perspective`, four corners in unit coordinates of the original) is applied first. `SourceImage.corrected(_:)` returns a cached, corrected view of the original (proxy, full decode, RAW develop and HDR variant), and the editor, pipeline, saver and PSD writer all work in that view. Layers, selections and crops therefore stay affine; they are in pixels of the corrected picture.
+- Perspective correction (`EditRecipe.perspective`, four corners in unit coordinates of the original) is applied first. `SourceImage.corrected(_:)` returns a cached, corrected view of the original (proxy, full decode, RAW develop and HDR variant), and the editor, pipeline, saver and PSD writer all work in that view. Layers, selections and crops therefore stay affine; they are in pixels of the corrected picture. Changing the correction (`EditRecipe.setPerspective`) maps each layer's corners through old view → original → new view and stores them as the layer's perspective quad, so layers stay on their content.
 - Auto-enhance is stored as data (`[FilterSpec]`), and ML results (retouch fills, upscales) as assets, so the preview, the saved file and a reopened session always agree.
 
 ### Undo and autosave
@@ -62,13 +62,13 @@ The window has a tool rail on the left, a canvas with a floating context bar, th
 
 - **Canvas:** Metal (`MTKView` + `CIRenderDestination`), rendering only the visible area, with cursor-anchored zoom, a pixel grid past 800 %, EDR on screens with headroom, rulers and guides with snapping, and the layers below the selected one cached while you edit it.
 - **Tools** (single keys, ⌃⌘ + key in the menu): Move (V), Select (M: rectangle, ellipse, lasso, polygon, magic wand, color range, subject, sky), Crop (C), Retouch (J: clone, heal, spot heal, remove, blur, pixelate, redact, red-eye), Brush (B), Eraser (E), Text (T), Shape (U), Gradient (G), Eyedropper (I), Hand (H), Zoom (Z). Press a key again to cycle its variants.
-- **Brush and eraser:** strokes are data on a paint layer (size, hardness, opacity, flow, eraser), drawn as dabs, and stored in the layer's own space, so a moved, scaled or grouped paint layer paints where you draw. Every 50 strokes the layer bakes into a pixel asset in the same undo step.
+- **Brush and eraser:** strokes are data on a paint layer (size, hardness, opacity, flow, eraser), drawn as dabs, and stored in the layer's own space, so a moved, scaled or grouped paint layer paints where you draw. Tablet pressure (`NSEvent.pressure`) sets the dab size or opacity, or nothing, as chosen in the brush context bar; mice and trackpads count as full pressure. On a pixel layer the eraser records its strokes in `Layer.erasure` and the compositor cuts them out, so the image asset never changes. Every 50 strokes the layer (or its erasure) bakes into a pixel asset in the same undo step.
 - **Layers:** pixels, text, shapes, solid and gradient fills, adjustment, retouch, paint and groups (pass-through or isolated). 27 blend modes, opacity and fill, clipping masks, masks from selections, pixels, vectors or luminosity, drop shadow, stroke and outer glow. Groups nest: the panel indents their children under a disclosure chevron, and dragging a row puts the layer above the row it lands on, in that row's group, keeping its place on the canvas. The Layer inspector types position (the top-left of the layer's box), scale and rotation (both about its center).
-- **Adjust and Tone:** 12 sliders; curves, levels, HSL, color balance, channel mixer, white balance (eyedropper), `.cube` LUTs with strength, presets, live histogram.
-- **Crop:** handles, rule of thirds, aspect presets, straighten, rotate, flip, resize. **Perspective:** Adjust corners drags four handles over the original; Auto asks Vision for the most prominent rectangle (a page, a sign, a screen).
+- **Adjust and Tone:** RAW develop for camera RAW files (exposure, white balance, boost, shadows, contrast, tone mapping, sharpening, noise and moiré reduction, HDR headroom; camera defaults show as Auto) and Keep HDR for HDR and RAW files, at the top of Adjust; 12 sliders; curves, levels, HSL, color balance, channel mixer, white balance (eyedropper), `.cube` LUTs with strength, presets, live histogram.
+- **Crop:** handles, rule of thirds, aspect presets, straighten, rotate, flip, resize. Dragging a handle past the picture's edge adds canvas margins (an overshoot under 1 % snaps back); dragging back in removes them. **Perspective:** Adjust corners drags four handles over the original; Auto asks Vision for the most prominent rectangle (a page, a sign, a screen).
 - **Canvas Size** (Image menu): width, height and a nine-point anchor. Growing adds transparent margins (`EditRecipe.canvasMargins`, in cropped pixels), which turn and flip with the picture; shrinking crops. A resize keeps its scale.
-- **SVG:** drawn into pixels on open. An unedited SVG asks how many pixels to draw on its long side (presets 1024 to 8192, any value 16 to 16,384), and Image › SVG Size… asks again until the first edit.
-- **Export:** PNG, JPEG, HEIC, AVIF, TIFF, Photoshop (layered), JPEG 2000, OpenEXR and GIF; quality; size by long edge, percentage or target file size; metadata; color profile (keep, sRGB or Display P3, converted and embedded); Apply Look to Other Images; Export Frames for animations; Copy and Share.
+- **SVG:** drawn into pixels on open. An unedited SVG asks how many pixels to draw on its long side (presets 1024 to 8192, any value 16 to 16,384), and Image › SVG Size… asks again at any time. After edits it's one undo step: the recipe's source-pixel values (layer transforms and quads, selection masks, effects, retouch strokes, blur and pixelate sizes, guides, margins) are scaled to the new size (`EditRecipe.scaled(by:)`).
+- **Export:** PNG, JPEG, HEIC, AVIF, TIFF, Photoshop (layered), JPEG 2000, OpenEXR and GIF; quality; size by long edge, percentage or target file size; metadata; color profile (keep, sRGB or Display P3, converted and embedded, for still and animated images alike); Apply Look to Other Images; Export Frames for animations; Copy and Share.
 - **Print:** File › Print (⌘P) or Image › Print Image… prints the edited image flattened at full size, fitted and centered; the print panel sets paper, orientation and scale. A responder installed between the editor window and its controller answers `printDocument(_:)`, since SwiftUI documents can't print.
 - **Smart features:** auto-enhance, remove background, Live Text, red-eye, auto-redact faces, text or barcodes, and 1.5× / 2× upscale (VideoToolbox super resolution on macOS 26, Lanczos otherwise).
 
@@ -121,16 +121,14 @@ When you zoom past the proxy's resolution, a full-resolution render follows 300 
 
 ## Testing and checking screens
 
-- `make test` runs the `FolioImageTests` suites: recipe and geometry math, crop, layers and blend modes, selections, tone, retouch, formats, saving, sessions, tools, and the integration suite (markup migration, paint in layer space, perspective, canvas size, nested moves, transform fields, SVG size, lazy frames, print routing, export profiles).
+- `make test` runs the `FolioImageTests` suites: recipe and geometry math, crop, layers and blend modes, selections, tone, retouch, formats, saving, sessions, tools, and the integration suite (markup migration, paint in layer space, erasing pixel layers, perspective and layers following it, canvas size, nested moves and group thumbnails, transform fields, RAW controls, SVG size and scaled edits, lazy frames, print routing, still and animated export profiles).
 - In debug builds, `FOLIO_IMAGE_DEMO=crop|filters|markup|edited|cutout|layers|selection|tone|popovers` puts the editor into that state for `scripts/snapshot.sh`. `popovers` also renders the Info and Export popovers to PNG files.
 
 ## Known gaps
 
 - Bipolar sliders (−100…100) fill from the left edge, because `HeroSlider` has no centered-fill mode.
 - Text is edited in the Layer inspector, not inline on the canvas.
-- Brush strokes ignore tablet pressure (the canvas gesture doesn't report it), and the eraser works only on paint layers.
-- After a perspective correction is changed, existing layers keep their pixel positions in the new picture rather than following the content.
-- Layer thumbnails inside a transformed group ignore the group's transform.
-- The Crop tool can't drag the crop into canvas margins; use Canvas Size again or Reset Crop.
-- An SVG can only be re-drawn at another size before its first edit.
-- Animated saves apply the color profile choice only to still images.
+- Pen tilt and rotation aren't read, only pressure. The eraser works on paint and pixel layers; text, shape and fill layers need rasterizing first.
+- When a perspective correction changes, layers follow the content, but retouch strokes, fills and layer masks keep their pixel positions, and pixel and vector masks don't follow a layer's perspective quad.
+- Re-drawing an edited SVG larger resamples pixel layers and baked paint, so they look softer than the vector art.
+- RAW lens correction and highlight recovery have no controls, and an Auto slider sits at a nominal position because the camera's own value isn't read.

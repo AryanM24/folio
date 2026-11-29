@@ -50,7 +50,7 @@ public struct ImageEditorView: View {
             model.undoManager = undoManager
             model.fileURL = configuration?.fileURL
             model.backingScale = displayScale
-            if model.canResizeSVG { model.showingSVGSize = true }
+            if model.canResizeSVG && !model.isEdited { model.showingSVGSize = true }
             #if DEBUG
                 model.applyDemoStateIfRequested()
             #endif

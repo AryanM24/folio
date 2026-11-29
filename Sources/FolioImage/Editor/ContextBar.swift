@@ -193,6 +193,12 @@ struct ContextBar: View {
             HeroSlider("Size", value: $model.options.brushSize, in: 1...500, format: { "\(Int($0)) pt" })
             HeroSlider("Hardness", value: $model.options.hardness, in: 0...1, step: 0.01, format: { "\(Int(($0 * 100).rounded()))%" })
             HeroSlider("Opacity", value: $model.options.opacity, in: 0.01...1, step: 0.01, format: { "\(Int(($0 * 100).rounded()))%" })
+            Picker("Pen pressure", selection: $model.options.pressure) {
+                Text("Off").tag(BrushStroke.PressureControl?.none)
+                Text("Size").tag(BrushStroke.PressureControl?.some(.size))
+                Text("Opacity").tag(BrushStroke.PressureControl?.some(.opacity))
+            }
+            .help("What a tablet pen's pressure changes")
         }
         textButton("New layer", help: "Paint on a new layer ⇧⌘N") { model.addPaintLayer() }
     }

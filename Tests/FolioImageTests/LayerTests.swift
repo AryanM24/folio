@@ -238,6 +238,19 @@ private let leftHalf = VectorPath(elements: [
         #expect(try pixel(thin, x: 15, y: 1).a == 0, "low pressure paints a thin line")
     }
 
+    @Test func pressureCanSetOpacityInsteadOfSize() throws {
+        // A single dab (hard, flow 1) so overlapping dabs don't build the alpha back up.
+        let dab = [BrushStroke.Point(location: CGPoint(x: 10, y: 10), pressure: 0.25)]
+        var stroke = BrushStroke(points: dab, size: 10, hardness: 1, pressureControls: .opacity)
+        let faint = try #require(PaintRenderer.image(PaintSpec(strokes: [stroke]), assets: InMemoryAssetStore(), scale: 1))
+        let center = try pixel(faint, x: 6, y: 6).a
+        #expect(center > 40 && center < 90, "quarter pressure paints about a quarter alpha: \(center)")
+        #expect(faint.extent.width >= 10, "full size")
+        stroke.pressureControls = nil
+        let small = try #require(PaintRenderer.image(PaintSpec(strokes: [stroke]), assets: InMemoryAssetStore(), scale: 1))
+        #expect(try pixel(small, x: 6, y: 6).a > 240, "size mode keeps full alpha")
+    }
+
     @Test func textLayerBoundingBox() throws {
         let point = TextSpec(runs: [TextRun(text: "Hello", size: 40)])
         let size = TextRenderer.size(of: point)
