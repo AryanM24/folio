@@ -35,6 +35,7 @@ Converting extracts the archive (with the rules above) and repacks it, so it is 
 
 - `folio inspect` shows the entry and folder counts, the total size, the format and whether the archive is encrypted. `folio extract` lists the entries.
 - `archive.extract` (`folio run archive.extract x.zip`) extracts next to the archive.
+- There is no "extract to a folder" convert target, on purpose. `Format` is the contract for file formats: its id is the extension, and it carries a content type and a family, which the CLI, the MCP schema, `folio formats` and the site's tables all list. A folder has none of these, and the engine plans names and checks conflicts as `name.ext`. The one folder output the engine has (mbox to eml) is a folder *of* the target format, which an archive's mixed contents aren't. So extraction stays the `archive.extract` tool (Finder Quick Action, Tools, `folio run`, MCP `folio_run`), which already writes a new folder under a free name.
 - `archive.create` (`folio run archive.create folder --opt format=zip|tar.gz|tar.xz|7z`) packs files and folders, leaving out `.DS_Store`, `__MACOSX` and `._*`.
 
 ## Preview window
