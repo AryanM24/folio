@@ -130,6 +130,20 @@
 		</dict>
 		<dict>
 			<key>CFBundleTypeName</key>
+			<string>LaTeX</string>
+			<key>CFBundleTypeRole</key>
+			<string>Editor</string>
+			<key>LSHandlerRank</key>
+			<string>Alternate</string>
+			<key>LSItemContentTypes</key>
+			<array>
+				<string>org.tug.tex</string>
+			</array>
+			<key>NSUbiquitousDocumentUserActivityType</key>
+			<string>app.folio.editing</string>
+		</dict>
+		<dict>
+			<key>CFBundleTypeName</key>
 			<string>Audio and Video</string>
 			<key>CFBundleTypeRole</key>
 			<string>Viewer</string>
@@ -342,6 +356,27 @@
 	</array>
 	<key>UTImportedTypeDeclarations</key>
 	<array>
+		<dict>
+			<key>UTTypeConformsTo</key>
+			<array>
+				<string>public.plain-text</string>
+			</array>
+			<key>UTTypeDescription</key>
+			<string>LaTeX document</string>
+			<key>UTTypeIdentifier</key>
+			<string>org.tug.tex</string>
+			<key>UTTypeTagSpecification</key>
+			<dict>
+				<key>public.filename-extension</key>
+				<array>
+					<string>tex</string>
+					<string>ltx</string>
+					<string>latex</string>
+				</array>
+				<key>public.mime-type</key>
+				<string>application/x-tex</string>
+			</dict>
+		</dict>
 		<dict>
 			<key>UTTypeConformsTo</key>
 			<array>

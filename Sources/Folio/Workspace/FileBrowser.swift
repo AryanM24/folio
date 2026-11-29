@@ -260,6 +260,7 @@ extension FileKind {
         case .spreadsheet: Color(hex: 0x17A34A).opacity(0.85)
         case .image: Color(hex: 0x8E4EC6).opacity(0.85)
         case .code: Hero.muted
+        case .latex: Color(hex: 0x12A594).opacity(0.85)
         case .media: Color(hex: 0xF76B15).opacity(0.85)
         case .archive: Color(hex: 0xA18072).opacity(0.85)
         case .font, .preview: Hero.muted

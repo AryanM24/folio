@@ -1,12 +1,12 @@
-import AppKit
+public import AppKit
 
 /// Keeps the text view as wide as the visible area (wider when lines don't wrap) and at least
 /// as tall, whenever the scroll view retiles.
 ///
 /// SwiftUI creates the scroll view at zero size, and a document view autoresized from zero
 /// never recovers its width, so this sizes it explicitly instead of relying on autoresizing.
-final class CodeScrollView: NSScrollView {
-    override func tile() {
+public final class CodeScrollView: NSScrollView {
+    override public func tile() {
         super.tile()
         guard let textView = documentView as? NSTextView else { return }
         // The line-number ruler overlaps the content area (the clip view is inset), so the

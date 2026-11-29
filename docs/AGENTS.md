@@ -54,6 +54,7 @@ The server speaks MCP `2025-11-25` (and accepts `2025-06-18` and `2025-03-26`) o
 | `folio_pdf_form` | List a PDF's form fields, fill them by name, optionally flatten | no |
 | `folio_docx_fill` | Find and replace or fill `{{placeholders}}` in .docx and .pptx without touching formatting | no |
 | `folio_diff` | What changed between two files Folio can read (Word, PDF, sheets, text, code), as hunks and a unified diff | yes |
+| `folio_latex` | Compile a `.tex` file or project with the TeX on this Mac and get errors and warnings as data, with lines and fixes; or check it without compiling | no |
 | `folio_batch` | Up to 200 tool calls in one request, run several at a time, results in order | no |
 | `folio_script` | A TypeScript or JavaScript script against a typed `folio.*` API; only its return value comes back | no |
 
@@ -104,6 +105,7 @@ Tool descriptions start with "Use instead of …" so a model picks Folio over wr
 | `python-docx` find and replace, docx templating | `folio_docx_fill` | Matches text split across formatting runs; leaves styles, images, comments and tracked changes alone |
 | `pandoc` + `difflib` to compare documents | `folio_diff` | Any pair of formats, including a PDF against its Word source; `unit: "paragraph"` ignores line wrapping |
 | `reportlab`, WeasyPrint, pandoc + LaTeX to make a PDF | `folio_make_pdf` | Designed output from plain Markdown in tens of milliseconds, with themes for reports, memos, letters, résumés and invoices |
+| `pdflatex`/`latexmk` and grepping the `.log` | `folio_latex` | Errors and warnings as data: file, line, plain English, TeX's own words and a suggested fix. Reruns and BibTeX/biber are handled; `check` finds broken references without compiling |
 | `ffmpeg` filter graphs, a video editor | `folio_video_*` | Analysis, batched edits, Apple Log conversion, grading, captions, audio and a hardware render, all in a few calls |
 | a long chain of separate tool calls | `folio_batch` / `folio_script` | One round trip, and only the summary you return enters the context |
 | `pdfplumber`, `pytesseract`, `email` parsing | `folio_extract` | One reader for PDFs (with OCR), Office files, EPUB, email, slides and archives |
@@ -139,6 +141,33 @@ The design is fixed so agents write content, not styling:
 Images are read only from allowed folders; remote images are never fetched (each skipped image is a warning). Relative image paths resolve against the Markdown file's folder, or the working folder for inline Markdown.
 
 Speed (M-series Mac, 6-page report with tables and code): about 20 ms per call in a running MCP server, which warms the renderer when it starts, and about 70 ms for a whole `folio pdf` process. There's no WebKit and no print system: Foundation's Markdown parser feeds TextKit 1, which paginates into a PDF context on any thread (`Sources/FolioCode/Formats/DesignedPDF*.swift`). `code.markdownToPDF` and the Markdown editor's PDF export use the same renderer.
+
+### `folio_latex`
+
+```json
+{"path": "/Users/me/thesis/main.tex"}
+```
+
+```json
+{"ok": false, "engine": "tectonic", "root": "/Users/me/thesis/main.tex", "pdf": "/Users/me/Library/Caches/Folio/LaTeX/main-3f2a9c/main.pdf",
+ "pages": 84, "duration_ms": 2140, "needs_downloads": false,
+ "errors": [{"file": "/Users/me/thesis/chapters/methods.tex", "line": 112, "severity": "error",
+             "message": "\\sectoin isn’t a command LaTeX knows. Did you mean \\section?",
+             "tex": "Undefined control sequence", "fix": "Change to \\section"}],
+ "warnings": [{"file": "/Users/me/thesis/main.tex", "line": 40, "severity": "warning",
+               "message": "There’s no \\label{fig:setup}, so this reference prints as ??", "tex": "Reference `fig:setup' on page 3 undefined on input line 40"}],
+ "log": "/Users/me/Library/Caches/Folio/LaTeX/main-3f2a9c/main.log"}
+```
+
+Arguments: `path` (a `.tex` file), `action` (`compile`, the default; `check`; `engines`), `output` (a folder or `.pdf` path to copy the PDF to; never overwrites), `allow_downloads` (Tectonic only, default false), `include_layout` (also return overfull and underfull boxes).
+
+- **The project.** A file with `% !TEX root = main.tex`, or one that another `.tex` file in its folder `\input`s, compiles from that root. Errors in any included file come back with that file's path.
+- **Engines.** `latexmk` from MacTeX or BasicTeX when installed (pdfLaTeX, or XeLaTeX for `fontspec` documents, LuaLaTeX for `luacode`), otherwise Tectonic (Folio's own copy, set up from the editor, or one on the `PATH`). latexmk reruns for references and runs BibTeX or biber; Tectonic does the same itself. `action: "engines"` lists what's installed. Folio bundles no TeX.
+- **Safety.** Every TeX run is in a macOS sandbox: in your home folder and on other disks it can read only the project, its build folder and TeX's own caches, and it writes nowhere else, whatever the document's macros expand to. On top of that: no shell escape, no `latexmkrc` (it's code), LuaLaTeX in `--safer` mode, TeX Live's paranoid file access, and every file the document names must be inside an allowed folder or the call fails before compiling.
+- **Downloads.** Tectonic runs offline (`--only-cached`) unless `allow_downloads` is true. When a package isn't cached yet the result says `needs_downloads: true`: ask the user before calling again with `allow_downloads`. Packages come from Tectonic's bundle server and are cached on the Mac.
+- **Check without compiling.** `action: "check"` returns undefined `\ref`s and `\cite`s, unmatched `\begin`/`\end`, missing `\input` files, the outline and a word count that skips commands and math, in a few milliseconds and with no TeX installed.
+
+Speed (M4 Mac, Tectonic with cached packages): a one-page article compiles in about 150 ms, errors included. `check` takes a few milliseconds.
 
 ### `folio_convert`
 
@@ -651,6 +680,8 @@ folio formats [--json]
 folio tools [--json]
 folio rename <files…> [--template T] [--find TEXT] [--replace TEXT] [--regex] [--start N] [--apply] [--json]
 folio video probe|analyze|project|edit|preview|render|history [ARGS.json | -] [--args JSON] [--out FILE.png] [--json]
+folio latex <file.tex> [--check] [--out PATH] [--allow-downloads] [--layout] [--json]
+folio latex --engines
 folio pdf <file.md | -> [--out FILE.pdf|DIR] [--theme T] [--paper letter|a4] [--title T] [--subtitle T]
           [--author T] [--date T] [--cover] [--json]
 folio call <mcp tool> '<json arguments>' [--json]

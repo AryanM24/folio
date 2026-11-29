@@ -3,6 +3,7 @@ import FolioCode
 import FolioDocs
 import FolioImage
 import FolioKit
+import FolioLaTeX
 import FolioMedia
 import FolioPDF
 import FolioPreview
@@ -56,6 +57,12 @@ struct FolioApp: App {
         }
         .commands { CodeCommands() }
         .defaultSize(width: 1240, height: 820)
+        // .tex is plain text too, so LaTeX comes after Text & Code (the last match wins).
+        DocumentGroup(newDocument: { LaTeXDocument() }) { file in
+            LaTeXEditorView(document: file.document)
+        }
+        .commands { LaTeXCommands() }
+        .defaultSize(width: 1440, height: 900)
         DocumentGroup(newDocument: { RichTextDocument() }) { file in
             RichTextEditorView(document: file.document)
         }

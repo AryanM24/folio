@@ -122,6 +122,7 @@ Folio opens to its **workspace**: start a new document, spreadsheet, note or PDF
 | **[Video](docs/editors/video.md)** | A multi-track timeline with blade, trim, roll, slip and slide, titles, transitions, color, keyframes, speed and audio mixing. Transcribe on your Mac and cut by deleting words, add captions, record voice-over, screen or camera, and export with presets for YouTube, Reels and TikTok, or to a file size. |
 | **[Audio and video files](docs/editors/media.md)** | Playback, lossless trimming, audio extraction, frame grabs, waveforms, MIDI, and subtitles added or burned in. |
 | **[Text and code](docs/editors/code.md)** | Syntax highlighting for 30+ languages, a live Markdown preview, JSON formatting, and the file's own encoding and line endings preserved. |
+| **[LaTeX](docs/editors/latex.md)** | A native LaTeX editor with the PDF beside it, recompiled when you pause. Click either side to jump to the other (SyncTeX). Errors show at their lines in plain English with one-click fixes. Autocomplete for commands, environments, labels and citations from your .bib files, a visual equation editor, a table builder, equations from screenshots, and seven templates. Works offline with MacTeX, or with Tectonic set up in one click. |
 | **[Archives](docs/editors/archives.md)** | Browse zip, 7z, tar, rar and iso without unpacking, preview entries with Space, drag them out, or extract. |
 
 On macOS 26 with Apple Intelligence, PDFs and documents get [summaries and questions](docs/editors/intelligence.md), all on your Mac. Translation, tables from scans and 2× video upscaling run on device too.
@@ -180,6 +181,7 @@ Folio (app) ──┬─ FolioPDF      PDFKit
               ├─ FolioSheets   Formula engine, xlsx/csv/ods codecs, virtualized grid
               ├─ FolioImage    Core Image and Metal, layers, Vision
               ├─ FolioCode     TextKit, incremental tokenizers, Markdown
+              ├─ FolioLaTeX    LaTeX editor, SyncTeX, TeX log parser, native math preview
               ├─ FolioMedia    AVFoundation, the video timeline
               ├─ FolioArchive  libarchive
               ├─ FolioPreview  Quick Look, 3D models
