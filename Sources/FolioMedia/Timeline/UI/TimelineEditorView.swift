@@ -39,6 +39,10 @@ public struct TimelineEditorView: View {
         .sheet(isPresented: Binding(get: { editor.showsExport }, set: { editor.showsExport = $0 })) {
             ExportSheet(editor: editor)
         }
+        .sheet(isPresented: Binding(get: { editor.showsGenerate }, set: { editor.showsGenerate = $0 })) { GenerateSheet(editor: editor) }
+        .sheet(isPresented: Binding(get: { editor.aiPrompt != nil }, set: { if !$0 { editor.aiPrompt = nil } })) {
+            if let kind = editor.aiPrompt { AIPromptSheet(editor: editor, kind: kind) }
+        }
         .sheet(isPresented: Binding(get: { editor.showsHistory }, set: { editor.showsHistory = $0 })) { HistoryView(editor: editor) }
         .sheet(isPresented: Binding(get: { editor.showsSettings }, set: { editor.showsSettings = $0 })) {
             ProjectSettingsSheet(editor: editor)

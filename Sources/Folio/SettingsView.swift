@@ -5,7 +5,7 @@ import SwiftUI
 /// the sidebar turns into this list (like Codex), and ⌘, or the sidebar's Settings row
 /// opens it. Each editor stores its preferences under `<module>.<key>` in `UserDefaults`.
 enum SettingsPane: String, CaseIterable, Identifiable, Hashable {
-    case general, editor, automations, agents, about
+    case general, editor, automations, agents, generative, about
 
     var id: String { rawValue }
 
@@ -15,6 +15,7 @@ enum SettingsPane: String, CaseIterable, Identifiable, Hashable {
         case .editor: "Text & Code"
         case .automations: "Automations"
         case .agents: "Agents"
+        case .generative: "Generative AI"
         case .about: "About & Updates"
         }
     }
@@ -25,6 +26,7 @@ enum SettingsPane: String, CaseIterable, Identifiable, Hashable {
         case .editor: "chevron.left.forwardslash.chevron.right"
         case .automations: "wand.and.stars"
         case .agents: "sparkles"
+        case .generative: "cloud"
         case .about: "info.circle"
         }
     }
@@ -36,6 +38,8 @@ enum SettingsPane: String, CaseIterable, Identifiable, Hashable {
         case .automations: "Shrink images as they arrive and run rules on folders you choose. Both run while Folio is open."
         case .agents:
             "Agents like Claude Code can convert, compress and read files on this Mac through Folio. Files stay on your Mac, and Folio only ever writes new files."
+        case .generative:
+            "Optional, and off. Make images, video and audio with your own fal.ai, Replicate or ElevenLabs account. This is the only part of Folio that sends your prompts or media off this Mac."
         case .about: "Folio \(Updater.shared.current), free and open source."
         }
     }
@@ -47,6 +51,7 @@ enum SettingsPane: String, CaseIterable, Identifiable, Hashable {
         case .editor: "font size tab width wrap lines line numbers code markdown text editor"
         case .automations: "auto optimize clipboard screenshots hotkey shortcut folder rules watch downloads"
         case .agents: "claude code mcp cursor codex command line terminal cli ai"
+        case .generative: "generate ai cloud fal replicate elevenlabs api key keychain image video audio voice privacy network upscale"
         case .about: "version update check updates changelog github website help report issue license"
         }
     }
@@ -68,6 +73,7 @@ struct SettingsPage: View {
                 case .editor: CodeSettings()
                 case .automations: AutomationSettings()
                 case .agents: AgentsSettings()
+                case .generative: GenerativeAISettings()
                 case .about: AboutSettings()
                 }
             }
@@ -147,7 +153,7 @@ struct SettingsRow<Control: View>: View {
 }
 
 /// A row whose control is an on/off switch.
-private struct SettingsToggle: View {
+struct SettingsToggle: View {
     let title: String
     var detail: String?
     @Binding var isOn: Bool
