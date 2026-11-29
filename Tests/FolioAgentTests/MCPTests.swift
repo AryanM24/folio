@@ -40,7 +40,7 @@ struct MCPTests {
                 "folio_video_voices", "folio_video_media", "folio_video_search", "folio_video_assets", "folio_video_manage_assets",
                 "folio_video_skills", "folio_video_list_models", "folio_video_generate_image", "folio_video_generate_video",
                 "folio_video_generate_audio", "folio_video_upscale_media", "folio_video_interpolate_frames", "folio_video_ai_transition",
-                "folio_video_ai_edit", "folio_latex", "folio_batch", "folio_script",
+                "folio_video_ai_edit", "folio_latex", "folio_space", "folio_batch", "folio_script",
             ])
         for tool in tools {
             #expect(tool["inputSchema"]?["type"] == "object")
