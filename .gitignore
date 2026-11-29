@@ -17,3 +17,7 @@ site/node_modules/
 
 # Local agent worktrees and editor settings
 .claude/
+
+# Hero video (Remotion)
+video/**/node_modules/
+video/**/out/

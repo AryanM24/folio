@@ -117,6 +117,7 @@
 <body>
   <!-- Line icons, 1.5 stroke, currentColor. Drawn to sit next to SF Pro the way SF Symbols do in the app. -->
   <svg width="0" height="0" class="sprite" aria-hidden="true"><defs>
+    <symbol id="i-star" viewBox="0 0 24 24"><path d="m12 3.5 2.6 5.4 5.9.8-4.3 4.1 1 5.9L12 16.9 6.8 19.7l1-5.9-4.3-4.1 5.9-.8z"/></symbol>
     <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></symbol>
     <symbol id="i-moon" viewBox="0 0 24 24"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/></symbol>
     <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 4v11M8 11l4 4 4-4M5 20h14"/></symbol>
@@ -154,6 +155,7 @@
       <a class="brand" href="/" aria-label="Folio home"><img src="favicon.svg" width="24" height="24" alt=""><svg class="wordmark" aria-hidden="true"><use href="#wordmark"/></svg></a>
       <nav class="site-nav" aria-label="Sections">
         <a href="#features">Features</a>
+        <a href="#open-source">Open source</a>
         <a href="https://github.com/AryanM24/folio/blob/main/docs/AGENTS.md">For agents</a>
         <a href="https://github.com/AryanM24/folio">Source</a>
       </nav>
@@ -167,20 +169,24 @@
   <main id="main">
     <section class="hero" aria-labelledby="hero-title">
       <div class="container hero-copy">
-        <p class="eyebrow"><span class="dot" aria-hidden="true"></span>New in 0.2: a video timeline, layered images and 108 formats</p>
+        <div class="badges">
+          <a class="eyebrow oss-badge" href="#open-source"><svg class="icon" aria-hidden="true"><use href="#i-github"/></svg>Open source · MIT</a>
+          <p class="eyebrow"><span class="dot" aria-hidden="true"></span>New in 0.2: a video timeline, layered images and 108 formats</p>
+        </div>
         <h1 id="hero-title">One fold. Every file.</h1>
         <p class="lede">Folio is a free, open-source Mac app that opens, edits and converts PDFs, documents, spreadsheets, images, code and media. It runs entirely on your Mac.</p>
         <div class="actions">
           <a class="btn btn-primary btn-lg" href="https://github.com/AryanM24/folio/releases/latest/download/Folio.dmg"><svg class="icon" aria-hidden="true"><use href="#i-download"/></svg>Download for Mac</a>
-          <a class="btn btn-secondary btn-lg" href="https://github.com/AryanM24/folio"><svg class="icon" aria-hidden="true"><use href="#i-github"/></svg>View source</a>
+          <a class="btn btn-secondary btn-lg" href="https://github.com/AryanM24/folio" rel="noopener"><svg class="icon" aria-hidden="true"><use href="#i-star"/></svg>Star on GitHub<span class="count" data-gh="stars" hidden></span></a>
         </div>
-        <p class="meta">Free · v0.2.4 · macOS 15 or later · Apple silicon</p>
+        <p class="meta">Free · <span data-gh="tag">v0.2.4</span> · macOS 15 or later · Apple silicon</p>
       </div>
-      <div class="container hero-shot">
-        <picture>
-          <source srcset="assets/workspace-dark.png" media="(prefers-color-scheme: dark)" data-dark>
-          <img src="assets/workspace.png" width="1600" height="1030" fetchpriority="high" alt="The Folio workspace: a sidebar with Home, Recent, Favorites and the library, new-file tiles, and recent files with previews.">
-        </picture>
+      <div class="container hero-shot is-video">
+        <video class="hero-video" id="hero-video" autoplay muted loop playsinline preload="metadata" width="1600" height="1000" poster="assets/hero-demo-poster.webp" aria-label="A 30-second demo with no sound. Files are dropped on the Folio menu bar icon and converted, searched with ⌘K, a PDF is combined and signed, a video is cut and color-graded, an agent in a terminal makes a PDF through Folio, and a LaTeX file compiles.">
+          <source src="assets/hero-demo.mp4" type="video/mp4">
+        </video>
+        <img class="hero-poster" src="assets/hero-demo-poster.webp" width="1600" height="1000" alt="Folio demo: the Folio menu bar shelf converting a dropped file, ⌘K search, a signed PDF, a video timeline, an agent in a terminal and a LaTeX document.">
+        <script>if (matchMedia("(prefers-reduced-motion: reduce)").matches) { var v = document.getElementById("hero-video"); v.removeAttribute("autoplay"); v.preload = "none"; v.pause(); v.querySelector("source").remove(); v.load(); }</script>
       </div>
     </section>
 
@@ -435,6 +441,43 @@
       </div>
     </section>
 
+    <!-- Built in the open: the counts are filled in from the GitHub API by the script at the end of <body>. -->
+    <section class="open" id="open-source" aria-labelledby="open-title">
+      <div class="container">
+        <header class="section-head">
+          <h2 id="open-title">Built in the open</h2>
+          <p>Folio is MIT licensed and developed in public on GitHub. Read every line, build it yourself, and send the fix you want to see.</p>
+        </header>
+        <ul class="gh-stats" aria-label="Live from GitHub">
+          <li><b data-gh="stars">·</b><span>stars</span></li>
+          <li><b data-gh="forks">·</b><span>forks</span></li>
+          <li><b data-gh="tag">v0.2.4</b><span>latest release</span></li>
+        </ul>
+        <div class="open-grid">
+          <article class="open-card">
+            <h3>MIT licensed</h3>
+            <p>Free to use, change and share, with no account, subscription or paid tier. Read the <a href="https://github.com/AryanM24/folio/blob/main/LICENSE">license</a>.</p>
+          </article>
+          <article class="open-card">
+            <h3>Contribute</h3>
+            <p>Found a bug or want a format? <a href="https://github.com/AryanM24/folio/issues">Open an issue</a>, or send a pull request. <a href="https://github.com/AryanM24/folio/blob/main/CONTRIBUTING.md">Contributing</a> covers the workflow, and <a href="https://github.com/AryanM24/folio/blob/main/docs/ARCHITECTURE.md">the architecture notes</a> show where things live.</p>
+          </article>
+          <article class="open-card">
+            <h3>Build it yourself</h3>
+            <p>Clone the repo, run <code>make run</code> and Folio opens. You need macOS 15 and a Swift 6.2 toolchain. Steps are in the <a href="https://github.com/AryanM24/folio#build-from-source">README</a>.</p>
+          </article>
+          <article class="open-card">
+            <h3>Follow along</h3>
+            <p>Every release is listed on <a href="https://github.com/AryanM24/folio/releases">GitHub Releases</a>, with the full history in the <a href="https://github.com/AryanM24/folio/blob/main/CHANGELOG.md">changelog</a>.</p>
+          </article>
+        </div>
+        <div class="actions">
+          <a class="btn btn-secondary btn-lg" href="https://github.com/AryanM24/folio" rel="noopener"><svg class="icon" aria-hidden="true"><use href="#i-star"/></svg>Star on GitHub<span class="count" data-gh="stars" hidden></span></a>
+          <a class="btn btn-secondary btn-lg" href="https://github.com/AryanM24/folio/blob/main/CONTRIBUTING.md"><svg class="icon" aria-hidden="true"><use href="#i-github"/></svg>Contribute</a>
+        </div>
+      </div>
+    </section>
+
     <!-- FAQ: keep in sync with the FAQPage JSON-LD in <head>. -->
     <section class="faq" id="faq" aria-labelledby="faq-title">
       <div class="container">
@@ -525,5 +568,33 @@
       </nav>
     </div>
   </footer>
+  <script>
+  // Live GitHub numbers: stars, forks and the latest release tag. Cached for an hour in localStorage so
+  // visitors stay well inside the unauthenticated API limit. If either request fails, the cached (or
+  // hard-coded) values stay and every link still works. No third-party service, no tracking.
+  (function () {
+    var API = "https://api.github.com/repos/AryanM24/folio", KEY = "folio-gh", TTL = 36e5, c = {};
+    try { c = JSON.parse(localStorage.getItem(KEY)) || {}; } catch (e) {}
+    function paint() {
+      var n = new Intl.NumberFormat("en", { notation: "compact", maximumFractionDigits: 1 });
+      var v = { stars: typeof c.stars === "number" && n.format(c.stars), forks: typeof c.forks === "number" && n.format(c.forks),
+                tag: /^v?\d+\.\d+\.\d+/.test(c.tag || "") && "v" + c.tag.replace(/^v/, "") };
+      document.querySelectorAll("[data-gh]").forEach(function (e) {
+        var x = v[e.dataset.gh]; if (x && !(e.classList.contains("count") && !c.stars)) { e.textContent = x; e.hidden = false; }  // no "0" on the button
+      });
+    }
+    paint();
+    if (c.t && Date.now() - c.t < TTL) return;
+    var get = function (u) { return fetch(u, { headers: { Accept: "application/vnd.github+json" } }).then(function (r) { if (!r.ok) throw 0; return r.json(); }); };
+    Promise.allSettled([get(API), get(API + "/releases/latest")]).then(function (r) {
+      if (r[0].status !== "fulfilled" && r[1].status !== "fulfilled") return;  // rate limited or offline: keep what we have
+      if (r[0].status === "fulfilled") { c.stars = r[0].value.stargazers_count; c.forks = r[0].value.forks_count; }
+      if (r[1].status === "fulfilled") c.tag = r[1].value.tag_name;
+      c.t = Date.now();
+      try { localStorage.setItem(KEY, JSON.stringify(c)); } catch (e) {}
+      paint();
+    });
+  })();
+  </script>
 </body>
 </html>

@@ -130,6 +130,11 @@ button { font: inherit; color: inherit; }
 .eyebrow .dot { width: 6px; height: 6px; border-radius: 50%; background: var(--accent); }
 .hero h1 { font: 600 clamp(48px, 7.4vw, 88px)/1.02 var(--display); letter-spacing: -0.035em; text-wrap: balance; }
 .lede { max-width: 38rem; font-size: 19px; line-height: 1.55; color: var(--muted-on-bg); text-wrap: pretty; }
+.badges { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; max-width: 100%; }
+.oss-badge { color: var(--fg); transition: background-color 150ms var(--ease); }
+.oss-badge:hover { background: var(--default); }
+.oss-badge .icon { width: 14px; height: 14px; }
+.count { margin-left: 2px; padding-left: 10px; border-left: 1px solid var(--border); font-variant-numeric: tabular-nums; color: var(--muted-on-bg); }
 .actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; }
 .meta { font-size: 13px; color: var(--muted-on-bg); font-variant-numeric: tabular-nums; }
 
@@ -140,6 +145,10 @@ button { font: inherit; color: inherit; }
   -webkit-mask-image: linear-gradient(#000 70%, transparent);
 }
 .hero-shot img { width: 100%; height: auto; }
+.hero-shot.is-video { height: auto; aspect-ratio: 16 / 10; border-radius: 16px; background: #060607; mask-image: none; -webkit-mask-image: none; }
+.hero-video, .hero-shot.is-video .hero-poster { width: 100%; height: 100%; object-fit: cover; }
+.hero-poster { display: none; }
+@media (prefers-reduced-motion: reduce) { .hero-video { display: none; } .hero-shot.is-video .hero-poster { display: block; } }
 
 /* ---------- Features: the bento ---------- */
 
@@ -452,6 +461,20 @@ button { font: inherit; color: inherit; }
 
 /* ---------- Small screens ---------- */
 
+/* Built in the open: stat row plus plain cards, in the FAQ's tile style. */
+.open { padding: 0 0 128px; }
+.open .actions { margin-top: 24px; }
+.gh-stats { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; margin-bottom: 24px; }
+.gh-stats li { display: grid; gap: 2px; min-width: 150px; padding: 18px 24px; border-radius: 20px; background: var(--surface); box-shadow: var(--shadow-surface); text-align: center; }
+.gh-stats b { font: 600 28px/1.1 var(--display); letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+.gh-stats span { font-size: 13px; color: var(--muted); }
+.open-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 16px; }
+.open-card { display: grid; gap: 8px; align-content: start; padding: 28px; border-radius: 24px; background: var(--surface); box-shadow: var(--shadow-surface); }
+.open-card h3 { font: 600 19px/1.3 var(--display); letter-spacing: -0.01em; }
+.open-card p { font-size: 15px; line-height: 1.55; color: var(--muted); text-wrap: pretty; }
+.open-card a { color: var(--accent-soft-fg); text-decoration: underline; text-underline-offset: 2px; }
+.open-card code { color: var(--fg); }
+
 /* FAQ: plain cards in the tile style. */
 .faq { padding: 0 0 128px; }
 .faq-list { display: grid; grid-template-columns: repeat(2, 1fr); gap: 16px; }
@@ -471,7 +494,8 @@ button { font: inherit; color: inherit; }
   .hero { padding-top: 56px; }
   .hero-shot { margin-top: 40px; height: 56vw; border-radius: 12px 12px 0 0; }
   .bento > * { grid-column: span 12 !important; }
-  .faq-list { grid-template-columns: 1fr; }
+  .faq-list, .open-grid { grid-template-columns: 1fr; }
+  .hero-shot.is-video { border-radius: 12px; }
   .tile { min-height: 0; }
   .stage-convert { flex-direction: column; align-items: stretch; gap: 16px; }
   .convert-panel { width: 100%; }
