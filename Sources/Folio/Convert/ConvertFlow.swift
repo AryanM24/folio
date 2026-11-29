@@ -32,10 +32,17 @@ enum ConvertFlow {
 
     static func run(_ request: ConvertRequest, primary: ResultCardModel.Primary, cleanup: [URL] = []) {
         let card = ResultCard.begin(count: request.inputs.count, primary: primary)
+        let jobs = JobCenter.shared
+        let first = request.inputs.first?.lastPathComponent ?? ""
+        let job = jobs.begin(request.inputs.count == 1 ? "Converting \(first)" : "Converting \(request.inputs.count) files")
         let task = Task {
             let report = await Engine.run(request) { fraction, name in
-                Task { @MainActor in card.progress(fraction, name) }
+                Task { @MainActor in
+                    card.progress(fraction, name)
+                    jobs.update(job, fraction: fraction)
+                }
             }
+            jobs.end(job)
             cleanup.forEach { try? FileManager.default.removeItem(at: $0) }
             let rows = report.results.map(ConvertRow.init)
             ConvertHistory.shared.add(rows)
@@ -47,6 +54,7 @@ enum ConvertFlow {
             }
         }
         card.onCancel = { task.cancel() }
+        jobs.setCancel(job) { task.cancel() }
     }
 
     // MARK: Clipboard

@@ -125,18 +125,25 @@ public actor MCPServer {
         let arguments = Arguments(params["arguments"]?.object ?? [:])
         let progress = params["_meta"]?["progressToken"].map(progressReporter)
         let key = Self.key(id)
+        let job = JobBroadcaster(title: JobBroadcaster.title(tool: tool, arguments: arguments))
+        let report: @Sendable (Double, String) -> Void = { fraction, name in
+            progress?(fraction, name)
+            job.progress(fraction)
+        }
         running[key] = Task {
             let started = ContinuousClock.now
+            job.start()
             let policy = await self.policyForCall()
             let output: ToolOutput
             do {
-                output = try await tool.call(arguments, ToolContext(policy: policy, progress: progress))
+                output = try await tool.call(arguments, ToolContext(policy: policy, progress: report))
             } catch let error as ArgumentError {
                 output = .failure(
                     ConvertError(.unsupportedInput, error.message, hint: "Check the arguments against the tool's inputSchema."))
             } catch {
                 output = .failure(Engine.wrap(error))
             }
+            job.finish(failed: output.isError || Task.isCancelled)
             // A cancelled request gets no response (MCP cancellation rules).
             if !Task.isCancelled {
                 self.reply(Self.result(output, tool: tool.name, durationMs: Agent.milliseconds(since: started)), id: id)

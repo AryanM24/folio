@@ -125,6 +125,8 @@ struct CommandPalette: View {
         }
         .onAppear {
             entries = buildIndex()
+            query = model.paletteQuery
+            model.paletteQuery = ""
             focused = true
         }
         .onDisappear { disk.stop() }

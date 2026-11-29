@@ -15,6 +15,8 @@ final class ShelfController: NSObject, NSDraggingDestination {
 
     private var item: NSStatusItem?
     private let popover = NSPopover()
+    private var drawn = IconState.idle
+    private var watching = false
 
     static var isEnabled: Bool {
         get { UserDefaults.standard.object(forKey: key) as? Bool ?? true }
@@ -58,6 +60,69 @@ final class ShelfController: NSObject, NSDraggingDestination {
                 ShelfController.isEnabled = false
             })
         self.item = item
+        drawn = .idle
+        redrawIcon()
+        if !watching {
+            watching = true
+            watchJobs()
+        }
+    }
+
+    // MARK: Job progress on the icon
+
+    /// What the icon shows: the plain glyph, or a ring around it (whole percents, so a redraw means a visible change).
+    enum IconState: Equatable {
+        case idle, indeterminate, progress(Int)
+    }
+
+    /// Redraws the icon from `JobCenter`, at most 10 times a second: after a change it waits
+    /// 100 ms, draws the latest state, then watches again.
+    private func watchJobs() {
+        withObservationTracking {
+            _ = JobCenter.shared.jobs.map(\.fraction)
+        } onChange: { [weak self] in
+            Task { @MainActor in
+                try? await Task.sleep(for: .milliseconds(100))
+                self?.redrawIcon()
+                self?.watchJobs()
+            }
+        }
+    }
+
+    private func redrawIcon() {
+        let jobs = JobCenter.shared
+        let state: IconState = jobs.jobs.isEmpty ? .idle : jobs.overall.map { .progress(Int(($0 * 100).rounded())) } ?? .indeterminate
+        guard state != drawn else { return }
+        drawn = state
+        item?.button?.image = Self.icon(state)
+    }
+
+    /// The glyph with a thin ring (22 pt) around it; still a template image, so the menu bar tints it.
+    static func icon(_ state: IconState) -> NSImage {
+        guard state != .idle else { return glyph }
+        let mark = glyph
+        let image = NSImage(size: NSSize(width: 22, height: 22), flipped: false) { _ in
+            mark.draw(in: NSRect(x: 5, y: 5, width: 12, height: 12))
+            let center = NSPoint(x: 11, y: 11)
+            func arc(_ fraction: Double, alpha: CGFloat) {
+                let path = NSBezierPath()
+                path.appendArc(
+                    withCenter: center, radius: 9.5, startAngle: 90, endAngle: 90 - 360 * fraction, clockwise: true)
+                path.lineWidth = 1.5
+                path.lineCapStyle = .round
+                NSColor.black.withAlphaComponent(alpha).setStroke()
+                path.stroke()
+            }
+            arc(1, alpha: 0.3)
+            switch state {
+            case .progress(let percent): arc(max(Double(percent) / 100, 0.02), alpha: 1)
+            default: arc(0.25, alpha: 1)
+            }
+            return true
+        }
+        image.isTemplate = true
+        image.accessibilityDescription = "Folio, working"
+        return image
     }
 
     @objc private func toggle(_ sender: NSStatusBarButton) {
@@ -128,6 +193,7 @@ struct ShelfView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             dropZone.padding(12)
+            RunningRow()
             AutoOptimizeSection(optimizer: optimizer)
                 .padding(.horizontal, 16)
             RulesRow(automation: automation)
