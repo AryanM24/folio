@@ -257,7 +257,8 @@ public nonisolated enum CLI {
                 Run folio tools for the list of tools and folio tools --json for their options.
 
                 Passwords (pdf.unlock, pdf.protect) are never options: pipe one line with
-                --password-stdin, or set FOLIO_PASSWORD (and FOLIO_OWNER_PASSWORD).
+                --password-stdin (a second line is the owner password), or set FOLIO_PASSWORD
+                (and FOLIO_OWNER_PASSWORD).
                 """,
             values: ["out"], repeated: ["opt"], flags: ["dry-run", "json", "password-stdin"]
         ) { inv in
@@ -267,6 +268,10 @@ public nonisolated enum CLI {
                     throw UsageError("--password-stdin needs the password as the first line of standard input.")
                 }
                 secrets["password"] = line
+                // An optional second line is the owner password; a terminal isn't asked for one.
+                if isatty(STDIN_FILENO) == 0, let owner = readLine(strippingNewline: true), !owner.isEmpty {
+                    secrets["owner_password"] = owner
+                }
             }
             guard inv.positionals.count >= 2 else { throw UsageError("Give a tool id and at least one file.") }
             var options: [String: String] = [:]

@@ -58,6 +58,30 @@ import Testing
         #expect(model.isProtected)
     }
 
+    @Test func unlockAsksForASeparateOwnerPassword() throws {
+        let folder = try Fixtures.temporaryFolder()
+        let input = folder.appending(path: "restricted.pdf")
+        try PDFSecurity.protectedData(Fixtures.document(pages: 2), password: "open", ownerPassword: "boss", permissions: .print)
+            .write(to: input)
+        #expect(throws: PDFSecurity.OwnerPasswordNeeded.self) { try PDFToolJobs.unlock(input, password: "open") }
+        #expect(throws: PDFSecurity.OwnerPasswordNeeded.self) { try PDFToolJobs.unlock(input, password: "open", owner: "nope") }
+        for (password, owner) in [("open", "boss"), ("", "boss")] {
+            let plain = try PDFOperations.load(try PDFToolJobs.unlock(input, password: password, owner: owner))
+            #expect(!plain.isEncrypted && plain.pageCount == 2)
+        }
+    }
+
+    @Test func unlockLiftsRestrictionsWithNoOpenPassword() throws {
+        let folder = try Fixtures.temporaryFolder()
+        let input = folder.appending(path: "no-copy.pdf")
+        try PDFOperations.data(
+            Fixtures.document(pages: 1),
+            options: [.userPasswordOption: "", .ownerPasswordOption: "boss", .accessPermissionsOption: PDFSecurity.Permissions.view.raw]
+        ).write(to: input)
+        #expect(throws: PDFSecurity.OwnerPasswordNeeded.self) { try PDFToolJobs.unlock(input, password: nil) }
+        #expect(!(try PDFOperations.load(try PDFToolJobs.unlock(input, password: nil, owner: "boss"))).isEncrypted)
+    }
+
     @Test func unlockKeepsTheOutline() throws {
         let folder = try Fixtures.temporaryFolder()
         let outlined = try #require(Fixtures.outlined(["Intro": 0, "End": 2]))

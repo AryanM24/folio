@@ -52,6 +52,28 @@ nonisolated enum PDFSecurity {
         guard document.unlock(withPassword: password) else { throw FolioError("That password doesn't open “\(name)”.") }
     }
 
+    /// Gives `document` full (owner) access with `ownerPassword` when the password that
+    /// opened it isn't enough. Throws `OwnerPasswordNeeded` when there's no owner password
+    /// or it's wrong.
+    static func grantOwnerAccess(_ document: PDFDocument, ownerPassword: String?, name: String) throws {
+        guard document.isEncrypted, document.permissionsStatus != .owner else { return }
+        guard let ownerPassword, !ownerPassword.isEmpty else { throw OwnerPasswordNeeded(name: name, wrong: false) }
+        guard document.unlock(withPassword: ownerPassword), document.permissionsStatus == .owner else {
+            throw OwnerPasswordNeeded(name: name, wrong: true)
+        }
+    }
+
+    /// The file has a separate owner password, and removing protection needs it.
+    struct OwnerPasswordNeeded: LocalizedError {
+        let name: String, wrong: Bool
+        var errorDescription: String? {
+            wrong
+                ? "That owner password doesn't unlock “\(name)”."
+                : "“\(name)” has a separate owner password, and removing its protection needs it. "
+                    + "Agents and the CLI read it from FOLIO_OWNER_PASSWORD or the second line of --password-stdin."
+        }
+    }
+
     /// A copy of `document` with no password and no restrictions.
     ///
     /// PDFKit keeps a file's encryption when it rewrites it, so the pages move into a new
@@ -60,9 +82,7 @@ nonisolated enum PDFSecurity {
     static func unprotected(_ document: PDFDocument, name: String) throws -> PDFDocument {
         guard !document.isLocked else { throw FolioError("Unlock “\(name)” first.") }
         guard document.isEncrypted else { throw FolioError("“\(name)” has no password to remove.") }
-        guard document.permissionsStatus == .owner else {
-            throw FolioError("This password opens “\(name)” but doesn't allow removing its protection. Use the owner password.")
-        }
+        guard document.permissionsStatus == .owner else { throw OwnerPasswordNeeded(name: name, wrong: false) }
         let plain = PDFDocument()
         let outline = document.outlineRoot.map { OutlineCopy($0, in: document) }
         while document.pageCount > 0, let page = document.page(at: 0) {

@@ -30,6 +30,7 @@ public struct PDFEditorView: View {
         .focusedSceneValue(\.pdfEditor, model)
         .sheet(isPresented: $model.showingSignatureSheet) { SignatureSheet(model: model) }
         .sheet(isPresented: $model.showingProtect) { ProtectSheet(model: model) }
+        .sheet(isPresented: $model.showingOwnerPassword) { OwnerPasswordSheet(model: model) }
         .sheet(isPresented: $model.showingRedact) { RedactSheet(model: model) }
         .sheet(isPresented: $model.showingHeaders) { HeaderFooterSheet(model: model) }
         .sheet(item: $model.comparison) { CompareView(model: model, session: $0) }

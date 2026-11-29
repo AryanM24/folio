@@ -109,5 +109,13 @@ struct PDFToolAgentTests {
 
         let missing = await Agent.run(tool: "pdf.unlock", paths: [protectedPath], environment: [:], context: context(folder))
         #expect(missing.isError)
+
+        // A separate owner password comes from FOLIO_OWNER_PASSWORD.
+        let owned = env.merging(["FOLIO_OWNER_PASSWORD": "boss pass"]) { $1 }
+        let restricted = await Agent.run(
+            tool: "pdf.protect", paths: [input.path], options: ["permissions": "view"], environment: owned, context: context(folder))
+        let restrictedPath = try #require(output(restricted))
+        let asOwner = await Agent.run(tool: "pdf.unlock", paths: [restrictedPath], environment: owned, context: context(folder))
+        #expect(!asOwner.isError && !asOwner.text.contains("boss pass"))
     }
 }

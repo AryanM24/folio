@@ -90,10 +90,10 @@ public enum PDFTools {
         FolioTool(
             id: "pdf.unlock", title: "Remove Password", subtitle: "Save a copy with no password or restrictions",
             symbol: "lock.open", inputTypes: [.pdf],
-            options: [.secret(id: "password", label: "Password")]
+            options: [.secret(id: "password", label: "Password"), .secret(id: "owner_password", label: "Owner password (if it has one)")]
         ) { inputs, options in
-            let password = options["password"]
-            return try await Background.run { try inputs.map { try PDFToolJobs.unlock($0, password: password) } }
+            let (password, owner) = (options["password"], options["owner_password"])
+            return try await Background.run { try inputs.map { try PDFToolJobs.unlock($0, password: password, owner: owner) } }
         },
         FolioTool(
             id: "pdf.protect", title: "Protect with Password", subtitle: "Save a copy that needs a password to open",
@@ -228,8 +228,11 @@ nonisolated enum PDFToolJobs {
     }
 
     /// "<name> unlocked.pdf": no password, no restrictions, every page kept.
-    static func unlock(_ input: URL, password: String?) throws -> URL {
-        let document = try PDFSecurity.open(input, password: password)
+    /// The owner password, when the file has a separate one, also opens it.
+    static func unlock(_ input: URL, password: String?, owner: String? = nil) throws -> URL {
+        let open = [password, owner].compactMap { $0 }.first { !$0.isEmpty }
+        let document = try PDFSecurity.open(input, password: open)
+        try PDFSecurity.grantOwnerAccess(document, ownerPassword: owner, name: input.lastPathComponent)
         let pages = document.pageCount
         let plain = try PDFSecurity.unprotected(document, name: input.lastPathComponent)
         let data = try PDFOperations.data(plain)

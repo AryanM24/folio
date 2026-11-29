@@ -33,9 +33,19 @@ extension PDFEditorModel {
         }
     }
 
+    /// "Remove Password…": asks for the owner password first when the password that
+    /// opened the file doesn't give full access.
+    func removePassword() {
+        if pdf.permissionsStatus == .owner {
+            Task { await exportUnprotected() }
+        } else {
+            showingOwnerPassword = true
+        }
+    }
+
     /// Saves a copy with no password or restrictions. Works on a fresh parse of the
     /// current bytes, because moving pages out would empty the open document.
-    func exportUnprotected() async {
+    func exportUnprotected(ownerPassword: String? = nil) async {
         commitFormEdit()
         let access = document.access
         let password = unlockPassword
@@ -45,7 +55,8 @@ extension PDFEditorModel {
                 guard let data = access.withLock({ $0.dataRepresentation() }), let copy = PDFDocument(data: data) else {
                     throw FolioError("Folio couldn't read this PDF.")
                 }
-                if copy.isLocked || copy.permissionsStatus != .owner, let password { _ = copy.unlock(withPassword: password) }
+                if copy.isLocked, let open = password ?? ownerPassword { _ = copy.unlock(withPassword: open) }
+                try PDFSecurity.grantOwnerAccess(copy, ownerPassword: ownerPassword ?? password, name: name)
                 return try PDFOperations.data(try PDFSecurity.unprotected(copy, name: name))
             }
         }

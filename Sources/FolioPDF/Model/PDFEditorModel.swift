@@ -74,6 +74,8 @@ final class PDFEditorModel {
     var showingGoTo = false
     var showingStamps = false
     var showingProtect = false
+    /// "Remove Password…" on a file whose owner password differs from the one that opened it.
+    var showingOwnerPassword = false
     var showingRedact = false
     var showingHeaders = false
     var showingScan = false
