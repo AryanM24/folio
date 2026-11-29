@@ -9,7 +9,7 @@ import UniformTypeIdentifiers
 ///
 /// Shown by default. "Hide from menu bar" lives in the popover (Settings belongs to another
 /// pane); ⌘K › "Show Drop Shelf in menu bar" brings it back.
-final class ShelfController: NSObject, NSDraggingDestination {
+final class ShelfController: NSObject, NSDraggingDestination, NSPopoverDelegate {
     static let shared = ShelfController()
     static let key = "convert.showShelf"
 
@@ -50,13 +50,18 @@ final class ShelfController: NSObject, NSDraggingDestination {
         button.window?.registerForDraggedTypes([.fileURL])
         button.window?.delegate = self
         popover.behavior = .transient
+        popover.delegate = self
+        ShelfPanel.shared.close = { [weak self] in self?.popover.performClose(nil) }
         popover.animates = !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
-        popover.contentViewController = NSHostingController(
+        let hosting = NSHostingController(
             rootView: ShelfView(history: .shared) { [weak self] urls in
                 self?.convert(urls)
             } hide: {
                 ShelfController.isEnabled = false
             })
+        // Captures arrive after the popover opens; let it grow with them.
+        hosting.sizingOptions = .preferredContentSize
+        popover.contentViewController = hosting
         self.item = item
     }
 
@@ -114,20 +119,26 @@ final class ShelfController: NSObject, NSDraggingDestination {
     }
 }
 
-extension ShelfController: NSWindowDelegate {}
+extension ShelfController: NSWindowDelegate {
+    func popoverWillShow(_ notification: Notification) { ShelfPanel.shared.opened() }
+    func popoverDidClose(_ notification: Notification) { ShelfPanel.shared.closed() }
+}
 
 /// The shelf's popover: a drop zone, recent results, auto-optimize and the hide switch.
 struct ShelfView: View {
     var history: ConvertHistory
     var optimizer: AutoOptimizer = .shared
     var automation: FolderAutomation = .shared
+    var panel: ShelfPanel = .shared
     var drop: ([URL]) -> Void = { _ in }
     var hide: () -> Void = {}
     @State private var targeted = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
+            ClipboardSection(panel: panel).padding(.top, 12)
             dropZone.padding(12)
+            CapturesSection(panel: panel)
             AutoOptimizeSection(optimizer: optimizer)
                 .padding(.horizontal, 16)
             RulesRow(automation: automation)

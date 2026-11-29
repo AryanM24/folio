@@ -59,7 +59,7 @@ final class AutoOptimizer {
     @ObservationIgnored private var lastChangeCount = NSPasteboard.general.changeCount
     /// Every pasteboard item's data before the last clipboard optimization.
     @ObservationIgnored private var clipboardOriginal: [[String: Data]]?
-    @ObservationIgnored private var clipboardBusy = false
+    @ObservationIgnored private(set) var clipboardBusy = false
     @ObservationIgnored private var screenshotWatcher: FolderWatcher?
     @ObservationIgnored private var knownScreenshots: Set<String> = []
     @ObservationIgnored private var hotkey: GlobalHotKey?
@@ -118,7 +118,7 @@ final class AutoOptimizer {
     }
 
     /// Starts optimizing the clipboard's image; `false` when there's none to optimize.
-    @discardableResult private func optimizeClipboard() -> Bool {
+    @discardableResult func optimizeClipboard() -> Bool {
         let pasteboard = NSPasteboard.general
         let types = (pasteboard.types ?? []).map(\.rawValue)
         guard !clipboardBusy, let pick = ClipboardImage.pick(types: types),
@@ -199,7 +199,7 @@ final class AutoOptimizer {
         }
     }
 
-    private func optimizeScreenshot(_ url: URL) async {
+    func optimizeScreenshot(_ url: URL) async {
         let scratch = FileManager.default.temporaryDirectory.appending(path: "Folio Screenshots/\(UUID().uuidString)")
         defer { try? FileManager.default.removeItem(at: scratch) }
         let report = await Engine.run(ConvertRequest(inputs: [url], target: nil, quality: .balanced, outputDirectory: scratch))
