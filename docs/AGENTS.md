@@ -55,6 +55,7 @@ The server speaks MCP `2025-11-25` (and accepts `2025-06-18` and `2025-03-26`) o
 | `folio_docx_fill` | Find and replace or fill `{{placeholders}}` in .docx and .pptx without touching formatting | no |
 | `folio_diff` | What changed between two files Folio can read (Word, PDF, sheets, text, code), as hunks and a unified diff | yes |
 | `folio_latex` | Compile a `.tex` file or project with the TeX on this Mac and get errors and warnings as data, with lines and fixes; or check it without compiling | no |
+| `folio_space` | Space (spacefs.com) cloud drives: status, drives, mount, unmount, a file's version history, write a past version to a new file, restore (dry run first), upload | no |
 | `folio_batch` | Up to 200 tool calls in one request, run several at a time, results in order | no |
 | `folio_script` | A TypeScript or JavaScript script against a typed `folio.*` API; only its return value comes back | no |
 
@@ -112,6 +113,7 @@ Tool descriptions start with "Use instead of …" so a model picks Folio over wr
 | `ffmpeg`, ImageMagick, `pandoc`, LibreOffice | `folio_convert` | Native engines, verified output, honest fidelity, never bigger than the input when compressing |
 | `pypdf` merges and splits, Pillow resizes | `folio_run` | 46 catalog tools with fixed options, the same ones the app uses |
 | `file`, `exiftool`, `ffprobe`, `zipinfo` | `folio_inspect` | What a file is, its key facts and what it can become, for any format Folio knows |
+| the `space` CLI, guessing `~/Space` paths | `folio_space` | Finds the CLI and the drive for a local path, maps errors, never prints file contents, restores only after a dry run |
 | a `mv` loop | `folio_rename` | A dry run first, never overwrites, keeps extensions |
 
 Still write code for what Folio doesn't do: charts, arbitrary data analysis across many files, or formats it doesn't list in `folio_formats`.
@@ -336,6 +338,49 @@ Both files are read the way `folio_extract` reads them (plain text), and code or
 Arguments: `paths` (required), `template` (default `{name}`), `find`, `replace`, `regex`, `start` (first `{n}`, default 1) and `dry_run`, which **defaults to true**: the first call only shows the plan. Call again with `"dry_run": false` to rename. Tokens and rules are the same as the app's rename sheet ([WORKFLOWS.md](WORKFLOWS.md#batch-rename)).
 
 Each item's `status` is `planned`, `renamed`, `unchanged`, `conflict` (the name is taken, so the file is skipped), `invalid` (with a `reason`) or `failed`. The rename stays in the file's own folder, keeps the extension, never overwrites, and needs write access to that folder under the allowed-folder rules below.
+
+## Space drives
+
+[Space](https://spacefs.com) is a cloud drive that mounts as a normal folder (default `~/Space/<Drive>`). `folio_space` wraps its `space` command so an agent doesn't shell out or guess mount paths. It needs Space installed and signed in; if it isn't, the tool says so (`Space isn't installed`, or `Not signed in to Space: run space login in Terminal`). Folio never handles Space credentials, and it doesn't use Space's S3 API, which needs access keys.
+
+Space streams files on demand, so reading a whole file downloads it. `folio_find` with `duplicates: true` and `folio_inspect` read whole files, so use them sparingly on a drive.
+
+Every local path goes through the same allowed-folders check as any other tool. `action` is one of:
+
+| Action | What it does |
+| --- | --- |
+| `status` | Whether Space is installed, who is signed in, the drives and where they're mounted. Works without Space and says it isn't installed. |
+| `drives` | The drives (`space drives --json`): `id`, `name`, `mount_path`. |
+| `mount`, `unmount` | By drive name (`mount` takes `mountpoint` and `read_only`; `unmount` also takes a path). |
+| `history` | The versions of a file, from its local path: `{at, detail}` per version. |
+| `show` | Writes the version at `at` to a new file named "name (version TIME).ext" next to the original, or in `output_dir`, and returns its path and size. The content never enters the response, and nothing is overwritten. |
+| `restore` | Puts the version at `at` back as the live file. This rewrites the file (the old content stays in the version history), so ask the user first. `dry_run` defaults to true and returns the command it would run. Pass `dry_run: false` to do it. Not idempotent. |
+| `upload` | `paths` to the drive folder `folder` (default `/`) on `drive`; `detach` returns at once. |
+
+```json
+{"action": "history", "path": "/Users/me/Space/Work/Reports/q3.xlsx"}
+{"action": "show", "path": "/Users/me/Space/Work/Reports/q3.xlsx", "at": "2026-03-14T09:30:00Z", "output_dir": "/Users/me/Desktop"}
+{"action": "restore", "path": "/Users/me/Space/Work/Reports/q3.xlsx", "at": "2026-03-14T09:30:00Z"}
+{"action": "upload", "drive": "Work", "paths": ["/Users/me/Desktop/q3 final.pdf"], "folder": "/Reports"}
+```
+
+From Terminal: `folio space history ~/Space/Work/Reports/q3.xlsx`, `folio space restore <file> --at TIME` (a dry run) and `folio space restore <file> --at TIME --apply`.
+
+A `folio_script` that lists a drive's spreadsheets and checks how many versions each has, without pulling the files themselves:
+
+```ts
+const drive = folio.space({ action: "drives" }).drives.find((d: any) => d.name === "Work");
+if (!drive?.mount_path) return "Work isn't mounted";
+const files = folio.find({ paths: [drive.mount_path], extensions: ["xlsx"], limit: 50 }).files;
+return files.map((f: any) => {
+  const h = folio.space({ action: "history", path: f.path });
+  return { path: f.path, versions: h.versions.length, latest: h.versions[0]?.at };
+});
+```
+
+`folio.find` only lists names, sizes and dates here (it doesn't read the files), so nothing downloads.
+
+> The CLI's output formats are assumed from Space's docs and untested against a real install: `drives --json` is an array of `{id, name, mountpoint}`, `mounts` prints one `name -> /path` per line, and `history` prints one version per line with an ISO 8601 time. If your `space` prints something else, `folio_space` returns an empty list rather than guessing.
 
 ## Video editing
 
@@ -682,6 +727,7 @@ folio rename <files…> [--template T] [--find TEXT] [--replace TEXT] [--regex] 
 folio video probe|analyze|project|edit|preview|render|history [ARGS.json | -] [--args JSON] [--out FILE.png] [--json]
 folio latex <file.tex> [--check] [--out PATH] [--allow-downloads] [--layout] [--json]
 folio latex --engines
+folio space status|drives|mount|unmount|history|show|restore|upload [args] [--at TIME] [--apply] [--json]
 folio pdf <file.md | -> [--out FILE.pdf|DIR] [--theme T] [--paper letter|a4] [--title T] [--subtitle T]
           [--author T] [--date T] [--cover] [--json]
 folio call <mcp tool> '<json arguments>' [--json]

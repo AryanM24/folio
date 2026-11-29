@@ -11,7 +11,7 @@ extension MCPTools {
         definition: definition(
             "folio_find", title: "Find and dedupe files",
             description:
-                "Use instead of find, os.walk, glob or hashlib scripts. Lists files under local folders with filters (Folio kind such as image, pdf, video, document, spreadsheet; extensions; a name glob; size; modified dates) and returns path, size, modified date, kind and format for each, sorted as you ask. With duplicates=true it groups byte-identical files (size first, then SHA-256), so you can find copies and the space they waste. App bundles and other packages count as one item and are not entered. Read-only: it never moves or deletes anything.",
+                "Use instead of find, os.walk, glob or hashlib scripts. Lists files under local folders with filters (Folio kind such as image, pdf, video, document, spreadsheet; extensions; a name glob; size; modified dates) and returns path, size, modified date, kind and format for each, sorted as you ask. With duplicates=true it groups byte-identical files (size first, then SHA-256), so you can find copies and the space they waste (on Space drives it reads every candidate file whole, which downloads it). App bundles and other packages count as one item and are not entered. Read-only: it never moves or deletes anything.",
             input: [
                 "type": "object",
                 "properties": [

@@ -84,7 +84,9 @@ public nonisolated enum MCPTools {
 
     /// Every tool a batch or script may call: all of them except `folio_batch` and `folio_script`.
     static let callable: [MCPTool] =
-        [inspect, convert, run, extract, preview, formats, rename, makePDF, sheet, find, pdfForm, docxFill, diff] + VideoTools.all + [latex]
+        [inspect, convert, run, extract, preview, formats, rename, makePDF, sheet, find, pdfForm, docxFill, diff] + VideoTools.all + [
+            latex, space,
+        ]
 
     // MARK: folio_rename
 
@@ -203,7 +205,7 @@ public nonisolated enum MCPTools {
         definition: definition(
             "folio_inspect", title: "Inspect files",
             description:
-                "Use instead of file, mdls, exiftool, ffprobe or zipinfo to answer \"what is this file and what's in it\". Identifies local files and lists every format each can be converted to, with fidelity, plus key metadata (pages, dimensions, duration, codecs, sheets) and the folio_run tools that accept it. Read-only.",
+                "Use instead of file, mdls, exiftool, ffprobe or zipinfo to answer \"what is this file and what's in it\". Identifies local files and lists every format each can be converted to, with fidelity, plus key metadata (pages, dimensions, duration, codecs, sheets) and the folio_run tools that accept it. Read-only. On Space drives, whole-file reads download the file.",
             input: [
                 "type": "object",
                 "properties": ["paths": pathsSchema, "include_targets": ["type": "boolean", "default": true]],
