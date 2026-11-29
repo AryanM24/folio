@@ -13,7 +13,12 @@ nonisolated private let log = Log.make("Docs")
 /// so there is no copy to keep in sync and every keystroke goes through the text
 /// view's undo registration, which is what marks the document edited and triggers
 /// autosave. A file is always saved back in the format it was opened in.
-public final class RichTextDocument: ReferenceFileDocument {
+///
+/// Threading: SwiftUI makes document classes nonisolated (the protocol is Sendable). The
+/// editor mutates `storage` and `page` on the main thread only, and `snapshot` reads them
+/// inside `readDuringSave`, while NSDocument keeps the main thread parked. Hence the
+/// unchecked conformance, as in `CodeDocument`.
+public final class RichTextDocument: ReferenceFileDocument, @unchecked Sendable {
     public typealias Snapshot = DocumentSnapshot
 
     public nonisolated static var readableContentTypes: [UTType] { FileKind.document.readableTypes }
@@ -74,7 +79,7 @@ public final class RichTextDocument: ReferenceFileDocument {
     }
 
     /// Changes paper or margins as an undoable edit, so it autosaves like typing does.
-    func setPage(_ newValue: PageSetup, undoManager: UndoManager?) {
+    @MainActor func setPage(_ newValue: PageSetup, undoManager: UndoManager?) {
         let old = page
         guard old != newValue else { return }
         page = newValue
