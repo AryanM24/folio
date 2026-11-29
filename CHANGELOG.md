@@ -4,8 +4,14 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 
 ## [Unreleased]
 
+## [0.2.3] - 2026-11-29
+
 ### Added
 - Five MCP tools so agents don't have to write file-handling code: `folio_sheet` (read spreadsheets as typed JSON with computed formulas, write cells, formulas and rows to a new file), `folio_find` (find files by kind, size and date, and group duplicates), `folio_pdf_form` (list, fill and flatten PDF form fields), `folio_docx_fill` (find and replace or fill placeholders in Word and PowerPoint files without losing formatting) and `folio_diff` (compare any two files Folio can read).
+- `folio_batch`: up to 200 tool calls in one request, run in parallel, with results in order.
+- `folio_script` (code mode): agents write TypeScript or JavaScript against a typed `folio.*` API that runs on the Mac, and only the script's return value comes back to the agent. `folio script file.ts` runs the same scripts from Terminal.
+- Agents can make designed PDFs from Markdown with `folio_make_pdf` and `folio pdf`, in about 20–35 ms per call once the server is running, with report, memo, letter, résumé and invoice themes. **Markdown to PDF** and the Markdown editor's export use the same renderer.
+- Agents can edit video end to end with six `folio_video_*` tools: probe, analyze (transcript, silences, shots, loudness), batched edits, Apple Log to Rec.709, a real grade and LUTs, effects, audio EQ and −14 LUFS loudness, captions, and a hardware-encoded render with progress and cancel.
 - `folio call <tool> '<json>'` runs any MCP tool from Terminal.
 - Every MCP call reports its server time in `_meta["folio/duration_ms"]`.
 
@@ -168,7 +174,8 @@ If you have 0.2.0, download 0.2.1 by hand once; after that Folio updates itself.
 ### Removed
 - The earlier browser-based editor. Folio is now a Mac app.
 
-[Unreleased]: https://github.com/AryanM24/folio/compare/v0.2.2...HEAD
+[Unreleased]: https://github.com/AryanM24/folio/compare/v0.2.3...HEAD
+[0.2.3]: https://github.com/AryanM24/folio/compare/v0.2.2...v0.2.3
 [0.2.2]: https://github.com/AryanM24/folio/compare/v0.2.1...v0.2.2
 [0.2.1]: https://github.com/AryanM24/folio/compare/v0.2.0...v0.2.1
 [0.2.0]: https://github.com/AryanM24/folio/compare/v0.1.0...v0.2.0

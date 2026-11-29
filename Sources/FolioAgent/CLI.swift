@@ -348,6 +348,40 @@ public nonisolated enum CLI {
             return emit(output, json: inv.has("json"))
         },
         Command(
+            name: "script", summary: "Run a TypeScript or JavaScript file against Folio's tools",
+            help: """
+                Usage: folio script <file.ts | -> [--timeout SECONDS] [--json]
+                       folio script --types
+
+                Runs the script the way folio_script does for agents: a folio.* API for every tool,
+                synchronous calls, folio.batch for parallel work, and only the returned value printed.
+                --types prints the API as TypeScript declarations.
+                Example: folio script report.ts --json
+                """,
+            values: ["timeout"],
+            flags: ["json", "types"]
+        ) { inv in
+            if inv.has("types") {
+                print(CodeMode.typeScriptAPI())
+                return 0
+            }
+            guard let source = inv.positionals.first, inv.positionals.count == 1 else {
+                throw UsageError("Give one script file, or - for stdin.")
+            }
+            let data = source == "-" ? FileHandle.standardInput.readDataToEndOfFile() : FileManager.default.contents(atPath: source)
+            guard let data else { throw UsageError("Couldn't read \(source).") }
+            var arguments: [String: JSONValue] = ["code": .string(String(decoding: data, as: UTF8.self))]
+            if let timeout = inv.value("timeout") {
+                guard let seconds = Int(timeout) else { throw UsageError("--timeout takes whole seconds.") }
+                arguments["timeout_s"] = .int(Int64(seconds))
+            }
+            let output: ToolOutput
+            do { output = try await MCPTools.script.call(Arguments(arguments), context()) } catch let error as ArgumentError {
+                throw UsageError(error.message)
+            }
+            return emit(output, json: inv.has("json"))
+        },
+        Command(
             name: "connect", summary: "Set up Folio in Claude Code, Claude Desktop, Cursor or Codex",
             help: """
                 Usage: folio connect claude|claude-desktop|cursor|codex [--print]

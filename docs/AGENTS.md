@@ -54,8 +54,43 @@ The server speaks MCP `2025-11-25` (and accepts `2025-06-18` and `2025-03-26`) o
 | `folio_pdf_form` | List a PDF's form fields, fill them by name, optionally flatten | no |
 | `folio_docx_fill` | Find and replace or fill `{{placeholders}}` in .docx and .pptx without touching formatting | no |
 | `folio_diff` | What changed between two files Folio can read (Word, PDF, sheets, text, code), as hunks and a unified diff | yes |
+| `folio_batch` | Up to 200 tool calls in one request, run several at a time, results in order | no |
+| `folio_script` | A TypeScript or JavaScript script against a typed `folio.*` API; only its return value comes back | no |
 
 Every call's result carries `_meta["folio/duration_ms"]`, the time the server spent on it, and the five tools above also put `duration_ms` in their `structuredContent`. The server is one long-lived process per client, so a call costs only the work itself (a few milliseconds for a spreadsheet read or a docx fill).
+
+## Batches and scripts
+
+Every tool call costs a round trip, and its full result lands in the agent's context. For work across many files or many steps, two tools keep that small.
+
+**`folio_batch`** runs up to 200 calls in one request, up to 8 at a time, and returns `[{tool, ok, result | error, duration_ms}]` in the original order. One failure doesn't stop the rest unless `stop_on_error` is true. Use it for the same call over many files, or a fixed list of independent steps.
+
+```json
+{"calls": [{"tool": "folio_inspect", "arguments": {"paths": ["a.pdf"]}},
+           {"tool": "sheet", "arguments": {"path": "q3.xlsx", "header": true}}],
+ "concurrency": 4}
+```
+
+**`folio_script`** is code mode. The agent writes TypeScript or JavaScript against a typed `folio.*` API, which is printed as declarations in the tool's description. The script runs on the Mac in JavaScriptCore, and only its return value comes back. Loops, filtering and steps that depend on earlier results happen next to the files, not in the model's context.
+
+```ts
+interface Hit { path: string; bytes: number }
+const files: Hit[] = folio.find({ paths: ["~/Invoices"], extensions: ["xlsx"] }).files;
+const sheets = folio.batch(files.map(f => ["sheet", { path: f.path, header: true }]), { concurrency: 8 });
+return sheets.filter(r => r.ok).map((r, i) => ({
+  file: files[i].path,
+  total: r.result.records.reduce((t: number, row: any) => t + (row.Amount ?? 0), 0),
+}));
+```
+
+- **The API.** Every tool is a method named after it: `folio_make_pdf` is `folio.makePdf(args)` and `folio_video_render` is `folio.videoRender(args)`. `folio.call(name, args)` reaches any tool by name, and `folio.batch(calls, {concurrency, stop_on_error})` runs calls in parallel. Calls are synchronous and return the tool's structured result. `await` works but isn't needed.
+- **Errors.** A failed call throws an `Error` whose `.folio` holds the tool's error (`code`, `message`, `hint`). A failed call inside `folio.batch` is an entry with `ok: false` and doesn't throw.
+- **Results.** The return value must be JSON under 256 KB, so summarize in the script. `console.log` lines come back as `logs`, up to 200.
+- **TypeScript.** Annotations, `interface`, `type`, `as`, `satisfies`, `!` and generics are stripped before the script runs; nothing is type-checked. `enum`, `namespace`, decorators and typed class fields aren't supported, so write those as plain JavaScript.
+- **Sandbox.** There's no `fs`, `fetch`, `require`, `process` or `setTimeout`. Folio's tools are the only way to touch files, and they apply the same allowed folders as any other call. Scripts stop at `timeout_s` (default 600), and a runaway loop stops after 120 s of CPU. Cancelling the request also stops any render the script started.
+- **Speed.** A script that finds 40 files and inspects all of them through `folio.batch` runs in about 30 ms and returns one small object instead of 41 results.
+
+From Terminal, `folio script file.ts` runs a script the same way, and `folio script --types` prints the API.
 
 ## Use Folio instead of code for…
 
@@ -70,6 +105,7 @@ Tool descriptions start with "Use instead of …" so a model picks Folio over wr
 | `pandoc` + `difflib` to compare documents | `folio_diff` | Any pair of formats, including a PDF against its Word source; `unit: "paragraph"` ignores line wrapping |
 | `reportlab`, WeasyPrint, pandoc + LaTeX to make a PDF | `folio_make_pdf` | Designed output from plain Markdown in tens of milliseconds, with themes for reports, memos, letters, résumés and invoices |
 | `ffmpeg` filter graphs, a video editor | `folio_video_*` | Analysis, batched edits, Apple Log conversion, grading, captions, audio and a hardware render, all in a few calls |
+| a long chain of separate tool calls | `folio_batch` / `folio_script` | One round trip, and only the summary you return enters the context |
 | `pdfplumber`, `pytesseract`, `email` parsing | `folio_extract` | One reader for PDFs (with OCR), Office files, EPUB, email, slides and archives |
 | `ffmpeg`, ImageMagick, `pandoc`, LibreOffice | `folio_convert` | Native engines, verified output, honest fidelity, never bigger than the input when compressing |
 | `pypdf` merges and splits, Pillow resizes | `folio_run` | 46 catalog tools with fixed options, the same ones the app uses |
@@ -418,6 +454,8 @@ folio video probe|analyze|project|edit|preview|render [ARGS.json | -] [--args JS
 folio pdf <file.md | -> [--out FILE.pdf|DIR] [--theme T] [--paper letter|a4] [--title T] [--subtitle T]
           [--author T] [--date T] [--cover] [--json]
 folio call <mcp tool> '<json arguments>' [--json]
+folio script <file.ts | -> [--timeout SECONDS] [--json]
+folio script --types
 folio mcp
 folio connect claude|claude-desktop|cursor|codex [--print]
 folio install
