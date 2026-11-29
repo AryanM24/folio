@@ -9,7 +9,7 @@ import Synchronization
 /// only the `folio` entry, keep a backup and are written atomically.
 public nonisolated enum Connect {
     public enum Client: String, CaseIterable, Sendable, Identifiable {
-        case claude, claudeDesktop = "claude-desktop", cursor, codex
+        case claude, claudeDesktop = "claude-desktop", cursor, codex, vscode, windsurf, zed, gemini, opencode
         public var id: String { rawValue }
         public var title: String {
             switch self {
@@ -17,6 +17,31 @@ public nonisolated enum Connect {
             case .claudeDesktop: "Claude Desktop"
             case .cursor: "Cursor"
             case .codex: "Codex"
+            case .vscode: "VS Code"
+            case .windsurf: "Windsurf"
+            case .zed: "Zed"
+            case .gemini: "Gemini CLI"
+            case .opencode: "opencode"
+            }
+        }
+
+        /// The key that holds servers in a JSON config, for clients that use one.
+        var serversKey: String? {
+            switch self {
+            case .claude, .codex: nil
+            case .claudeDesktop, .cursor, .windsurf, .gemini: "mcpServers"
+            case .vscode: "servers"
+            case .zed: "context_servers"
+            case .opencode: "mcp"
+            }
+        }
+
+        /// What `serversKey.folio` should hold.
+        func entry(binary: String) -> [String: Any] {
+            switch self {
+            case .vscode: ["type": "stdio", "command": binary, "args": ["mcp"]]
+            case .opencode: ["type": "local", "command": [binary, "mcp"], "enabled": true]
+            default: ["command": binary, "args": ["mcp"]]
             }
         }
     }
@@ -107,17 +132,33 @@ public nonisolated enum Connect {
                 client: client, action: .run(commands), summary: "Runs:\n" + commands.map(shellLine).joined(separator: "\n"),
                 warnings: warnings)
 
-        case .claudeDesktop, .cursor:
+        case .claudeDesktop, .cursor, .vscode, .windsurf, .zed, .gemini, .opencode:
             let file = configFile(client, env)
             let existing = try? Data(contentsOf: file)
-            guard let merged = try merged(json: existing, binary: binary) else {
+            let key = client.serversKey ?? "mcpServers"
+            let entry = shellJSON(client.entry(binary: binary))
+            let result: String?
+            do {
+                result = try merged(json: existing, binary: binary, client: client)
+            } catch  where client == .zed {
+                // Zed's settings usually have comments; rewriting would drop them, so hand it over.
+                if isConnected(.zed, in: env) {
+                    return Plan(client: client, action: .none, summary: "Zed already has a folio server.", warnings: warnings)
+                }
+                let snippet = "\"\(key)\": {\n  \"folio\": \(entry.replacing("\n", with: "\n  "))\n}"
+                return Plan(
+                    client: client, action: .manual(snippet),
+                    summary:
+                        "\(tilde(file, env)) has comments, so Folio left it alone. Add this to it in Zed (zed: open settings):\n\(snippet)",
+                    warnings: warnings)
+            }
+            guard let merged = result else {
                 return Plan(client: client, action: .none, summary: "\(client.title) already uses Folio.", warnings: warnings)
             }
-            let entry = shellJSON(["command": binary, "args": ["mcp"]])
             let backup = existing == nil ? "" : " A backup goes to \(file.lastPathComponent).folio-backup."
             return Plan(
                 client: client, action: .write(file, merged),
-                summary: "Sets mcpServers.folio in \(tilde(file, env)) to:\n\(entry)\nOther settings stay as they are.\(backup)",
+                summary: "Sets \(key).folio in \(tilde(file, env)) to:\n\(entry)\nOther settings stay as they are.\(backup)",
                 warnings: warnings)
 
         case .codex:
@@ -165,11 +206,11 @@ public nonisolated enum Connect {
         switch client {
         case .claude:
             return claudeEntry(env) != nil
-        case .claudeDesktop, .cursor:
+        case .claudeDesktop, .cursor, .vscode, .windsurf, .zed, .gemini, .opencode:
             guard let data = try? Data(contentsOf: configFile(client, env)),
-                let root = try? JSONSerialization.jsonObject(with: data) as? [String: Any]
+                let root = try? JSONSerialization.jsonObject(with: data, options: .json5Allowed) as? [String: Any]
             else { return false }
-            return (root["mcpServers"] as? [String: Any])?["folio"] != nil
+            return (root[client.serversKey ?? "mcpServers"] as? [String: Any])?["folio"] != nil
         case .codex:
             return appendedTOML((try? String(contentsOf: configFile(client, env), encoding: .utf8)) ?? "", binary: "") == nil
         }
@@ -207,6 +248,11 @@ public nonisolated enum Connect {
         case .claudeDesktop: env.home.appending(path: "Library/Application Support/Claude/claude_desktop_config.json")
         case .cursor: env.home.appending(path: ".cursor/mcp.json")
         case .codex: env.home.appending(path: ".codex/config.toml")
+        case .vscode: env.home.appending(path: "Library/Application Support/Code/User/mcp.json")
+        case .windsurf: env.home.appending(path: ".codeium/windsurf/mcp_config.json")
+        case .zed: env.home.appending(path: ".config/zed/settings.json")
+        case .gemini: env.home.appending(path: ".gemini/settings.json")
+        case .opencode: env.home.appending(path: ".config/opencode/opencode.json")
         }
     }
 
@@ -218,9 +264,10 @@ public nonisolated enum Connect {
         return (root["mcpServers"] as? [String: Any])?["folio"] as? [String: Any]
     }
 
-    /// The config with `mcpServers.folio` set, or `nil` when it's already right.
+    /// The config with `<servers key>.folio` set, or `nil` when it's already right.
     /// Other keys, including other keys of an existing folio entry (like `env`), are kept.
-    static func merged(json existing: Data?, binary: String) throws -> String? {
+    static func merged(json existing: Data?, binary: String, client: Client = .cursor) throws -> String? {
+        let key = client.serversKey ?? "mcpServers"
         var root: [String: Any] = [:]
         if let existing, !String(decoding: existing, as: UTF8.self).allSatisfy(\.isWhitespace) {
             guard let object = try? JSONSerialization.jsonObject(with: existing) as? [String: Any] else {
@@ -229,18 +276,18 @@ public nonisolated enum Connect {
             root = object
         }
         var servers: [String: Any] = [:]
-        if let value = root["mcpServers"] {
+        if let value = root[key] {
             guard let dict = value as? [String: Any] else {
-                throw ConnectError("mcpServers in the config file isn't an object, so Folio left it alone.")
+                throw ConnectError("\(key) in the config file isn't an object, so Folio left it alone.")
             }
             servers = dict
         }
         var entry = servers["folio"] as? [String: Any] ?? [:]
-        if entry["command"] as? String == binary, entry["args"] as? [String] == ["mcp"] { return nil }
-        entry["command"] = binary
-        entry["args"] = ["mcp"]
+        let wanted = client.entry(binary: binary)
+        if wanted.allSatisfy({ (entry[$0.key] as? NSObject)?.isEqual($0.value) == true }) { return nil }
+        entry.merge(wanted) { $1 }
         servers["folio"] = entry
-        root["mcpServers"] = servers
+        root[key] = servers
         let data = try JSONSerialization.data(withJSONObject: root, options: [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes])
         return String(decoding: data, as: UTF8.self) + "\n"
     }

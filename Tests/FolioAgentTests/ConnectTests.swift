@@ -61,6 +61,41 @@ struct ConnectTests {
         #expect(try Connect.plan(for: .cursor, in: env).action == .none)
     }
 
+    @Test("VS Code, opencode, Windsurf and Gemini get their own key and entry shape")
+    func otherJSONClients() throws {
+        let home = try makeTempFolder()
+        let env = Connect.Environment(home: home, binary: URL(fileURLWithPath: binary), searchPath: [])
+        for client in [Connect.Client.vscode, .opencode, .windsurf, .gemini, .zed] {
+            #expect(!Connect.isConnected(client, in: env))
+            let plan = try Connect.plan(for: client, in: env)
+            try Connect.apply(plan)
+            #expect(Connect.isConnected(client, in: env), "\(client)")
+            #expect(try Connect.plan(for: client, in: env).action == .none, "\(client)")
+        }
+        let vscode = try object(try String(contentsOf: Connect.configFile(.vscode, env), encoding: .utf8))
+        let server = try #require((vscode["servers"] as? [String: Any])?["folio"] as? [String: Any])
+        #expect(server["type"] as? String == "stdio")
+        let opencode = try object(try String(contentsOf: Connect.configFile(.opencode, env), encoding: .utf8))
+        let local = try #require((opencode["mcp"] as? [String: Any])?["folio"] as? [String: Any])
+        #expect(local["command"] as? [String] == [binary, "mcp"])
+    }
+
+    @Test("Zed settings with comments are left alone and get a snippet instead")
+    func zedComments() throws {
+        let home = try makeTempFolder()
+        let env = Connect.Environment(home: home, binary: URL(fileURLWithPath: binary), searchPath: [])
+        let file = Connect.configFile(.zed, env)
+        try FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
+        let text = "// my settings\n{\n  \"theme\": \"One Dark\"\n}\n"
+        try Data(text.utf8).write(to: file)
+        guard case .manual(let snippet) = try Connect.plan(for: .zed, in: env).action else {
+            Issue.record("expected a manual step")
+            return
+        }
+        #expect(snippet.contains("\"context_servers\""))
+        #expect(try String(contentsOf: file, encoding: .utf8) == text)
+    }
+
     @Test("Without the claude or codex commands, Folio prints or writes instead")
     func noCommands() throws {
         let home = try makeTempFolder()

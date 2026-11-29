@@ -14,6 +14,11 @@ $F connect claude           # Claude Code: runs `claude mcp add --scope user fol
 $F connect claude-desktop   # merges mcpServers.folio into claude_desktop_config.json
 $F connect cursor           # merges mcpServers.folio into ~/.cursor/mcp.json
 $F connect codex            # runs `codex mcp add`, or appends [mcp_servers.folio] to ~/.codex/config.toml
+$F connect vscode           # merges servers.folio (type stdio) into VS Code's user mcp.json
+$F connect windsurf         # merges mcpServers.folio into ~/.codeium/windsurf/mcp_config.json
+$F connect zed              # context_servers.folio in ~/.config/zed/settings.json (prints a snippet if it has comments)
+$F connect gemini           # merges mcpServers.folio into ~/.gemini/settings.json
+$F connect opencode         # merges mcp.folio (type local) into ~/.config/opencode/opencode.json
 $F connect cursor --print   # show the change without making it
 $F install                  # link ~/.local/bin/folio so `folio` works in Terminal
 ```
@@ -734,7 +739,7 @@ folio call <mcp tool> '<json arguments>' [--json]
 folio script <file.ts | -> [--timeout SECONDS] [--json]
 folio script --types
 folio mcp
-folio connect claude|claude-desktop|cursor|codex [--print]
+folio connect claude|claude-desktop|cursor|codex|vscode|windsurf|zed|gemini|opencode [--print]
 folio install
 folio --version
 folio <command> --help

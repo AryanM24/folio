@@ -35,7 +35,7 @@ final class QuickLook: NSObject {
 
     private var pendingFollow: DispatchWorkItem?
 
-    /// Follows the selection while the panel is open, as Finder does. On Space each preview
+    /// Follows the selection while the panel is open, as Finder does. On Space (or a cloud placeholder) each preview
     /// downloads the file, so arrowing through a folder waits for the selection to settle.
     func follow(_ urls: [URL]) {
         pendingFollow?.cancel()
@@ -44,7 +44,7 @@ final class QuickLook: NSObject {
             self.urls = urls
             QLPreviewPanel.shared().reloadData()
         }
-        guard urls.contains(where: SpaceDrives.isOnSpace) else { return apply() }
+        guard urls.contains(where: CloudFiles.isStreaming) else { return apply() }
         let work = DispatchWorkItem(block: apply)
         pendingFollow = work
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.4, execute: work)

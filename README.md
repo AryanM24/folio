@@ -82,7 +82,7 @@ Apple M4, macOS 27, best of three. Reproduce with `make bench`.
 
 ## For agents
 
-The app carries a `folio` command and a local [MCP](https://modelcontextprotocol.io) server, so Claude Code, Cursor, Codex or Claude Desktop can convert, compress, preview and read your files with the same engine. Connect them from **Folio › Settings › Agents**, or:
+The app carries a `folio` command and a local [MCP](https://modelcontextprotocol.io) server, so Claude Code, Claude Desktop, Cursor, Codex, VS Code, Windsurf, Zed, Gemini CLI or opencode can convert, compress, preview and read your files with the same engine. Connect them from **Folio › Settings › Agents**, or:
 
 ```sh
 claude mcp add folio -- /Applications/Folio.app/Contents/Helpers/folio mcp
@@ -113,7 +113,7 @@ Folio opens to its **workspace**: start a new document, spreadsheet, note or PDF
 
 ## Works with Space
 
-[Space](https://spacefs.com) mounts a cloud drive as a normal folder, and Folio treats it like one, carefully. Mounted drives show up in the sidebar and in ⌘K, and a file's menu has *Space Versions…* to preview, copy or restore an earlier version (it needs Space's `space` command). Since a Space mount streams whatever an app reads, Folio doesn't read files you didn't open: thumbnails are limited to what's on screen, and folders are watched by listing them, not by reading them. With no Space installed, none of this shows.
+[Space](https://spacefs.com) mounts a cloud drive as a normal folder, and Folio treats it like one, carefully. Mounted drives show up in the sidebar and in ⌘K, and a file's menu has *Space Versions…* to preview, copy or restore an earlier version (it needs Space's `space` command). Since a Space mount streams whatever an app reads, Folio doesn't read files you didn't open: thumbnails are limited to what's on screen, and folders are watched by listing them, not by reading them. With no Space installed, none of this shows. iCloud Drive, Dropbox, Google Drive and OneDrive placeholders (files still in the cloud) get the same care.
 
 ## What it edits
 
@@ -141,6 +141,7 @@ For many files at once there's [batch rename](docs/WORKFLOWS.md) with a live pre
 - **Opens and quits in under a second.** That's a budget enforced by `make launch-time`, not a hope.
 - **Uses Apple's own engines:** PDFKit, the Cocoa text system, Core Image, AVFoundation and Vision. Undo, Find, Services, tabs, full screen, iCloud Drive, Continuity Camera, dictation and dark mode work as they do everywhere else on your Mac.
 - **Finder manners.** The workspace speaks Spotlight, Quick Look, Finder tags, the Trash and drag and drop, and every action has a menu item and a shortcut.
+- **Plays well with your tools.** The menu-bar shelf picks up CleanShot X, Shottr and Vorssaint captures, `folio://` links open Folio from anywhere, and [Raycast script commands](integrations/raycast) convert, open and search with Folio.
 - **Private by design.** No account and no analytics. The only network request is a daily check of GitHub for a new version, which sends nothing about you or your files. Your files never leave your Mac.
 
 ## Install

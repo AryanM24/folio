@@ -82,13 +82,16 @@ struct CapturesSection: View {
                         .font(.system(size: 12, weight: .medium))
                         .foregroundStyle(Hero.muted)
                     Spacer(minLength: 8)
-                    if panel.vorssaint != nil {
-                        Text("Includes Vorssaint captures")
+                    let apps = CaptureRules.App.allCases.filter { panel.captureApps[$0] != nil }
+                    if !apps.isEmpty {
+                        Text("Includes \(apps.map(\.rawValue).formatted(.list(type: .and))) captures")
                             .font(.system(size: 11))
                             .foregroundStyle(Hero.muted)
                             .lineLimit(1)
                         Menu {
-                            Button("Open Vorssaint", action: panel.openVorssaint)
+                            ForEach(apps, id: \.self) { app in
+                                Button("Open \(app.rawValue)") { panel.open(app) }
+                            }
                         } label: {
                             Image(systemName: "ellipsis")
                         }
@@ -140,8 +143,8 @@ private struct CaptureRow: View {
                         .font(.system(size: 12))
                         .foregroundStyle(Hero.muted)
                         .lineLimit(1)
-                    if capture.isVorssaint, panel.vorssaint != nil {
-                        Text("Vorssaint")
+                    if let app = capture.app, panel.captureApps[app] != nil {
+                        Text(app.rawValue)
                             .font(.system(size: 11))
                             .foregroundStyle(Hero.accentSoftForeground)
                             .padding(.horizontal, 5)

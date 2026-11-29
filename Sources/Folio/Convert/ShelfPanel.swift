@@ -14,14 +14,15 @@ final class ShelfPanel {
         let url: URL
         let kind: CaptureRules.Kind
         let created: Date
-        let isVorssaint: Bool
+        /// The capture app that made it, when the name says so.
+        let app: CaptureRules.App?
         var id: URL { url }
     }
 
     private(set) var clipboard: ClipboardKind?
     private(set) var captures: [Capture] = []
-    /// Where Vorssaint is installed, if it is.
-    private(set) var vorssaint: URL?
+    /// The capture apps that are installed, and where.
+    private(set) var captureApps: [CaptureRules.App: URL] = [:]
     /// Rows doing long work (the clipboard row, or a capture's path) and their last message.
     private(set) var busy: Set<String> = []
     private(set) var notes: [String: String] = [:]
@@ -37,7 +38,10 @@ final class ShelfPanel {
     func opened() {
         notes = [:]
         clipboard = Self.readClipboard()
-        vorssaint = NSWorkspace.shared.urlForApplication(withBundleIdentifier: CaptureRules.vorssaintID)
+        captureApps = Dictionary(
+            uniqueKeysWithValues: CaptureRules.App.allCases.compactMap { app in
+                NSWorkspace.shared.urlForApplication(withBundleIdentifier: app.bundleID).map { (app, $0) }
+            })
         guard search == nil else { return }
         let folder = AutoOptimizer.screenshotsFolder
         let predicate = CaptureRules.predicate(folder: folder, since: Date().addingTimeInterval(-CaptureRules.window))
@@ -70,7 +74,7 @@ final class ShelfPanel {
             guard !SpotlightSearch.isNoise(url), let kind = CaptureRules.kind(of: url),
                 let created = try? url.resourceValues(forKeys: [.creationDateKey]).creationDate, created >= since
             else { return nil }
-            return Capture(url: url, kind: kind, created: created, isVorssaint: CaptureRules.isVorssaint(url))
+            return Capture(url: url, kind: kind, created: created, app: CaptureRules.app(of: url))
         }
         return Array(found.sorted { $0.created > $1.created }.prefix(CaptureRules.limit))
     }
@@ -236,9 +240,9 @@ final class ShelfPanel {
         NSWorkspace.shared.activateFileViewerSelecting([capture.url])
     }
 
-    func openVorssaint() {
-        guard let vorssaint else { return }
-        NSWorkspace.shared.openApplication(at: vorssaint, configuration: NSWorkspace.OpenConfiguration())
+    func open(_ app: CaptureRules.App) {
+        guard let url = captureApps[app] else { return }
+        NSWorkspace.shared.openApplication(at: url, configuration: NSWorkspace.OpenConfiguration())
         close()
     }
 

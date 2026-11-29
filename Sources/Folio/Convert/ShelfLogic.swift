@@ -50,7 +50,31 @@ nonisolated enum CaptureRules {
     static let window: TimeInterval = 86400
     static let limit = 4
     static let recordingNames = ["screen recording", "recording", "screen shot", "vorssaint"]
-    static let vorssaintID = "com.vorssaint.utils"
+
+    /// Capture apps whose files the shelf tags. Matched by file name only; no app is asked anything.
+    enum App: String, CaseIterable, Sendable {
+        case vorssaint = "Vorssaint", cleanShot = "CleanShot", shottr = "Shottr"
+
+        var bundleID: String {
+            switch self {
+            case .vorssaint: "com.vorssaint.utils"
+            case .cleanShot: "pl.maketheweb.cleanshotx"
+            case .shottr: "cc.ffitch.shottr"
+            }
+        }
+
+        /// CleanShot X names files "CleanShot 2025-01-31 at 10.00.00"; Shottr "SCR-20250131-abcd".
+        func made(_ url: URL) -> Bool {
+            let name = url.lastPathComponent
+            switch self {
+            case .vorssaint: return CaptureRules.isVorssaint(url)
+            case .cleanShot: return name.hasPrefix("CleanShot ") && name.dropFirst(10).prefix(4).allSatisfy(\.isNumber)
+            case .shottr: return name.hasPrefix("SCR-") && name.dropFirst(4).prefix(8).allSatisfy(\.isNumber)
+            }
+        }
+    }
+
+    static func app(of url: URL) -> App? { App.allCases.first { $0.made(url) } }
 
     /// Images are screenshots and movies are recordings; everything else isn't a capture.
     static func kind(of url: URL) -> Kind? {
@@ -80,7 +104,8 @@ nonisolated enum CaptureRules {
     }
 
     /// The Spotlight query: screen captures, recording-named movies, and any image or movie in
-    /// the screenshots folder or a folder called Vorssaint, all created in the last 24 hours.
+    /// the screenshots folder or a folder called Vorssaint, CleanShot- and Shottr-named images
+    /// and movies anywhere, all created in the last 24 hours.
     static func predicate(folder: URL, since: Date) -> NSPredicate {
         let recent = NSPredicate(format: "%K >= %@", NSMetadataItemFSCreationDateKey, since as NSDate)
         let types = ["public.image", "public.movie"].map { NSPredicate(format: "%K == %@", NSMetadataItemContentTypeTreeKey, $0) }
@@ -93,6 +118,8 @@ nonisolated enum CaptureRules {
         let place = NSCompoundPredicate(orPredicateWithSubpredicates: [
             NSPredicate(format: "%K BEGINSWITH %@", NSMetadataItemPathKey, folder.path(percentEncoded: false) + "/"),
             NSPredicate(format: "%K CONTAINS[cd] %@", NSMetadataItemPathKey, "/Vorssaint/"),
+            NSPredicate(format: "%K BEGINSWITH %@", NSMetadataItemFSNameKey, "CleanShot "),
+            NSPredicate(format: "%K BEGINSWITH %@", NSMetadataItemFSNameKey, "SCR-"),
         ])
         return NSCompoundPredicate(andPredicateWithSubpredicates: [
             recent,
