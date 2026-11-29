@@ -336,6 +336,23 @@ struct MatroskaTests {
 }
 
 extension MatroskaTests {
+    @Test("DisplayWidth and DisplayHeight become the pixel aspect ratio: anamorphic PAL 720×576 shown at 1024×576 is 64:45")
+    func pixelAspect() throws {
+        var track = MatroskaTrack()
+        (track.codecID, track.width, track.height) = ("V_MPEG4/ISO/AVC", 720, 576)
+        track.codecPrivate = Data([1, 0x64, 0, 0x1F, 0xFF, 0xE0, 0])
+        #expect(CodecConfig.pixelAspect(track) == nil)
+        (track.displayWidth, track.displayHeight) = (720, 576)
+        #expect(CodecConfig.pixelAspect(track) == nil, "square pixels need no ratio")
+        (track.displayWidth, track.displayHeight) = (16, 9)  // DisplayUnit 3: only the shape
+        #expect(CodecConfig.pixelAspect(track)! == (64, 45))
+        (track.displayWidth, track.displayHeight) = (1024, 576)
+        let format = try #require(CodecConfig.description(track))
+        let par = CMFormatDescriptionGetExtension(format, extensionKey: kCMFormatDescriptionExtension_PixelAspectRatio) as? [String: Int]
+        #expect(par?[kCMFormatDescriptionKey_PixelAspectRatioHorizontalSpacing as String] == 64)
+        #expect(par?[kCMFormatDescriptionKey_PixelAspectRatioVerticalSpacing as String] == 45)
+    }
+
     @Test("Reordered frames: decode times are rebuilt from presentation times, so B-frame order survives")
     func reordering() async throws {
         let dir = try Fixture.folder()

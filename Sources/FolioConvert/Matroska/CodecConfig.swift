@@ -91,11 +91,27 @@ nonisolated enum CodecConfig {
             extensions[kCMFormatDescriptionExtension_YCbCrMatrix] = value.takeUnretainedValue()
         }
         if t.range == 2 { extensions[kCMFormatDescriptionExtension_FullRangeVideo] = true }
+        if let (h, v) = pixelAspect(t) {
+            extensions[kCMFormatDescriptionExtension_PixelAspectRatio] = [
+                kCMFormatDescriptionKey_PixelAspectRatioHorizontalSpacing: h, kCMFormatDescriptionKey_PixelAspectRatioVerticalSpacing: v,
+            ]
+        }
         var out: CMFormatDescription?
         let status = CMVideoFormatDescriptionCreate(
             allocator: nil, codecType: codec, width: Int32(clamping: t.width), height: Int32(clamping: t.height),
             extensions: extensions as CFDictionary, formatDescriptionOut: &out)
         return status == noErr ? out : nil
+    }
+
+    /// The pixel shape DisplayWidth × DisplayHeight implies for the stored picture, in lowest terms; nil for square pixels.
+    /// The ratio holds whatever DisplayUnit says (pixels, centimetres, inches or an aspect ratio).
+    static func pixelAspect(_ t: MatroskaTrack) -> (Int, Int)? {
+        guard t.displayWidth > 0, t.displayHeight > 0, t.width > 0, t.height > 0 else { return nil }
+        let h = t.displayWidth * t.height, v = t.displayHeight * t.width
+        guard h != v else { return nil }
+        var (a, b) = (h, v)
+        while b != 0 { (a, b) = (b, a % b) }
+        return (h / a, v / a)
     }
 
     static func audio(
