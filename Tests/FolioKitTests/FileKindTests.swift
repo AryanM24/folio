@@ -18,7 +18,8 @@ struct FileKindTests {
             ("card.vcf", .spreadsheet), ("shot.dng", .image), ("art.psd", .image), ("sky.exr", .image),
             ("song.ogg", .media), ("clip.webm", .media), ("captions.vtt", .code), ("map.geojson", .code),
             ("files.zip", .archive), ("logs.tgz", .archive), ("disk.iso", .archive), ("src.7z", .archive),
-            ("deck.pptx", .preview), ("report.pages", .preview), ("font.ttf", .preview), ("scene.usda", .preview),
+            ("deck.pptx", .preview), ("report.pages", .preview), ("font.ttf", .font), ("font.otf", .font), ("set.ttc", .font),
+            ("scene.usda", .preview),
             ("part.stl", .preview), ("logo.ai", .pdf), ("figure.eps", .preview),
         ])
     func mapsExtension(name: String, expected: FileKind) {

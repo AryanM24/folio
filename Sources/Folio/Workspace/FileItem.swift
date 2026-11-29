@@ -82,6 +82,7 @@ nonisolated extension FileKind {
         case .code: "Text & Code"
         case .media: "Audio & Video"
         case .archive: "Archives"
+        case .font: "Fonts"
         case .preview: "Previews"
         }
     }

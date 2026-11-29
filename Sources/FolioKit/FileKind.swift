@@ -14,6 +14,8 @@ public nonisolated enum FileKind: String, CaseIterable, Identifiable, Sendable {
     case media
     /// Zip, tar, 7z, rar, iso…: browsed and extracted, never edited.
     case archive
+    /// ttf, otf, ttc, woff and woff2: a specimen, with Install and Convert.
+    case font
     /// Read-only Quick Look for files Folio can’t edit: iWork, PowerPoint, fonts, 3D, EPS.
     case preview
 
@@ -29,6 +31,7 @@ public nonisolated enum FileKind: String, CaseIterable, Identifiable, Sendable {
         case .code: "Text & Code"
         case .media: "Audio & Video"
         case .archive: "Archive"
+        case .font: "Font"
         case .preview: "Preview"
         }
     }
@@ -43,6 +46,7 @@ public nonisolated enum FileKind: String, CaseIterable, Identifiable, Sendable {
         case .code: "chevron.left.forwardslash.chevron.right"
         case .media: "play.rectangle"
         case .archive: "archivebox"
+        case .font: "textformat"
         case .preview: "eye"
         }
     }
@@ -66,6 +70,8 @@ public nonisolated enum FileKind: String, CaseIterable, Identifiable, Sendable {
             ]
         case .media: [.audiovisualContent, .movie, .audio, .mpeg4Movie, .quickTimeMovie, .mp3, .wav, .mpeg4Audio]
         case .archive: [.zip, .tar, .gzip, .bz2, .xz, .tarXZ, .sevenZip, .rar, .iso, .cpio, .xar]
+        case .font: [.ttf, .otf, .ttc, .woff, .woff2]
+        // public.font stays here for the font formats the font window doesn't take (dfont, suitcases).
         case .preview:
             [
                 .pages, .pagesPackage, .numbers, .numbersPackage, .keynote, .keynotePackage, .pptx, .ppt, .odp, .font, .usdz, .usd,
@@ -86,7 +92,7 @@ public nonisolated enum FileKind: String, CaseIterable, Identifiable, Sendable {
     /// Resolve the kind for a content type. More specific kinds win over broad ones
     /// (an HTML file is a document, not plain text; a .usda scene is a preview, not text).
     public static func kind(for type: UTType) -> FileKind? {
-        let order: [FileKind] = [.pdf, .spreadsheet, .document, .image, .media, .archive, .preview, .code]
+        let order: [FileKind] = [.pdf, .spreadsheet, .document, .image, .media, .archive, .font, .preview, .code]
         return order.first { kind in kind.readableTypes.contains { type.conforms(to: $0) } }
     }
 }

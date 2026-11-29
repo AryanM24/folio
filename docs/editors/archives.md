@@ -40,7 +40,7 @@ Converting extracts the archive (with the rules above) and repacks it, so it is 
 
 ## Preview window
 
-For files Folio shows but does not edit: Pages, Numbers, Keynote, PowerPoint, OpenDocument slides, fonts and EPS. `PreviewView` shows them in `QLPreviewView`. 3D files (usdz, usda, usdc, obj, stl, ply, abc, glTF, glb) get `Model3DView` instead, which you can orbit, zoom and pan.
+For files Folio shows but does not edit: Pages, Numbers, Keynote, PowerPoint, OpenDocument slides, font formats other than the ones below, and EPS. `PreviewView` shows them in `QLPreviewView`. 3D files (usdz, usda, usdc, obj, stl, ply, abc, glTF, glb) get `Model3DView` instead, which you can orbit, zoom and pan.
 
 The toolbar has:
 
@@ -49,3 +49,10 @@ The toolbar has:
 - **Open With:** the other apps that open this file.
 
 Illustrator (`.ai`) files open in the PDF editor, because they are PDFs inside when saved with PDF compatibility (the default).
+
+## Font window
+
+ttf, otf, ttc, woff and woff2 open in their own window (`FontDocument`, `FontView` in `Sources/FolioPreview/FontDocument.swift`; `FileKind.font`). It shows every face in the file (several for a `.ttc`) at 48, 24 and 14 pt, with sample text you can change, and has the preview window's Inspect, Convert and Open With, plus:
+
+- **Install:** registers the file with CoreText for your account (`CTFontManagerRegisterFontsForURL`, user scope), so every app sees it, after a restart too. The file isn't copied or changed, so moving it or putting it in the Trash uninstalls it. **Undo** in the status bar, or Edit › Undo, unregisters it. A font that's already installed says so.
+

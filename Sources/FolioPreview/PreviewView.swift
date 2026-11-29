@@ -4,8 +4,9 @@ import FolioKit
 import Quartz
 public import SwiftUI
 
-/// The preview window for files Folio shows but doesn’t edit: Quick Look (`QLPreviewView`), or the orbitable
-/// ``Model3DView`` for 3D files, with Inspect, Convert and Open With in the toolbar.
+/// The preview window for files Folio shows but doesn’t edit: Quick Look (`QLPreviewView`), the orbitable
+/// ``Model3DView`` for 3D files, or ``FontSpecimen`` for fonts, with Inspect, Convert and Open With in the
+/// toolbar (and Install for fonts).
 public struct PreviewView: View {
     let document: PreviewDocument
     @Environment(\.documentConfiguration) private var configuration
@@ -30,19 +31,37 @@ struct PreviewScreen: View {
     @State private var converting: Format?
     @State private var saved: URL?
     @State private var failure: String?
+    @State private var installed: FontFile.InstallResult?
+    @State private var installing = false
+    @Environment(\.undoManager) private var undoManager
 
-    /// 3D files get a live SceneKit view; everything else goes to Quick Look.
+    /// 3D files get a live SceneKit view and fonts a specimen; everything else goes to Quick Look.
     var isModel: Bool { Format.detect(url)?.family == .model }
+    var isFont: Bool { FileKind.kind(for: url) == .font }
 
     var body: some View {
         VStack(spacing: 0) {
             Group {
-                if isModel { Model3DView(url: url) } else { QuickLookView(url: url) }
+                if isModel {
+                    Model3DView(url: url)
+                } else if isFont {
+                    FontSpecimen(url: url)
+                } else {
+                    QuickLookView(url: url)
+                }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
-            if saved != nil || failure != nil {
+            if saved != nil || failure != nil || installed != nil {
                 StatusBar {
                     if let failure { Text(failure).foregroundStyle(Hero.danger).lineLimit(1) }
+                    if let installed {
+                        Text(installed == .installed ? "Installed for your account" : "Already installed").foregroundStyle(Hero.muted)
+                        if installed == .installed {
+                            Button("Undo") { uninstall() }
+                                .buttonStyle(.plain)
+                                .foregroundStyle(Hero.accentSoftForeground)
+                        }
+                    }
                     Spacer()
                     if let saved {
                         Button("Saved “\(saved.lastPathComponent)” · Show in Finder") {
@@ -65,6 +84,15 @@ struct PreviewScreen: View {
 
     @ToolbarContentBuilder private var toolbar: some ToolbarContent {
         ToolbarItemGroup(placement: .primaryAction) {
+            if isFont {
+                Button {
+                    install()
+                } label: {
+                    Label("Install", systemImage: "plus.circle")
+                }
+                .help("Make this font available in every app, for your account")
+                .disabled(installing || installed != nil)
+            }
             Button {
                 showsInfo.toggle()
             } label: {
@@ -96,6 +124,36 @@ struct PreviewScreen: View {
                 Label("Open With", systemImage: "arrow.up.forward.app")
             }
             .help("Open in another app")
+        }
+    }
+
+    /// Registers the font in place for this user; Undo (here or Edit › Undo) unregisters it.
+    private func install() {
+        installing = true
+        failure = nil
+        Task {
+            defer { installing = false }
+            do {
+                let result = try await FontFile.background { [url] in try FontFile.install(url) }
+                installed = result
+                guard result == .installed, let undoManager else { return }
+                undoManager.registerUndo(withTarget: undoManager) { _ in uninstall() }
+                undoManager.setActionName("Install Font")
+            } catch {
+                failure = error.localizedDescription
+            }
+        }
+    }
+
+    private func uninstall() {
+        guard installed == .installed else { return }
+        Task {
+            do {
+                try await FontFile.background { [url] in try FontFile.uninstall(url) }
+                installed = nil
+            } catch {
+                failure = error.localizedDescription
+            }
         }
     }
 

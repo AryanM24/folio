@@ -204,6 +204,24 @@
 		</dict>
 		<dict>
 			<key>CFBundleTypeName</key>
+			<string>Font</string>
+			<key>CFBundleTypeRole</key>
+			<string>Viewer</string>
+			<key>LSHandlerRank</key>
+			<string>Alternate</string>
+			<key>LSItemContentTypes</key>
+			<array>
+				<string>public.truetype-ttf-font</string>
+				<string>public.opentype-font</string>
+				<string>public.truetype-collection-font</string>
+				<string>org.w3.woff</string>
+				<string>org.w3.woff2</string>
+			</array>
+			<key>NSUbiquitousDocumentUserActivityType</key>
+			<string>app.folio.editing</string>
+		</dict>
+		<dict>
+			<key>CFBundleTypeName</key>
 			<string>Folio Video Project</string>
 			<key>CFBundleTypeRole</key>
 			<string>Editor</string>
