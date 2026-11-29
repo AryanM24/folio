@@ -7,7 +7,7 @@ import Foundation
 /// Facts that need AVFoundation (duration, frame rate, size) are filled in by whoever
 /// imports the file (`MediaInfo`), so this model stays free of it.
 nonisolated struct MediaSource: Codable, Equatable, Sendable, Identifiable {
-    enum Kind: String, Codable, Sendable { case video, audio, image }
+    enum Kind: String, Codable, Sendable, CaseIterable { case video, audio, image }
 
     var id = SourceID()
     /// The file name at import, for display.
@@ -30,6 +30,11 @@ nonisolated struct MediaSource: Codable, Equatable, Sendable, Identifiable {
     /// Set in a project package: where the copy sits relative to the folder holding the
     /// project file. It wins over `path` when the file is there, so the package can move.
     var relativePath: String?
+    /// The media bin folder it sits in; `nil` is the top level.
+    var folder: FolderID?
+    /// 1…5 stars the editor gave it, `nil` for unrated.
+    var rating: Int?
+    var tags: [String]?
 
     var url: URL { URL(filePath: path) }
 

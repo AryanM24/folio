@@ -14,6 +14,7 @@ public struct TimelineCommands: Commands {
     public var body: some Commands {
         CommandMenu("Timeline") { timeline.disabled(editor == nil) }
         CommandMenu("Tools") { tools.disabled(editor == nil) }
+        CommandMenu("Skills") { skills.disabled(editor == nil) }
         CommandGroup(after: .newItem) {
             Button("Open Project Package…") { TimelineEditor.openPackage() }
         }
@@ -137,11 +138,28 @@ public struct TimelineCommands: Commands {
         }
     }
 
+    /// Saved edits (JSON files in the skills folder) to run on this project, one undo step each.
+    @ViewBuilder private var skills: some View {
+        let saved = SkillLibrary.shared.list().skills
+        if saved.isEmpty {
+            Text("No saved skills yet")
+        }
+        ForEach(saved, id: \.name) { skill in
+            Button(skill.name) { editor?.run(skill: skill) }
+                .help(skill.description)
+        }
+        Divider()
+        Button("Save Skill from Clipboard…") { editor?.saveSkillFromClipboard() }
+        Button("Show Skills Folder") { editor?.revealSkills() }
+    }
+
     @ViewBuilder private var tools: some View {
         Button("Auto Captions") { editor?.autoCaptions() }
         Button("Transcribe") { editor?.transcribe() }
         Button("Remove Silences") { editor?.removeSilences() }
         Button("Remove Filler Words") { editor?.removeFillerWords() }
+            .disabled(editor?.project.transcripts.isEmpty ?? true)
+        Button("Remove Repeated Words") { editor?.removeRepeatedWords() }
             .disabled(editor?.project.transcripts.isEmpty ?? true)
         Divider()
         Button("Split at Scene Changes") { editor?.detectScenes() }

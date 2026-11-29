@@ -28,6 +28,8 @@ nonisolated struct Project: Codable, Equatable, Sendable {
     /// active one's, and switching swaps them with one of these (`Timelines.swift`).
     /// `nil` in a project with one timeline.
     var otherTimelines: [SavedTimeline]?
+    /// Folders of the media bin (sources point at them); `nil` when there are none.
+    var mediaFolders: [MediaFolder]?
     var timelineID: TimelineID?
     var timelineName: String?
     /// Where the active timeline sits among all of them (`nil` is first).

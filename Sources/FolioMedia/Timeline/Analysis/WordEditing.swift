@@ -8,7 +8,7 @@ import Foundation
 /// long pause, is writing, not stammering, and stays; so do emphatic doubles like "very very".
 nonisolated enum RepeatedWords {
     /// Single words that are repeated on purpose.
-    static let emphatic: Set<String> = ["no", "very", "so", "ha", "bye", "really", "more", "yes", "yeah", "go"]
+    static let emphatic: Set<String> = ["no", "very", "so", "ha", "bye", "really", "more", "yes", "yeah"]
 
     /// Positions in `words` of the earlier copies. `maxPhrase` is the longest phrase checked
     /// (in words) and `maxGap` the longest silence between the copies.

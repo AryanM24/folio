@@ -103,6 +103,16 @@ extension TimelineEditor {
         perform("Remove Filler Words") { try $0.cut(wordRanges: ranges, protecting: $0.bedTracks) }
     }
 
+    func removeRepeatedWords() {
+        let words = project.timelineWords()
+        let found = RepeatedWords.find(in: words)
+        guard found.isEmpty == false else {
+            return report(FolioError("No stutters or restarts were found in the transcript."), title: "No repeated words found")
+        }
+        let ranges = TranscriptEditing.ranges(of: words, selected: found)
+        perform("Remove Repeated Words") { try $0.cut(wordRanges: ranges, protecting: $0.bedTracks) }
+    }
+
     /// Cuts the quiet stretches out of the dialogue; music and effects tracks play on untouched.
     func removeSilences() {
         let dialogue = project.dialogueSources

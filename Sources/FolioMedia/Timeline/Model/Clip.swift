@@ -24,6 +24,7 @@ nonisolated enum MarkerTag {}
 nonisolated enum GroupTag {}
 nonisolated enum EffectTag {}
 nonisolated enum CaptionTag {}
+nonisolated enum FolderTag {}
 
 typealias ClipID = Identifier<ClipTag>
 typealias TrackID = Identifier<TrackTag>
@@ -33,6 +34,8 @@ typealias MarkerID = Identifier<MarkerTag>
 typealias GroupID = Identifier<GroupTag>
 typealias EffectID = Identifier<EffectTag>
 typealias CaptionID = Identifier<CaptionTag>
+/// A folder in the media bin.
+typealias FolderID = Identifier<FolderTag>
 
 /// What a clip shows or plays.
 nonisolated enum ClipContent: Codable, Equatable, Sendable {
