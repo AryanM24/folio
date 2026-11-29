@@ -68,6 +68,12 @@ struct CaptureFilesTests {
         #expect(!FileManager.default.fileExists(atPath: list.path))
     }
 
+    @Test func aChosenDeviceThatsGoneFallsBackToTheDefault() {
+        #expect(CaptureDevices.resolve("usb-mic", among: ["built-in", "usb-mic"]) == "usb-mic")
+        #expect(CaptureDevices.resolve("usb-mic", among: ["built-in"]) == nil)
+        #expect(CaptureDevices.resolve(nil, among: ["built-in"]) == nil)
+    }
+
     @Test func stateMachineRunsInOrderAndIgnoresTheRest() {
         var s = CaptureState.ready
         s.handle(.stop)

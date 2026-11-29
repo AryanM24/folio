@@ -1,4 +1,5 @@
 import AVFoundation
+import CoreAudio
 import FolioKit
 import ScreenCaptureKit
 
@@ -29,6 +30,50 @@ nonisolated enum CapturePermission {
         let thing = pane == "Microphone" ? "the microphone" : pane == "Camera" ? "the camera" : "the screen"
         return FolioError(
             "Folio isn’t allowed to use \(thing). Turn on Folio in System Settings › Privacy & Security › \(pane), then try again.")
+    }
+}
+
+/// The cameras and microphones the record panel offers. A chosen ID that's gone (unplugged) falls back to the default.
+nonisolated enum CaptureDevices {
+    struct Device: Hashable, Identifiable {
+        let id: String
+        let name: String
+    }
+
+    static func list(_ media: AVMediaType) -> [Device] {
+        let types: [AVCaptureDevice.DeviceType] =
+            media == .audio ? [.microphone] : [.builtInWideAngleCamera, .external, .continuityCamera, .deskViewCamera]
+        return AVCaptureDevice.DiscoverySession(deviceTypes: types, mediaType: media, position: .unspecified).devices
+            .map { Device(id: $0.uniqueID, name: $0.localizedName) }
+    }
+
+    /// `id` when it's still among `available`, otherwise nil: the system default.
+    static func resolve(_ id: String?, among available: [String]) -> String? {
+        id.flatMap { available.contains($0) ? $0 : nil }
+    }
+
+    static func device(_ id: String?, _ media: AVMediaType) -> AVCaptureDevice? {
+        id.flatMap(AVCaptureDevice.init(uniqueID:)) ?? AVCaptureDevice.default(for: media)
+    }
+
+    /// Points an engine's input at a microphone by its unique ID (a Core Audio device UID on the Mac).
+    static func use(_ id: String, for input: AVAudioInputNode) throws {
+        var address = AudioObjectPropertyAddress(
+            mSelector: kAudioHardwarePropertyTranslateUIDToDevice, mScope: kAudioObjectPropertyScopeGlobal,
+            mElement: kAudioObjectPropertyElementMain)
+        var uid = id as CFString
+        var device = AudioDeviceID(0)
+        var size = UInt32(MemoryLayout<AudioDeviceID>.size)
+        let found = withUnsafeMutablePointer(to: &uid) { qualifier in
+            AudioObjectGetPropertyData(
+                AudioObjectID(kAudioObjectSystemObject), &address, UInt32(MemoryLayout<CFString>.size), qualifier, &size, &device)
+        }
+        guard found == noErr, device != kAudioObjectUnknown, let unit = input.audioUnit else {
+            throw FolioError("That microphone isn’t connected any more.")
+        }
+        let set = AudioUnitSetProperty(
+            unit, kAudioOutputUnitProperty_CurrentDevice, kAudioUnitScope_Global, 0, &device, UInt32(MemoryLayout<AudioDeviceID>.size))
+        guard set == noErr else { throw FolioError("Folio couldn’t switch to that microphone (\(set)).") }
     }
 }
 
@@ -67,6 +112,8 @@ nonisolated final class OneShot: @unchecked Sendable {
 /// Microphone → CAF with `AVAudioEngine`, reporting a 0…1 level for the meter.
 final class VoiceOverRecorder: Recorder {
     var onLevel: ((Double) -> Void)?
+    /// nil: the system's input device.
+    var microphoneID: String?
     private(set) var latency = 0.0
     private let engine = AVAudioEngine()
     private var file: AVAudioFile?
@@ -75,6 +122,7 @@ final class VoiceOverRecorder: Recorder {
 
     func start(to url: URL) async throws {
         let input = engine.inputNode
+        if let microphoneID { try CaptureDevices.use(microphoneID, for: input) }
         let format = input.outputFormat(forBus: 0)
         guard format.sampleRate > 0, format.channelCount > 0 else { throw FolioError("There’s no microphone to record from.") }
         let file = try AVAudioFile(
@@ -119,8 +167,10 @@ nonisolated enum LevelMeter {
 
 // MARK: - Camera
 
-/// The default camera (and microphone, when allowed) → QuickTime movie.
+/// The chosen (or default) camera and microphone, when allowed → QuickTime movie.
 final class CameraRecorder: Recorder {
+    var cameraID: String?
+    var microphoneID: String?
     let latency = 0.0
     private let session = AVCaptureSession()
     private let output = AVCaptureMovieFileOutput()
@@ -128,8 +178,8 @@ final class CameraRecorder: Recorder {
 
     func prepare() async throws {
         try await CapturePermission.require(.video)
-        guard let camera = AVCaptureDevice.default(for: .video) else { throw FolioError("There’s no camera to record from.") }
-        let mic = await CapturePermission.allowed(.audio) ? AVCaptureDevice.default(for: .audio) : nil
+        guard let camera = CaptureDevices.device(cameraID, .video) else { throw FolioError("There’s no camera to record from.") }
+        let mic = await CapturePermission.allowed(.audio) ? CaptureDevices.device(microphoneID, .audio) : nil
         session.beginConfiguration()
         defer { session.commitConfiguration() }
         session.sessionPreset = .high
@@ -172,6 +222,7 @@ final class ScreenRecorder: Recorder {
     var showsCursor = true
     var capturesSystemAudio = true
     var capturesMicrophone = false
+    var microphoneID: String?
     let latency = 0.0
     /// The recorded rectangle in global display points, for the pointer log.
     private(set) var area = CGRect.zero
@@ -197,6 +248,7 @@ final class ScreenRecorder: Recorder {
         config.capturesAudio = capturesSystemAudio
         config.excludesCurrentProcessAudio = true
         config.captureMicrophone = capturesMicrophone
+        if let microphoneID { config.microphoneCaptureDeviceID = microphoneID }
         let stream = SCStream(filter: filter, configuration: config, delegate: delegate)
         let settings = SCRecordingOutputConfiguration()
         settings.outputURL = url

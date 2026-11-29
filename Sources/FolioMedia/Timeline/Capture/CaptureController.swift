@@ -48,6 +48,11 @@ final class CaptureController {
     var recordsSystemAudio = true
     var recordsMicrophone = true
     var zoomsOnClicks = false
+    /// The chosen devices; nil is the system default.
+    var cameraID: String?
+    var microphoneID: String?
+    private(set) var cameras: [CaptureDevices.Device] = []
+    private(set) var microphones: [CaptureDevices.Device] = []
 
     @ObservationIgnored private weak var editor: TimelineEditor?
     @ObservationIgnored private var recorder: (any Recorder)?
@@ -68,6 +73,10 @@ final class CaptureController {
         at = time
         state = .ready
         level = 0
+        cameras = kind == .camera ? CaptureDevices.list(.video) : []
+        microphones = CaptureDevices.list(.audio)
+        cameraID = CaptureDevices.resolve(cameraID, among: cameras.map(\.id))
+        microphoneID = CaptureDevices.resolve(microphoneID, among: microphones.map(\.id))
         showPanel()
     }
 
@@ -195,15 +204,20 @@ final class CaptureController {
         case .voiceOver:
             let r = VoiceOverRecorder()
             r.onLevel = { [weak self] in self?.level = $0 }
+            r.microphoneID = microphoneID
             return r
         case .screen:
             let r = ScreenRecorder()
             r.showsCursor = showsCursor
             r.capturesSystemAudio = recordsSystemAudio
             r.capturesMicrophone = recordsMicrophone
+            r.microphoneID = microphoneID
             return r
         case .camera:
-            return CameraRecorder()
+            let r = CameraRecorder()
+            r.cameraID = cameraID
+            r.microphoneID = microphoneID
+            return r
         }
     }
 
@@ -270,6 +284,7 @@ struct RecordingPanel: View {
                     .toggleStyle(.hero)
                     .font(.system(size: 13))
                 }
+                devicePickers
             }
             if case .failed(let message) = capture.state {
                 Text(message).font(.system(size: 13)).foregroundStyle(Hero.danger).fixedSize(horizontal: false, vertical: true)
@@ -297,6 +312,26 @@ struct RecordingPanel: View {
         .padding(.top, 8)
         .frame(width: 340)
         .background(Hero.surface)
+    }
+
+    /// Camera and microphone choices, where the kind uses them and there's more than one.
+    @ViewBuilder private var devicePickers: some View {
+        @Bindable var capture = capture
+        VStack(alignment: .leading, spacing: 8) {
+            if capture.kind == .camera, capture.cameras.count > 1 {
+                Picker("Camera", selection: $capture.cameraID) {
+                    Text("Default").tag(String?.none)
+                    ForEach(capture.cameras) { Text($0.name).tag(Optional($0.id)) }
+                }
+            }
+            if capture.kind != .screen || capture.recordsMicrophone, capture.microphones.count > 1 {
+                Picker("Microphone", selection: $capture.microphoneID) {
+                    Text("Default").tag(String?.none)
+                    ForEach(capture.microphones) { Text($0.name).tag(Optional($0.id)) }
+                }
+            }
+        }
+        .font(.system(size: 13))
     }
 
     private var heading: String {
