@@ -151,12 +151,20 @@ struct MediaSearchTests {
 
     @Test("Neighbouring matching frames join into one stretch; gaps split them")
     func stretches() {
-        let index = MediaIndex.Index(
-            duration: 20, step: 2,
-            frames: (0..<10).map { i in frame(Double(i * 2) + 1, i == 2 || i == 3 || i == 7 ? ["beach": 0.7] : [:]) })
+        // Split up so CI's compiler type-checks it quickly.
+        let beachFrames: Set<Int> = [2, 3, 7]
+        let none: [String: Float] = [:]
+        var frames: [MediaIndex.Frame] = []
+        for i in 0..<10 {
+            let labels: [String: Float] = beachFrames.contains(i) ? ["beach": 0.7] : none
+            frames.append(frame(Double(i * 2) + 1, labels))
+        }
+        let index = MediaIndex.Index(duration: 20, step: 2, frames: frames)
         let hits = MediaSearch.visualHits(index, tokens: ["beach"], scopes: [.visual])
-        #expect(hits.map(\.start) == [4, 14])
-        #expect(hits.map(\.end) == [8, 16])
+        let starts: [Double] = hits.map { $0.start }
+        let ends: [Double] = hits.map { $0.end }
+        #expect(starts == [4, 14])
+        #expect(ends == [8, 16])
         #expect(hits[0].score > hits[1].score)
     }
 
