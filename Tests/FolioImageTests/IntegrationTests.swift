@@ -180,6 +180,20 @@ import Testing
     }
 }
 
+@Suite struct DevelopControlTests {
+    @Test func rawSlidersCreateAndDropTheSettings() {
+        var recipe = EditRecipe()
+        #expect(recipe.rawSettings[value: \.contrast, auto: 0.5] == 0.5 && recipe.raw == nil)
+        recipe.rawSettings[value: \.contrast, auto: 0.5] = 0.8
+        #expect(recipe.raw?.contrast == 0.8)
+        recipe.rawSettings.exposure = 1
+        recipe.rawSettings[value: \.contrast, auto: 0.5] = 0.5
+        #expect(recipe.raw?.contrast == nil && recipe.raw?.exposure == 1, "back at Auto")
+        recipe.rawSettings.exposure = 0
+        #expect(recipe.raw == nil, "all defaults: no RAW settings, so the file renders as the camera made it")
+    }
+}
+
 @Suite struct SVGSizeTests {
     @Test func svgKeepsItsDocumentToRedrawAtAnotherSize() throws {
         let svg = Data(

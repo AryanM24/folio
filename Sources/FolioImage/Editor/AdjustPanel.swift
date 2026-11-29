@@ -1,12 +1,14 @@
 import FolioKit
 import SwiftUI
 
-/// Auto-enhance plus the light, color and detail sliders.
+/// RAW and HDR settings when the file has them, auto-enhance, and the light, color and
+/// detail sliders.
 struct AdjustPanel: View {
     let model: ImageEditorModel
 
     var body: some View {
         VStack(alignment: .leading, spacing: 24) {
+            DevelopControls(model: model)
             Toggle("Auto-enhance", isOn: Binding(get: { model.recipe.autoEnhance != nil }, set: { _ in model.toggleAutoEnhance() }))
                 .toggleStyle(.hero)
                 .help("Let macOS balance exposure, color and contrast ⌥⌘E")
