@@ -111,6 +111,11 @@ nonisolated struct ProjectSettings: Codable, Equatable, Sendable {
     /// Behind everything, where no clip covers the canvas.
     var background = RGBA.black
     var audioSampleRate = 48_000
+    /// Effects on the whole composed picture (before captions): a show LUT, grain, a
+    /// letterbox. Titles are under them too.
+    var masterEffects: [Effect]?
+    /// Linear gain on the whole mix (loudness normalisation stores it here).
+    var masterGain: Double?
 }
 
 /// The output frame size. Always even, as H.264/HEVC require.

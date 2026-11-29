@@ -1,5 +1,6 @@
 import AVFoundation
 import Foundation
+import Synchronization
 
 /// Shot boundaries ("Detect scenes", split at cuts) from colour histogram changes between
 /// consecutive frames.
@@ -34,15 +35,45 @@ nonisolated enum SceneDetection {
     /// The distance from each frame to the one before, cached so the threshold can change.
     static func differences(in url: URL, cache: AnalysisCache? = .shared, progress: AnalysisProgress? = nil) async throws -> [Score] {
         let compute = {
-            var scores: [Score] = []
-            var previous: [Double]?
-            // 64 px is plenty for colour statistics and decodes fast.
-            try await VideoFrameReader.read(url, maxDimension: 64, progress: progress) { time, pixels in
-                let histogram = cumulativeHistogram(pixels)
-                if let previous, let t = Time(time) { scores.append(Score(time: t, distance: distance(previous, histogram))) }
-                previous = histogram
+            // A long file is read as several ranges at once: the media engine runs decode
+            // sessions in parallel, so a 20-minute 4K take takes a fraction of one pass.
+            let duration = try await AVURLAsset(url: url).load(.duration)
+            let parts = duration.seconds > 60 ? 4 : 1
+            let fractions = Mutex([Double](repeating: 0, count: parts))
+            let report = { @Sendable (part: Int, f: Double) in
+                let total = fractions.withLock {
+                    $0[part] = f
+                    return $0.reduce(0, +) / Double(parts)
+                }
+                progress?(total)
             }
-            return scores
+            return try await withThrowingTaskGroup(of: (Int, [Score]).self) { group in
+                for part in 0..<parts {
+                    group.addTask {
+                        let start = CMTimeMultiplyByRatio(duration, multiplier: Int32(part), divisor: Int32(parts))
+                        let end = CMTimeMultiplyByRatio(duration, multiplier: Int32(part + 1), divisor: Int32(parts))
+                        // Start early so the range's first frame has one before it; keep only this range's scores.
+                        let lead = part == 0 ? CMTime.zero : CMTime(seconds: 0.5, preferredTimescale: 600)
+                        var scores: [Score] = []
+                        var previous: [Double]?
+                        // 64 px is plenty for colour statistics and decodes fast.
+                        try await VideoFrameReader.read(
+                            url, maxDimension: 64, range: CMTimeRange(start: start - lead, end: end),
+                            progress: { report(part, $0) }
+                        ) { time, pixels in
+                            let histogram = cumulativeHistogram(pixels)
+                            if let previous, time >= start, let t = Time(time) {
+                                scores.append(Score(time: t, distance: distance(previous, histogram)))
+                            }
+                            previous = histogram
+                        }
+                        return (part, scores)
+                    }
+                }
+                var pieces: [(Int, [Score])] = []
+                for try await piece in group { pieces.append(piece) }
+                return pieces.sorted { $0.0 < $1.0 }.flatMap(\.1)
+            }
         }
         guard let cache else { return try await compute() }
         return try await cache.value(try AnalysisCache.Key("scenes", media: url, parameters: ["\(bins)"]), compute: compute)

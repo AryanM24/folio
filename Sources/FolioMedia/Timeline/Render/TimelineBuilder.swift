@@ -12,6 +12,8 @@ nonisolated protocol RenderAnalysis: Sendable {
     func reversedMedia(for source: MediaSource) -> URL?
     /// The source's sound through Voice Isolation, same duration.
     func voiceIsolatedAudio(for source: MediaSource) -> URL?
+    /// `audio` (a source, or its voice-isolated copy) through `eq`, same duration.
+    func equalizedAudio(for audio: URL, eq: [EQBand]) -> URL?
     /// A temporally denoised copy, same duration.
     func denoisedMedia(for source: MediaSource, strength: Double) -> URL?
     /// A lighter copy for preview, same duration and frame rate.
@@ -23,6 +25,7 @@ nonisolated protocol RenderAnalysis: Sendable {
 nonisolated extension RenderAnalysis {
     func reversedMedia(for source: MediaSource) -> URL? { nil }
     func voiceIsolatedAudio(for source: MediaSource) -> URL? { nil }
+    func equalizedAudio(for audio: URL, eq: [EQBand]) -> URL? { nil }
     func denoisedMedia(for source: MediaSource, strength: Double) -> URL? { nil }
     func proxy(for source: MediaSource) -> URL? { nil }
     func masks(for source: MediaSource, subject: BackgroundSubject) -> (any FrameMasks)? { nil }
@@ -47,7 +50,7 @@ nonisolated struct RenderOptions: Sendable {
 /// Analysis a clip asked for that isn't ready, so it renders without it for now.
 nonisolated struct PendingAnalysis: Hashable, Sendable {
     enum Kind: Hashable, Sendable {
-        case reverse, voiceIsolation, denoise, stabilization
+        case reverse, voiceIsolation, equalize, denoise, stabilization
         case backgroundRemoval(BackgroundSubject)
     }
     var source: SourceID
@@ -286,13 +289,21 @@ nonisolated final class TimelineBuilder: Sendable {
                         pending.insert(PendingAnalysis(source: source.id, kind: .voiceIsolation))
                     }
                 }
+                if let eq = clip.audio.eq, !eq.isEmpty {
+                    if let equalized = analysis?.equalizedAudio(for: soundURL, eq: eq) {
+                        soundURL = equalized
+                    } else {
+                        pending.insert(PendingAnalysis(source: source.id, kind: .equalize))
+                    }
+                }
                 if loaded == nil { loaded = try? await load(url, source: source) }
                 guard let m = soundURL == url ? loaded : try? await load(soundURL, source: source), m.audio != nil else { continue }
                 let reversed = await reversedMedia(clip, source: source, analysis: analysis, pending: &pending)
                 let pieces = segments(clip.reframed(to: window, keepEdges: true), media: m, reversed: reversed, sound: true, frame: frame)
                 guard !pieces.isEmpty else { continue }
                 let mix = AudioMixBuilder.Piece(
-                    trackID: kCMPersistentTrackID_Invalid, window: window, clip: clip, trackVolume: track.volume, ducking: track.ducking,
+                    trackID: kCMPersistentTrackID_Invalid, window: window, clip: clip,
+                    trackVolume: track.volume * (settings.masterGain ?? 1), ducking: track.ducking,
                     fadeUp: transitionIn?.1,
                     fadeDown: transitionOut?.1
                         ?? next?.transitionIn.flatMap { t in
@@ -361,13 +372,19 @@ nonisolated final class TimelineBuilder: Sendable {
         let captions =
             options.burnInCaptions
             ? project.captions.filter { $0.isEnabled && $0.burnIn }.map { (style: $0.style, cues: project.resolvedCues($0)) } : []
+        let master = (settings.masterEffects ?? []).filter(\.isEnabled)
+        for case .lut(let reference) in master.map(\.kind) where luts[reference.path] == nil {
+            luts[reference.path] = try? CubeLUT(contentsOf: URL(filePath: reference.path))
+        }
         let scene = RenderScene(
             canvas: settings.canvas, background: settings.background, colorSpace: settings.colorSpace, images: images, luts: luts,
-            captions: captions, masks: masks, cameraPaths: paths)
+            captions: captions, masks: masks, cameraPaths: paths, master: master)
         let instructions = Self.instructions(visual, duration: duration, scene: scene)
 
         let videoComposition = AVMutableVideoComposition()
-        videoComposition.customVideoCompositorClass = settings.colorSpace.isHDR ? HDRCompositor.self : Compositor.self
+        // Half-float buffers for HDR, and for log footage, whose 10 bits would band in 8.
+        let float = settings.colorSpace.isHDR || visual.contains { $0.source?.log != nil }
+        videoComposition.customVideoCompositorClass = float ? HDRCompositor.self : Compositor.self
         videoComposition.frameDuration = project.frameRate.cmFrameDuration
         let scale = min(1, max(0.1, options.scale))
         videoComposition.renderSize = CGSize(

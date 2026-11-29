@@ -80,7 +80,7 @@ public nonisolated struct Arguments: Sendable {
 
 /// The tools Folio exposes. Descriptions are the prompt, so they say what's safe.
 public nonisolated enum MCPTools {
-    public static let all: [MCPTool] = [inspect, convert, run, extract, preview, formats, rename]
+    public static let all: [MCPTool] = [inspect, convert, run, extract, preview, formats, rename] + VideoTools.all
 
     // MARK: folio_rename
 

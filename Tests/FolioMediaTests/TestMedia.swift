@@ -14,9 +14,13 @@ nonisolated enum TestMedia {
         return url
     }
 
-    /// An H.264 .mov, `width`×`height`, one keyframe per frame so trims are exact.
-    static func video(in folder: URL, seconds: Double = 2, fps: Int32 = 30, width: Int = 128, height: Int = 64) async throws -> URL {
-        let url = folder.appending(path: "video.mov")
+    /// An H.264 .mov, `width`×`height`, one keyframe per frame so trims are exact. Frames ramp
+    /// from black to white, or are all `level` (grey) when it's given.
+    static func video(
+        in folder: URL, seconds: Double = 2, fps: Int32 = 30, width: Int = 128, height: Int = 64, level: UInt8? = nil,
+        name: String = "video.mov"
+    ) async throws -> URL {
+        let url = folder.appending(path: name)
         let writer = try AVAssetWriter(outputURL: url, fileType: .mov)
         let input = AVAssetWriterInput(
             mediaType: .video,
@@ -47,7 +51,7 @@ nonisolated enum TestMedia {
             guard let buffer else { throw CocoaError(.fileWriteUnknown) }
             CVPixelBufferLockBaseAddress(buffer, [])
             if let base = CVPixelBufferGetBaseAddress(buffer) {
-                memset(base, Int32(i * 255 / frames), CVPixelBufferGetDataSize(buffer))
+                memset(base, Int32(level ?? UInt8(i * 255 / frames)), CVPixelBufferGetDataSize(buffer))
             }
             CVPixelBufferUnlockBaseAddress(buffer, [])
             guard adaptor.append(buffer, withPresentationTime: CMTime(value: CMTimeValue(i), timescale: fps)) else {

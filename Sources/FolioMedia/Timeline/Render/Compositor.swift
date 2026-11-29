@@ -73,6 +73,10 @@ nonisolated class Compositor: NSObject, AVVideoCompositing, @unchecked Sendable 
                 image = Transitions.apply(transition, progress: progress, from: from, to: to, canvas: canvas).composited(over: image)
             }
         }
+        if !scene.master.isEmpty {
+            let context = EffectGraph.Context(offset: time, time: time, sourceTime: nil, source: nil, scene: scene)
+            image = EffectGraph.apply(scene.master, to: image.cropped(to: canvas), context)
+        }
         if let captions = TextRenderer.captions(scene, at: time, size: size) { image = captions.composited(over: image) }
         return image.cropped(to: canvas)
     }
@@ -90,7 +94,8 @@ nonisolated class Compositor: NSObject, AVVideoCompositing, @unchecked Sendable 
         switch layer.content {
         case .track(let id, let orientation):
             guard let buffer = frame(id) else { return nil }
-            image = oriented(CIImage(cvPixelBuffer: buffer), orientation)
+            let decoded = layer.source?.log.map { LogColor.image(buffer, $0, scene: scene) } ?? CIImage(cvPixelBuffer: buffer)
+            image = oriented(decoded, orientation)
         case .image(let id):
             guard let still = scene.images[id]?.value else { return nil }
             image = still
