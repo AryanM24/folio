@@ -23,7 +23,7 @@ Sources/
   FolioCode/      Plain text, Markdown and source code editor
   FolioMedia/     Audio and video player, trimming and export (AVFoundation)
   FolioArchive/   Archive viewer: browse and extract zip, tar, 7z, rar, iso (libarchive)
-  FolioPreview/   Read-only Quick Look window for files Folio can't edit (iWork, PowerPoint, fonts, 3D)
+  FolioPreview/   Read-only Quick Look window for files Folio can't edit (iWork, PowerPoint, 3D), and the font window
   FolioIntelligence/  On-device AI: summaries, smart names, translation, tables from scans, video upscaling
   CArchive/       Module map and hand-written header for the system libarchive (the SDK has no headers)
   FolioConvert/   The conversion engine: one converter per file family, no UI

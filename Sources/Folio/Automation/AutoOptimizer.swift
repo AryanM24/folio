@@ -14,6 +14,7 @@ final class AutoOptimizer {
     static let shared = AutoOptimizer()
     static let clipboardKey = "automation.clipboard"
     static let screenshotsKey = "automation.screenshots"
+    static let hotkeyKey = "automation.hotkey"
     static let historyLimit = 5
 
     /// One optimized image, for the shelf's list and its Undo.
@@ -43,6 +44,13 @@ final class AutoOptimizer {
             update()
         }
     }
+    /// ⌃⌥⌘O optimizes the image on the clipboard now, whether or not `clipboardEnabled` is on.
+    var hotkeyEnabled: Bool {
+        didSet {
+            defaults.set(hotkeyEnabled, forKey: Self.hotkeyKey)
+            update()
+        }
+    }
     private(set) var history: [Optimization] = []
 
     @ObservationIgnored private let defaults: UserDefaults
@@ -54,11 +62,13 @@ final class AutoOptimizer {
     @ObservationIgnored private var clipboardBusy = false
     @ObservationIgnored private var screenshotWatcher: FolderWatcher?
     @ObservationIgnored private var knownScreenshots: Set<String> = []
+    @ObservationIgnored private var hotkey: GlobalHotKey?
 
     init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
         clipboardEnabled = defaults.bool(forKey: Self.clipboardKey)
         screenshotsEnabled = defaults.bool(forKey: Self.screenshotsKey)
+        hotkeyEnabled = defaults.bool(forKey: Self.hotkeyKey)
     }
 
     /// Starts or stops the clipboard poll and the screenshot watcher to match the switches.
@@ -84,6 +94,13 @@ final class AutoOptimizer {
             screenshotWatcher?.cancel()
             screenshotWatcher = nil
         }
+        if hotkeyEnabled, hotkey == nil {
+            hotkey = GlobalHotKey { [weak self] in self?.optimizeClipboardNow() }
+            if hotkey == nil { log.error("Couldn't register \(GlobalHotKey.display, privacy: .public); another app may use it") }
+        } else if !hotkeyEnabled {
+            hotkey?.cancel()
+            hotkey = nil
+        }
     }
 
     // MARK: Clipboard
@@ -92,10 +109,21 @@ final class AutoOptimizer {
         let pasteboard = NSPasteboard.general
         guard pasteboard.changeCount != lastChangeCount else { return }
         lastChangeCount = pasteboard.changeCount
+        optimizeClipboard()
+    }
+
+    /// The hotkey's action. Beeps when there's no image to optimize, or one is already in progress.
+    func optimizeClipboardNow() {
+        if !optimizeClipboard() { NSSound.beep() }
+    }
+
+    /// Starts optimizing the clipboard's image; `false` when there's none to optimize.
+    @discardableResult private func optimizeClipboard() -> Bool {
+        let pasteboard = NSPasteboard.general
         let types = (pasteboard.types ?? []).map(\.rawValue)
         guard !clipboardBusy, let pick = ClipboardImage.pick(types: types),
             let data = pasteboard.data(forType: NSPasteboard.PasteboardType(pick.type)), data.count <= ClipboardImage.maxBytes
-        else { return }
+        else { return false }
         let original = pasteboard.pasteboardItems?.map { item in
             Dictionary(item.types.compactMap { type in item.data(forType: type).map { (type.rawValue, $0) } }) { a, _ in a }
         }
@@ -114,6 +142,7 @@ final class AutoOptimizer {
             for i in history.indices where history[i].isClipboard { history[i].undone = true }  // only the latest can be undone
             record(Optimization(source: .clipboard, name: "Clipboard image", bytesIn: Int64(data.count), bytesOut: Int64(optimized.count)))
         }
+        return true
     }
 
     /// Runs the engine's balanced compress on `data` in a scratch folder and returns the new

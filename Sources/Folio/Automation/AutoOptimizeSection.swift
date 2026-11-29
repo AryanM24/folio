@@ -5,6 +5,7 @@ import SwiftUI
 /// shelf and in the workspace's Automations view; both read the same `AutoOptimizer`.
 struct AutoOptimizeSection: View {
     @Bindable var optimizer: AutoOptimizer
+    @Environment(\.undoManager) private var undoManager
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
@@ -50,6 +51,12 @@ struct AutoOptimizeSection: View {
                 .frame(height: 28)
                 .accessibilityElement(children: .contain)
             }
+        }
+        // Each result has its own Undo here; Edit › Undo in this window reaches the latest too.
+        .onChange(of: optimizer.history.first?.id) { _, id in
+            guard let id, let item = optimizer.history.first, !item.undone, let undoManager else { return }
+            undoManager.registerUndo(withTarget: optimizer) { $0.undo(id) }
+            undoManager.setActionName("Optimize \(item.name)")
         }
     }
 }

@@ -34,14 +34,16 @@ Agents use `folio_rename` and the CLI `folio rename`; see [AGENTS.md](AGENTS.md#
 
 ## Auto-optimize copied images and screenshots
 
-Off by default. Switch either on in the menu-bar shelf (the Folio glyph), under *Auto-optimize*:
+Off by default. Switch either on in the menu-bar shelf (the Folio glyph), under *Auto-optimize*, or in *Settings › Automation*:
 
 - **Copied images.** While Folio is open, it checks the clipboard's change count twice a second. When a new image is copied (PNG, JPEG, or TIFF, which becomes PNG), it runs the engine's *balanced* compress in a scratch folder and puts the smaller image back on the clipboard. If the result isn't smaller, or something else was copied meanwhile, the clipboard is left alone. Copied files, and anything an app marks concealed or transient (password managers), are never touched. Images over 64 MB are skipped.
 - **New screenshots.** Watches the folder macOS saves screenshots to (the Screenshot app's choice in `com.apple.screencapture`, else the Desktop). A new PNG, JPEG or HEIC marked as a screen capture is compressed; if it gets smaller, the original goes to the Trash and the smaller file takes its name. Screenshots that were there before the switch went on are left alone.
 
-The shelf lists the last five results. **Undo** on a clipboard result puts every item and type the clipboard held back (the original is kept in memory until the next optimization). Undo on a screenshot moves the smaller file to the Trash and puts the original back. Nothing is ever deleted.
+The shelf lists the last five results. **Undo** on a clipboard result puts every item and type the clipboard held back (the original is kept in memory until the next optimization). Undo on a screenshot moves the smaller file to the Trash and puts the original back. Nothing is ever deleted. While the shelf or the Automations view is open, the latest result is also on that window's Edit › Undo.
 
-Code: `Sources/Folio/Automation/AutoOptimizer.swift` (`AutoOptimizer`, `ClipboardImage`, `ScreenshotFile`), `AutoOptimizeSection.swift` (the switches, shared with the workspace). Tests: `Tests/FolioTests/AutoOptimizeTests.swift`. Not built: a global hotkey to optimize on demand.
+Code: `Sources/Folio/Automation/AutoOptimizer.swift` (`AutoOptimizer`, `ClipboardImage`, `ScreenshotFile`), `AutoOptimizeSection.swift` (the switches, shared with the workspace). Tests: `Tests/FolioTests/AutoOptimizeTests.swift`.
+
+**Hotkey.** *Settings › Automation › Optimize the clipboard with ⌃⌥⌘O*, off by default, optimizes the image on the clipboard on demand, in any app, whether or not *Copied images* is on (same rules and Undo; it beeps when there's no image). It uses Carbon's `RegisterEventHotKey`, so it needs no Accessibility permission (`GlobalHotKey.swift`). The shortcut is fixed.
 
 ## Watched folders with rules
 
@@ -49,13 +51,13 @@ A small Hazel. Open **Automations** in the workspace sidebar (or *Rules…* in t
 
 - **A folder**, chosen in an open panel, optionally with its subfolders. Folders inside `~/Library` and system folders are refused, using the same deny list as agents (`PathPolicy`), even if `Rules.json` is edited by hand.
 - **Conditions**, all of which must hold: kind (`image`, `movie`, `audio`, `pdf`, `text`, `archive`, or any UTType), extension (`png, jpg`), name pattern (`Invoice *.pdf`, ignoring case), larger or smaller than some MB, older than some days, or a Finder tag. Folders, hidden files and partial downloads (`.download`, `.crdownload`, `.part`) never match.
-- **Actions**, run in order: run any catalog tool (its outputs land next to the file, with the tool's default options), move to a folder you choose (under a free name, never over another file), add a Finder tag, or move to the Trash. There is no delete action.
+- **Actions**, run in order: run any catalog tool (its outputs land next to the file; *Options…* sets the same options as running the tool by hand, saved in the rule, except passwords, which a rule never stores), move to a folder you choose (under a free name, never over another file), add a Finder tag, or move to the Trash. There is no delete action.
 
 The editor shows a **live preview**: the files in the folder that match right now, recalculated as you edit. *Save rule* leaves those files alone and handles new ones as they arrive; *Save and run on N files* handles them now too.
 
 **How it runs.** One FSEvents stream (`FSEventsWatcher`) covers every enabled rule's folder, recursively. A new or changed file is read twice, a second apart, and handled only once its size has settled, so downloads and copies finish first. Each rule handles a given file once per session (tracked by file number, so a move doesn't make it new), and tool outputs are never picked up by rules, so a rule can't loop on its own results.
 
-**Undo.** Every run is listed under *Activity* with what it did. **Undo** reverses the steps, last first: the file moves back (unless its old name was taken since, in which case it stays put and the run says so), tags come off, and a tool's outputs go to the Trash.
+**Undo.** Saving, removing and switching rules off or on are undoable with Edit › Undo in the workspace window, and so is adding or removing a row, changing the folder or a tool's options in the editor (typing has the text field's own Undo). Every run is listed under *Activity* with what it did, and the latest run is also on Edit › Undo while the Automations view is open. **Undo** reverses the steps, last first: the file moves back (unless its old name was taken since, in which case it stays put and the run says so), tags come off, and a tool's outputs go to the Trash.
 
 **Storage.** Rules are JSON in `~/Library/Application Support/Folio/Rules.json` (`FOLIO_RULES_FILE` overrides it). A file that can't be read is copied to `Rules.json.unreadable` before anything new is saved.
 

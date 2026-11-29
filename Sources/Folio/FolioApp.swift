@@ -97,6 +97,11 @@ struct FolioApp: App {
             PreviewView(document: file.document)
         }
         .defaultSize(width: 1100, height: 760)
+        // After Preview, whose public.font also matches: the last match wins.
+        DocumentGroup(viewing: FontDocument.self) { file in
+            FontView(document: file.document)
+        }
+        .defaultSize(width: 900, height: 680)
 
         Settings { SettingsView() }
     }

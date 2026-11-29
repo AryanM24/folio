@@ -277,22 +277,40 @@ public nonisolated enum LibArchive {
         }
 
         /// Streams the current entry’s bytes to `sink` and returns how many there were.
+        ///
+        /// Block reads, not `archive_read_data`: in the system libarchive (3.7.4) the xar reader's
+        /// `archive_read_data` hands every entry after the first the previous entry's bytes again.
+        /// Holes in sparse entries come out as zeros, as `archive_read_data` would give them.
         func readData(_ sink: (Data) throws -> Void) throws -> Int64 {
-            var buffer = [UInt8](repeating: 0, count: 1 << 16)
             var total: Int64 = 0
             while true {
-                let n = buffer.withUnsafeMutableBytes { archive_read_data(handle, $0.baseAddress, $0.count) }
-                if n == 0 { return total }
-                guard n > 0 else { throw failure() }
-                total += Int64(n)
-                bytes += Int64(n)
-                guard bytes <= limits.maxBytes else {
-                    let cap = ByteCountFormatter.string(fromByteCount: limits.maxBytes, countStyle: .file)
-                    throw ConvertError(
-                        .tooLarge, "\(url.lastPathComponent) expands to more than \(cap).",
-                        hint: "It may be an archive bomb. Folio stopped at the limit.")
+                var block: UnsafeRawPointer?
+                var size = 0
+                var offset: Int64 = 0
+                let status = archive_read_data_block(handle, &block, &size, &offset)
+                if status == ARCHIVE_EOF { return total }
+                guard status >= ARCHIVE_WARN, offset >= total else { throw failure() }
+                while total < offset {
+                    let hole = Int(min(offset - total, 1 << 16))
+                    try count(hole)
+                    try sink(Data(count: hole))
+                    total += Int64(hole)
                 }
-                try sink(Data(buffer[0..<n]))
+                guard size > 0, let block else { continue }
+                try count(size)
+                try sink(Data(bytes: block, count: size))
+                total += Int64(size)
+            }
+        }
+
+        /// Adds `n` bytes to the archive's total and stops at the bomb limit.
+        private func count(_ n: Int) throws {
+            bytes += Int64(n)
+            guard bytes <= limits.maxBytes else {
+                let cap = ByteCountFormatter.string(fromByteCount: limits.maxBytes, countStyle: .file)
+                throw ConvertError(
+                    .tooLarge, "\(url.lastPathComponent) expands to more than \(cap).",
+                    hint: "It may be an archive bomb. Folio stopped at the limit.")
             }
         }
 
@@ -321,6 +339,7 @@ public nonisolated enum LibArchive {
                 case .sevenZip: ("7zip", nil)
                 case .iso: ("iso9660", nil)
                 case .cpio: ("cpio", nil)
+                case .xar: ("xar", nil)
                 case .gz: ("raw", "gzip")
                 case .bz2: ("raw", "bzip2")
                 case .xz: ("raw", "xz")

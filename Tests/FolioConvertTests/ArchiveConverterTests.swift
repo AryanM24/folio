@@ -42,7 +42,7 @@ struct ArchiveConverterTests {
 
     @Test(
         "Every writable format is created and read back, leaving out .DS_Store",
-        arguments: [Format.zip, .tar, .tgz, .tbz, .txz, .sevenZip, .iso, .cpio])
+        arguments: [Format.zip, .tar, .tgz, .tbz, .txz, .sevenZip, .iso, .cpio, .xar])
     func createsAndReadsBack(_ format: Format) throws {
         let root = try Self.folder()
         defer { try? FileManager.default.removeItem(at: root) }
@@ -76,7 +76,7 @@ struct ArchiveConverterTests {
         #expect(throws: ConvertError.self) { try LibArchive.create([file, file], to: archive, format: format) }
     }
 
-    @Test("zip → 7z → tar.xz → zip keeps names, sizes and bytes")
+    @Test("zip → 7z → xar → tar.xz → zip keeps names, sizes and bytes")
     func roundTrip() async throws {
         let root = try Self.folder()
         defer { try? FileManager.default.removeItem(at: root) }
@@ -85,7 +85,7 @@ struct ArchiveConverterTests {
         try LibArchive.create([project], to: current, format: .zip)
         let original = try LibArchive.list(current).entries.filter { $0.kind == .file }.map { [$0.path: $0.size] }
 
-        for target in [Format.sevenZip, .txz, .zip] {
+        for target in [Format.sevenZip, .xar, .txz, .zip] {
             let report = await Engine.run(ConvertRequest(inputs: [current], target: target, quality: .lossless))
             let result = try #require(report.results.first)
             #expect(result.status == .ok, "\(target): \(result.error?.message ?? "")")
@@ -103,7 +103,7 @@ struct ArchiveConverterTests {
     @Test("Targets: containers convert to each other, compress only where it can shrink, rar is read-only")
     func targets() {
         let zip = ArchiveConverter.targets(from: .zip).map(\.to)
-        #expect(Set(zip) == [.zip, .tar, .tgz, .tbz, .txz, .sevenZip, .iso, .cpio])
+        #expect(Set(zip) == [.zip, .tar, .tgz, .tbz, .txz, .sevenZip, .iso, .cpio, .xar])
         #expect(!ArchiveConverter.targets(from: .tar).map(\.to).contains(.tar))
         #expect(!ArchiveConverter.targets(from: .rar).map(\.to).contains(.rar))
         #expect(ArchiveConverter.targets(from: .gz).map(\.to).contains(.xz))

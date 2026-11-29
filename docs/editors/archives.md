@@ -28,18 +28,19 @@ Opens zip, rar (4 and 5), 7z, tar, tar.gz, tar.bz2, tar.xz, single `.gz`/`.bz2`/
 
 | Source | Targets |
 | --- | --- |
-| zip, tar, tar.gz, tar.bz2, tar.xz, 7z, iso, cpio, rar, xar | zip, tar, tar.gz, tar.bz2, tar.xz, 7z, iso, cpio |
+| zip, tar, tar.gz, tar.bz2, tar.xz, 7z, iso, cpio, rar, xar | zip, tar, tar.gz, tar.bz2, tar.xz, 7z, iso, cpio, xar |
 | gz, bz2, xz (one file) | the same, plus each other |
 
-Converting extracts the archive (with the rules above) and repacks it, so it is lossless. Owners and groups, and links that point outside the archive, are not kept. Converting to the same format recompresses at the highest level. Folio does not write rar or xar. zstd, lz4 and dmg are not supported.
+Converting extracts the archive (with the rules above) and repacks it, so it is lossless. Owners and groups, and links that point outside the archive, are not kept. Converting to the same format recompresses at the highest level. Folio does not write rar (libarchive can't). It writes xar: the system libarchive's `archive_read_data` repeats the previous entry's bytes at the start of every later xar entry, so Folio reads every archive with `archive_read_data_block` instead; that was why xar output looked broken. zstd, lz4 and dmg are not supported.
 
 - `folio inspect` shows the entry and folder counts, the total size, the format and whether the archive is encrypted. `folio extract` lists the entries.
 - `archive.extract` (`folio run archive.extract x.zip`) extracts next to the archive.
+- There is no "extract to a folder" convert target, on purpose. `Format` is the contract for file formats: its id is the extension, and it carries a content type and a family, which the CLI, the MCP schema, `folio formats` and the site's tables all list. A folder has none of these, and the engine plans names and checks conflicts as `name.ext`. The one folder output the engine has (mbox to eml) is a folder *of* the target format, which an archive's mixed contents aren't. So extraction stays the `archive.extract` tool (Finder Quick Action, Tools, `folio run`, MCP `folio_run`), which already writes a new folder under a free name.
 - `archive.create` (`folio run archive.create folder --opt format=zip|tar.gz|tar.xz|7z`) packs files and folders, leaving out `.DS_Store`, `__MACOSX` and `._*`.
 
 ## Preview window
 
-For files Folio shows but does not edit: Pages, Numbers, Keynote, PowerPoint, OpenDocument slides, fonts and EPS. `PreviewView` shows them in `QLPreviewView`. 3D files (usdz, usda, usdc, obj, stl, ply, abc, glTF, glb) get `Model3DView` instead, which you can orbit, zoom and pan.
+For files Folio shows but does not edit: Pages, Numbers, Keynote, PowerPoint, OpenDocument slides, font formats other than the ones below, and EPS. `PreviewView` shows them in `QLPreviewView`. 3D files (usdz, usda, usdc, obj, stl, ply, abc, glTF, glb) get `Model3DView` instead, which you can orbit, zoom and pan.
 
 The toolbar has:
 
@@ -48,3 +49,10 @@ The toolbar has:
 - **Open With:** the other apps that open this file.
 
 Illustrator (`.ai`) files open in the PDF editor, because they are PDFs inside when saved with PDF compatibility (the default).
+
+## Font window
+
+ttf, otf, ttc, woff and woff2 open in their own window (`FontDocument`, `FontView` in `Sources/FolioPreview/FontDocument.swift`; `FileKind.font`). It shows every face in the file (several for a `.ttc`) at 48, 24 and 14 pt, with sample text you can change, and has the preview window's Inspect, Convert and Open With, plus:
+
+- **Install:** registers the file with CoreText for your account (`CTFontManagerRegisterFontsForURL`, user scope), so every app sees it, after a restart too. The file isn't copied or changed, so moving it or putting it in the Trash uninstalls it. **Undo** in the status bar, or Edit › Undo, unregisters it. A font that's already installed says so.
+

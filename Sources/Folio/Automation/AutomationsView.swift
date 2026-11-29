@@ -7,6 +7,7 @@ struct AutomationsView: View {
     var optimizer: AutoOptimizer = .shared
     var automation: FolderAutomation = .shared
     @State private var editing: FolderRule?
+    @Environment(\.undoManager) private var undoManager
 
     var body: some View {
         ScrollView {
@@ -24,9 +25,15 @@ struct AutomationsView: View {
         }
         .sheet(item: $editing) { rule in
             RuleEditor(rule: rule) { saved, runOn in
-                automation.save(saved)
+                automation.save(saved, undoManager: undoManager)
                 if !runOn.isEmpty { automation.runNow(saved, on: runOn) }
             }
+        }
+        // A run's Undo is in Activity; Edit › Undo reaches the latest one too.
+        .onChange(of: automation.activity.first?.id) { _, id in
+            guard let id, let run = automation.activity.first, run.canUndo, let undoManager else { return }
+            undoManager.registerUndo(withTarget: automation) { $0.undo(id) }
+            undoManager.setActionName("Rule “\(run.rule)”")
         }
     }
 
@@ -55,7 +62,7 @@ struct AutomationsView: View {
                 HStack(spacing: 12) {
                     Toggle(
                         "",
-                        isOn: Binding(get: { rule.enabled }, set: { automation.setEnabled($0, rule.id) })
+                        isOn: Binding(get: { rule.enabled }, set: { automation.setEnabled($0, rule.id, undoManager: undoManager) })
                     )
                     .toggleStyle(.hero)
                     .labelsHidden()
@@ -67,10 +74,10 @@ struct AutomationsView: View {
                     Spacer()
                     Button("Edit") { editing = rule }
                         .buttonStyle(.hero(.ghost, size: .sm))
-                    Button("Remove rule", systemImage: "minus.circle") { automation.remove(rule.id) }
+                    Button("Remove rule", systemImage: "minus.circle") { automation.remove(rule.id, undoManager: undoManager) }
                         .buttonStyle(.hero(.ghost, size: .sm, iconOnly: true))
                         .labelStyle(.iconOnly)
-                        .help("Remove the rule (files aren't touched)")
+                        .help("Remove the rule (files aren't touched); Edit › Undo brings it back")
                 }
                 .frame(minHeight: 40)
             }
@@ -149,6 +156,9 @@ struct RulesRow: View {
     }
 }
 
+/// A target for undo entries that belong to one view, so they can be removed together.
+final class UndoTarget {}
+
 /// One-line descriptions of rules, for lists and the shelf.
 enum RuleSummary {
     static func line(_ rule: FolderRule) -> String {
@@ -206,6 +216,9 @@ struct RuleEditor: View {
     @Environment(\.dismiss) private var dismiss
     @State private var matches: [URL] = []
     @State private var loading = true
+    @Environment(\.undoManager) private var undoManager
+    /// Owns this sheet's undo entries, so closing it can take them off the window's stack.
+    @State private var undoTarget = UndoTarget()
 
     private static let tools = AgentCatalog.all.filter { $0.minimumInputs <= 1 && !$0.readOnly }
 
@@ -247,6 +260,7 @@ struct RuleEditor: View {
         }
         .frame(width: 600, height: 640)
         .background(Hero.background)
+        .onDisappear { undoManager?.removeAllActions(withTarget: undoTarget) }
         .task(id: rule) {
             try? await Task.sleep(for: .milliseconds(150))
             guard !Task.isCancelled else { return }
@@ -267,7 +281,9 @@ struct RuleEditor: View {
                     .lineLimit(1).truncationMode(.middle)
                 Spacer()
                 Button("Change…") {
-                    if let url = FolderPicker.choose(message: "Choose the folder this rule watches.") { rule.folder = url.path }
+                    if let url = FolderPicker.choose(message: "Choose the folder this rule watches.") {
+                        edit("Change Folder") { $0.folder = url.path }
+                    }
                 }
                 .buttonStyle(.hero(.tertiary, size: .sm))
             }
@@ -287,7 +303,7 @@ struct RuleEditor: View {
                     TextField(placeholder(condition.field), text: $condition.value)
                         .textFieldStyle(.hero)
                         .accessibilityLabel(condition.field.title)
-                    removeButton { rule.conditions.removeAll { $0.id == condition.id } }
+                    removeButton { edit("Remove Condition") { $0.conditions.removeAll { $0.id == condition.id } } }
                 }
             }
             if rule.conditions.isEmpty {
@@ -295,8 +311,10 @@ struct RuleEditor: View {
                     .font(.system(size: 12))
                     .foregroundStyle(Hero.warning)
             }
-            Button("Add condition", systemImage: "plus") { rule.conditions.append(RuleCondition(field: .extension, value: "")) }
-                .buttonStyle(.hero(.ghost, size: .sm))
+            Button("Add condition", systemImage: "plus") {
+                edit("Add Condition") { $0.conditions.append(RuleCondition(field: .extension, value: "")) }
+            }
+            .buttonStyle(.hero(.ghost, size: .sm))
         }
     }
 
@@ -311,11 +329,25 @@ struct RuleEditor: View {
                     .frame(width: 170)
                     switch action.kind {
                     case .tool:
-                        Picker("Tool", selection: $action.value) {
+                        // Another tool's options mean nothing to this one.
+                        let toolID = Binding(
+                            get: { action.value },
+                            set: {
+                                action.value = $0
+                                action.options = [:]
+                            })
+                        Picker("Tool", selection: toolID) {
                             Text("Choose a tool").tag("")
                             ForEach(Self.tools) { Text($0.title).tag($0.id) }
                         }
                         .labelsHidden()
+                        if let tool = AgentCatalog.tool(id: action.value), tool.options.contains(where: { $0.kind != .secret }) {
+                            Button(action.options.isEmpty ? "Options…" : "Options (\(action.options.count))…") {
+                                editOptions(of: tool, in: $action)
+                            }
+                            .buttonStyle(.hero(.tertiary, size: .sm))
+                            .help("Choose how the tool runs; unchanged options follow the tool's defaults")
+                        }
                     case .move:
                         Text(action.value.isEmpty ? "No folder chosen" : URL(fileURLWithPath: action.value).lastPathComponent)
                             .font(.system(size: 13))
@@ -335,10 +367,10 @@ struct RuleEditor: View {
                             .foregroundStyle(Hero.muted)
                         Spacer()
                     }
-                    removeButton { rule.actions.removeAll { $0.id == action.id } }
+                    removeButton { edit("Remove Action") { $0.actions.removeAll { $0.id == action.id } } }
                 }
             }
-            Button("Add action", systemImage: "plus") { rule.actions.append(RuleAction(kind: .tag, value: "")) }
+            Button("Add action", systemImage: "plus") { edit("Add Action") { $0.actions.append(RuleAction(kind: .tag, value: "")) } }
                 .buttonStyle(.hero(.ghost, size: .sm))
         }
     }
@@ -359,6 +391,41 @@ struct RuleEditor: View {
                 .font(.system(size: 12))
                 .foregroundStyle(Hero.muted)
         }
+    }
+
+    /// The same option controls as running a tool by hand, without secrets: a rule can't store a password.
+    private func editOptions(of tool: FolioTool, in action: Binding<RuleAction>) {
+        var values = Dictionary(uniqueKeysWithValues: tool.options.map { ($0.id, $0.defaultValue) })
+        values.merge(action.wrappedValue.options) { _, saved in saved }
+        guard
+            let chosen = ToolRunner.askOptions(
+                tool.options.filter { $0.kind != .secret }, title: tool.title, detail: "Used each time this rule runs the tool.",
+                button: "Done", values: values)
+        else { return }
+        let id = action.wrappedValue.id
+        edit("Change Options") { rule in
+            if let i = rule.actions.firstIndex(where: { $0.id == id }) {
+                rule.actions[i].options = RuleAction.storedOptions(chosen, for: tool)
+            }
+        }
+    }
+
+    /// Adding and removing rows, the folder and tool options are undoable; text fields undo typing themselves.
+    private func edit(_ name: String, _ change: (inout FolderRule) -> Void) {
+        let before = rule
+        change(&rule)
+        if let undoManager { Self.registerRestore(before, in: $rule, name: name, target: undoTarget, undoManager: undoManager) }
+    }
+
+    private static func registerRestore(
+        _ value: FolderRule, in rule: Binding<FolderRule>, name: String, target: UndoTarget, undoManager: UndoManager
+    ) {
+        undoManager.registerUndo(withTarget: target) { target in
+            let current = rule.wrappedValue
+            rule.wrappedValue = value
+            registerRestore(current, in: rule, name: name, target: target, undoManager: undoManager)
+        }
+        undoManager.setActionName(name)
     }
 
     private func section<Content: View>(_ title: String, @ViewBuilder content: () -> Content) -> some View {

@@ -8,6 +8,7 @@ struct SettingsView: View {
         TabView {
             Tab("General", systemImage: "gearshape") { GeneralSettings() }
             Tab("Editor", systemImage: "chevron.left.forwardslash.chevron.right") { CodeSettings() }
+            Tab("Automation", systemImage: "wand.and.stars") { AutomationSettings() }
             Tab("Agents", systemImage: "sparkles") { AgentsSettings() }
         }
         .frame(width: 460)
@@ -66,6 +67,34 @@ extension GeneralSettings {
         guard panel.runModal() == .OK, let url = panel.url else { return }
         WorkspaceModel.shared.setLibrary(url)
         libraryPath = url.path(percentEncoded: false)
+    }
+}
+
+/// The auto-optimize switches, the same ones as in the menu-bar shelf, plus the hotkey.
+private struct AutomationSettings: View {
+    @Bindable var optimizer = AutoOptimizer.shared
+
+    var body: some View {
+        Form {
+            Toggle(isOn: $optimizer.clipboardEnabled) {
+                Text("Optimize copied images")
+                Text("Shrinks them on the clipboard and keeps the original for Undo.")
+            }
+            Toggle(isOn: $optimizer.screenshotsEnabled) {
+                Text("Optimize new screenshots")
+                Text("Originals go to the Trash, with Undo in the menu-bar shelf.")
+            }
+            Toggle(isOn: $optimizer.hotkeyEnabled) {
+                Text("Optimize the clipboard with \(GlobalHotKey.display)")
+                Text("Works in any app, whether or not copied images are optimized automatically.")
+            }
+            LabeledContent("Folder rules") {
+                Button("Open Automations") {
+                    ConvertFlow.showWorkspace()
+                    WorkspaceModel.shared.go(.automations)
+                }
+            }
+        }
     }
 }
 

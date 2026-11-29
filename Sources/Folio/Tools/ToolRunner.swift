@@ -77,26 +77,36 @@ final class ToolRunner {
 
     /// Native options prompt: one pop-up per option. `nil` when cancelled.
     private func askOptions(for tool: FolioTool, count: Int) -> [String: String]? {
-        var values = Dictionary(uniqueKeysWithValues: tool.options.map { ($0.id, $0.defaultValue) })
-        guard !tool.options.isEmpty else { return values }
+        Self.askOptions(
+            tool.options, title: tool.title, detail: "\(count) file\(count == 1 ? "" : "s") selected", button: "Run",
+            values: Dictionary(uniqueKeysWithValues: tool.options.map { ($0.id, $0.defaultValue) }))
+    }
+
+    /// One control per option, starting from `values`; shared with the rule editor. `nil` when cancelled.
+    static func askOptions(
+        _ options: [FolioTool.Option], title: String, detail: String, button: String, values: [String: String]
+    ) -> [String: String]? {
+        var values = values
+        guard !options.isEmpty else { return values }
         let alert = NSAlert()
-        alert.messageText = tool.title
-        alert.informativeText = "\(count) file\(count == 1 ? "" : "s") selected"
-        alert.addButton(withTitle: "Run")
+        alert.messageText = title
+        alert.informativeText = detail
+        alert.addButton(withTitle: button)
         alert.addButton(withTitle: "Cancel")
         let grid = NSGridView(numberOfColumns: 2, rows: 0)
         grid.rowSpacing = 8
         grid.columnSpacing = 8
-        let controls = tool.options.map { option -> NSControl in
+        let controls = options.map { option -> NSControl in
             let control: NSControl
+            let value = values[option.id] ?? option.defaultValue
             switch option.kind {
             case .choice:
                 let popup = NSPopUpButton()
                 popup.addItems(withTitles: option.choices.map(\.label))
-                popup.selectItem(at: option.choices.firstIndex { $0.value == option.defaultValue } ?? 0)
+                popup.selectItem(at: option.choices.firstIndex { $0.value == value } ?? 0)
                 control = popup
             case .text:
-                control = NSTextField(string: option.defaultValue)
+                control = NSTextField(string: value)
             case .secret:
                 control = NSSecureTextField(string: "")
             }
@@ -108,7 +118,7 @@ final class ToolRunner {
         grid.frame = NSRect(x: 0, y: 0, width: 360, height: CGFloat(controls.count) * 30)
         alert.accessoryView = grid
         guard alert.runModal() == .alertFirstButtonReturn else { return nil }
-        for (option, control) in zip(tool.options, controls) {
+        for (option, control) in zip(options, controls) {
             if let popup = control as? NSPopUpButton {
                 values[option.id] = option.choices[popup.indexOfSelectedItem].value
             } else {

@@ -131,18 +131,18 @@ Every conversion Folio 0.2.0 does: 111 source formats and 1047 pairs. This page 
 
 | From | To |
 | --- | --- |
-| zip | **zip**, **tar**, **tgz**, **tbz**, **txz**, **7z**, **iso**, **cpio** |
-| tar | **zip**, **tgz**, **tbz**, **txz**, **7z**, **iso**, **cpio** |
-| tgz | **zip**, **tar**, **tgz**, **tbz**, **txz**, **7z**, **iso**, **cpio** |
-| tbz | **zip**, **tar**, **tgz**, **tbz**, **txz**, **7z**, **iso**, **cpio** |
-| txz | **zip**, **tar**, **tgz**, **tbz**, **txz**, **7z**, **iso**, **cpio** |
-| gz | **gz**, **bz2**, **xz**, **zip**, **tar**, **tgz**, **tbz**, **txz**, **7z**, **iso**, **cpio** |
-| bz2 | **gz**, **bz2**, **xz**, **zip**, **tar**, **tgz**, **tbz**, **txz**, **7z**, **iso**, **cpio** |
-| xz | **gz**, **bz2**, **xz**, **zip**, **tar**, **tgz**, **tbz**, **txz**, **7z**, **iso**, **cpio** |
-| 7z | **zip**, **tar**, **tgz**, **tbz**, **txz**, **7z**, **iso**, **cpio** |
-| rar | **zip**, **tar**, **tgz**, **tbz**, **txz**, **7z**, **iso**, **cpio** |
-| iso | **zip**, **tar**, **tgz**, **tbz**, **txz**, **7z**, **cpio** |
-| cpio | **zip**, **tar**, **tgz**, **tbz**, **txz**, **7z**, **iso** |
+| zip | **zip**, **tar**, **tgz**, **tbz**, **txz**, **7z**, **iso**, **cpio**, **xar** |
+| tar | **zip**, **tgz**, **tbz**, **txz**, **7z**, **iso**, **cpio**, **xar** |
+| tgz | **zip**, **tar**, **tgz**, **tbz**, **txz**, **7z**, **iso**, **cpio**, **xar** |
+| tbz | **zip**, **tar**, **tgz**, **tbz**, **txz**, **7z**, **iso**, **cpio**, **xar** |
+| txz | **zip**, **tar**, **tgz**, **tbz**, **txz**, **7z**, **iso**, **cpio**, **xar** |
+| gz | **gz**, **bz2**, **xz**, **zip**, **tar**, **tgz**, **tbz**, **txz**, **7z**, **iso**, **cpio**, **xar** |
+| bz2 | **gz**, **bz2**, **xz**, **zip**, **tar**, **tgz**, **tbz**, **txz**, **7z**, **iso**, **cpio**, **xar** |
+| xz | **gz**, **bz2**, **xz**, **zip**, **tar**, **tgz**, **tbz**, **txz**, **7z**, **iso**, **cpio**, **xar** |
+| 7z | **zip**, **tar**, **tgz**, **tbz**, **txz**, **7z**, **iso**, **cpio**, **xar** |
+| rar | **zip**, **tar**, **tgz**, **tbz**, **txz**, **7z**, **iso**, **cpio**, **xar** |
+| iso | **zip**, **tar**, **tgz**, **tbz**, **txz**, **7z**, **cpio**, **xar** |
+| cpio | **zip**, **tar**, **tgz**, **tbz**, **txz**, **7z**, **iso**, **xar** |
 | xar | **zip**, **tar**, **tgz**, **tbz**, **txz**, **7z**, **iso**, **cpio** |
 
 ## Fonts

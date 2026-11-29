@@ -262,7 +262,7 @@ extension FileKind {
         case .code: Hero.muted
         case .media: Color(hex: 0xF76B15).opacity(0.85)
         case .archive: Color(hex: 0xA18072).opacity(0.85)
-        case .preview: Hero.muted
+        case .font, .preview: Hero.muted
         }
     }
 }

@@ -68,21 +68,42 @@ final class FolderAutomation {
 
     // MARK: Editing
 
-    func save(_ rule: FolderRule) {
-        if let i = rules.firstIndex(where: { $0.id == rule.id }) { rules[i] = rule } else { rules.append(rule) }
+    // Each edit takes the window's undo manager, when there is one, and registers its inverse there.
+
+    /// Adds the rule (at `index`, else last) or replaces the one with its id.
+    func save(_ rule: FolderRule, at index: Int? = nil, undoManager: UndoManager? = nil, actionName: String = "Save Rule") {
+        let old = rules.firstIndex(where: { $0.id == rule.id }).map { rules[$0] }
+        if let i = rules.firstIndex(where: { $0.id == rule.id }) {
+            rules[i] = rule
+        } else {
+            rules.insert(rule, at: min(index ?? rules.count, rules.count))
+        }
         persist()
+        undoManager?.registerUndo(withTarget: self) { automation in
+            if let old {
+                automation.save(old, undoManager: undoManager, actionName: actionName)
+            } else {
+                automation.remove(rule.id, undoManager: undoManager, actionName: actionName)
+            }
+        }
+        undoManager?.setActionName(actionName)
     }
 
     /// Removes the rule only; files are never touched.
-    func remove(_ id: FolderRule.ID) {
-        rules.removeAll { $0.id == id }
+    func remove(_ id: FolderRule.ID, undoManager: UndoManager? = nil, actionName: String = "Remove Rule") {
+        guard let i = rules.firstIndex(where: { $0.id == id }) else { return }
+        let rule = rules.remove(at: i)
         persist()
+        undoManager?.registerUndo(withTarget: self) { automation in
+            automation.save(rule, at: i, undoManager: undoManager, actionName: actionName)
+        }
+        undoManager?.setActionName(actionName)
     }
 
-    func setEnabled(_ enabled: Bool, _ id: FolderRule.ID) {
-        guard let i = rules.firstIndex(where: { $0.id == id }) else { return }
-        rules[i].enabled = enabled
-        persist()
+    func setEnabled(_ enabled: Bool, _ id: FolderRule.ID, undoManager: UndoManager? = nil) {
+        guard var rule = rules.first(where: { $0.id == id }), rule.enabled != enabled else { return }
+        rule.enabled = enabled
+        save(rule, undoManager: undoManager, actionName: enabled ? "Turn On Rule" : "Turn Off Rule")
     }
 
     private func persist() {
