@@ -292,9 +292,11 @@ final class ImageEditorModel {
     }
     func resetCrop() {
         cropAspect = .free
+        let original = document.source.pixelSize, assets = document.assets
         commit("Reset Crop") {
             $0.crop = EditRecipe.fullCrop; $0.straighten = 0; $0.quarterTurns = 0; $0.flipHorizontal = false; $0.flipVertical = false;
-            $0.resize = nil; $0.perspective = nil; $0.canvasMargins = nil
+            $0.resize = nil; $0.canvasMargins = nil
+            $0.setPerspective(nil, originalSize: original, assets: assets)
         }
     }
 

@@ -16,14 +16,20 @@ extension ImageEditorModel {
     func applyPerspective() {
         guard let draft = perspectiveDraft else { return }
         perspectiveDraft = nil
-        commit("Perspective") { $0.perspective = draft == Quad.unit ? nil : draft }
+        setPerspective(draft == Quad.unit ? nil : draft, "Perspective")
+    }
+
+    /// One undo step that changes the correction and keeps the layers on their content.
+    func setPerspective(_ quad: Quad?, _ actionName: String) {
+        let original = document.source.pixelSize, assets = document.assets
+        commit(actionName) { $0.setPerspective(quad, originalSize: original, assets: assets) }
     }
 
     func cancelPerspective() { perspectiveDraft = nil }
 
     func removePerspective() {
         perspectiveDraft = nil
-        commit("Remove Perspective") { $0.perspective = nil }
+        setPerspective(nil, "Remove Perspective")
     }
 
     /// Find the most prominent rectangle in the original and use its corners.
@@ -35,7 +41,7 @@ extension ImageEditorModel {
             if self.perspectiveDraft != nil {
                 self.perspectiveDraft = quad
             } else {
-                self.commit("Auto Perspective") { $0.perspective = quad }
+                self.setPerspective(quad, "Auto Perspective")
             }
         }
     }

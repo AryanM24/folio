@@ -239,6 +239,34 @@ import Testing
 @Suite struct PerspectiveTests {
     let source = try! SourceImage(data: TestImages.data(.png))
 
+    @Test func layersFollowTheContentWhenTheCorrectionChanges() {
+        let original = CGSize(width: 400, height: 300)
+        var recipe = EditRecipe()
+        let shape = ShapeSpec(geometry: ShapeKind.rectangle.geometry(from: CGPoint(x: 300, y: 100), to: CGPoint(x: 340, y: 140)))
+        recipe.layers = [Layer(name: "Box", content: .shape(shape))]
+        let b = LayerCompositor.bounds(of: recipe.layers[0], assets: InMemoryAssetStore())
+        // Keep the right half: x 300 of the original lands at x 100 of a 200 px wide view.
+        let right = Quad(
+            topLeft: CGPoint(x: 0.5, y: 0), topRight: CGPoint(x: 1, y: 0), bottomRight: CGPoint(x: 1, y: 1),
+            bottomLeft: CGPoint(x: 0.5, y: 1))
+        recipe.setPerspective(right, originalSize: original, assets: InMemoryAssetStore())
+        func near(_ a: CGPoint, _ b: CGPoint) -> Bool { hypot(a.x - b.x, a.y - b.y) < 0.5 }
+        let moved = recipe.layers[0].perspective?.topLeft ?? .zero
+        #expect(near(moved, CGPoint(x: b.minX - 200, y: b.minY)), "\(moved)")
+        // A real keystone and back again: the box returns to where it was.
+        let tilt = Quad(
+            topLeft: CGPoint(x: 0.1, y: 0.05), topRight: CGPoint(x: 0.95, y: 0.1), bottomRight: CGPoint(x: 0.9, y: 0.95),
+            bottomLeft: CGPoint(x: 0.05, y: 0.9))
+        recipe.setPerspective(tilt, originalSize: original, assets: InMemoryAssetStore())
+        recipe.setPerspective(nil, originalSize: original, assets: InMemoryAssetStore())
+        let corners = recipe.layers[0].perspective?.corners ?? []
+        let box = [
+            CGPoint(x: b.minX, y: b.minY), CGPoint(x: b.maxX, y: b.minY), CGPoint(x: b.maxX, y: b.maxY), CGPoint(x: b.minX, y: b.maxY),
+        ]
+        #expect(corners.count == 4 && zip(corners, box).allSatisfy(near), "\(corners)")
+        #expect(recipe.perspective == nil)
+    }
+
     @Test func quadBecomesTheCanvas() throws {
         var recipe = EditRecipe()
         recipe.perspective = Quad(
