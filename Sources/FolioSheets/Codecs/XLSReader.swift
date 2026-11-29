@@ -3,7 +3,8 @@ public import Foundation
 /// Reads legacy Excel workbooks (.xls): BIFF8 (Excel 97–2003) and BIFF5 (Excel 5/95) inside a compound file.
 ///
 /// Values come across as stored: shared and inline strings, numbers, RK/MULRK numbers, booleans, errors and the
-/// cached results of formulas (the formula text itself isn't parsed). Number formats mark dates, percentages and
+/// results of formulas. A formula's text comes too when its BIFF8 tokens decode (common operators and functions) and
+/// Folio computes the same value; otherwise its cached result is kept. Number formats mark dates, percentages and
 /// currency. Charts, macros, styles and images are ignored. A password-protected workbook fails with
 /// ``Failure/encrypted``.
 public nonisolated enum XLSReader {
@@ -20,8 +21,10 @@ public nonisolated enum XLSReader {
     /// What the reader found, for converters that report what they dropped.
     public struct Report: Sendable {
         public var workbook: Workbook
-        /// Cells that held a formula; their cached values were kept.
+        /// Cells that held a formula.
         public var formulas: Int
+        /// Formulas whose text couldn't be brought over; their cached values were kept.
+        public var formulaValuesOnly: Int = 0
         /// Chart and macro sheets left out.
         public var skippedSheets: Int
     }
@@ -65,6 +68,8 @@ public nonisolated enum XLSReader {
         var xfFormats: [Int] = []
         var formats: [Int: String] = [:]
         var formulas = 0
+        /// Decoded formula text by sheet id, adopted once the workbook is read.
+        var decoded: [Int: [CellRef: String]] = [:]
 
         init(stream: [UInt8]) { self.stream = stream }
 
@@ -145,7 +150,8 @@ public nonisolated enum XLSReader {
                 out.append(try sheet(id: i, name: name, at: entry.offset))
             }
             if out.isEmpty { out = [Sheet(id: 0, name: "Sheet 1")] }
-            return Report(workbook: Workbook(sheets: out), formulas: formulas, skippedSheets: skipped)
+            let kept = XLSFormula.adopt(decoded, into: &out)
+            return Report(workbook: Workbook(sheets: out), formulas: formulas, formulaValuesOnly: formulas - kept, skippedSheets: skipped)
         }
 
         mutating func sheet(id: Int, name: String, at start: Int) throws(Failure) -> Sheet {
@@ -199,6 +205,12 @@ public nonisolated enum XLSReader {
                     put(b, boolOrError(b[b.startIndex + 6], isError: b[b.startIndex + 7] != 0))
                 case .formula where b.count >= 20:
                     formulas += 1
+                    if biff8, b.count >= 22 {
+                        let length = Int(u16(b, b.startIndex + 20)), start = b.startIndex + 22
+                        if start + length <= b.endIndex, let text = XLSFormula.decode(b[start..<(start + length)]) {
+                            decoded[id, default: [:]][CellRef(row: Int(u16(b, b.startIndex)), col: Int(u16(b, b.startIndex + 2)))] = text
+                        }
+                    }
                     let v = b.startIndex + 6
                     if b[v + 6] == 0xFF, b[v + 7] == 0xFF {
                         switch b[v] {
