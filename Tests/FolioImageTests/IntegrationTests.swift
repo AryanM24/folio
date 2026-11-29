@@ -178,6 +178,26 @@ import Testing
         #expect(again.pixelSize == CGSize(width: 512, height: 256) && again.type == .svg)
         #expect(try SourceImage(data: TestImages.data(.png)).svgData == nil)
     }
+
+    @Test func editsScaleWithTheSVG() {
+        var recipe = EditRecipe()
+        var layer = Layer(name: "T", content: .text(TextSpec(runs: [TextRun(text: "Hi")])))
+        layer.transform = CGAffineTransform(translationX: 100, y: 50)
+        layer.effects = [.dropShadow(ShadowEffect(distance: 10))]
+        let stroke = RetouchStroke(tool: .blur, area: .brush(points: [CGPoint(x: 10, y: 20)], radius: 8), amount: 4)
+        recipe.layers = [layer, Layer(name: "R", content: .retouch([stroke]))]
+        recipe.guides = [Guide(axis: .vertical, position: 300)]
+        recipe.crop = CGRect(x: 0.1, y: 0.1, width: 0.5, height: 0.5)
+        let half = recipe.scaled(by: 0.5)
+        #expect(half.layers[0].transform == CGAffineTransform(a: 0.5, b: 0, c: 0, d: 0.5, tx: 50, ty: 25))
+        #expect(half.layers[0].effects == [.dropShadow(ShadowEffect(distance: 5, blur: 5))])
+        #expect(half.guides[0].position == 150 && half.crop == recipe.crop, "unit crop unchanged")
+        guard case .retouch(let strokes) = half.layers[1].content, case .brush(let points, let radius) = strokes[0].area else {
+            Issue.record("retouch")
+            return
+        }
+        #expect(points == [CGPoint(x: 5, y: 10)] && radius == 4 && strokes[0].amount == 2)
+    }
 }
 
 @Suite struct LazyFrameTests {
