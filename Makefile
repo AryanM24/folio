@@ -4,7 +4,7 @@ CLT_FRAMEWORKS := /Library/Developer/CommandLineTools/Library/Developer/Framewor
 # Command Line Tools ship Swift Testing outside the default search path; Xcode doesn't need this.
 TEST_FLAGS := $(if $(wildcard $(CLT_FRAMEWORKS)/Testing.framework),-Xswiftc -F$(CLT_FRAMEWORKS) -Xlinker -F$(CLT_FRAMEWORKS) -Xlinker -rpath -Xlinker $(CLT_FRAMEWORKS),)
 
-.PHONY: help build app run test lint check-plist clean launch-time mcp-check bench site-data brand
+.PHONY: help build app run test lint check-plist clean launch-time mcp-check bench site-data brand release
 
 help: ## Show this help
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*## "}; {printf "  \033[36m%-12s\033[0m %s\n", $$1, $$2}'
@@ -14,6 +14,9 @@ build: ## Compile all modules (debug)
 
 app: ## Build build/Folio.app (release)
 	scripts/bundle.sh release
+
+release: ## Sign, notarize and package a release (needs SIGN_ID, NOTARY_PROFILE)
+	scripts/release.sh
 
 run: ## Build a debug app and open it
 	scripts/bundle.sh debug && open build/Folio.app

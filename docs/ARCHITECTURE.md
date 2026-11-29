@@ -141,7 +141,7 @@ Tools never modify their inputs. They write new files next to the first input wi
 
 ## Sandboxing
 
-Folio is not sandboxed, because tools write results next to the files you pass them. The hardened runtime is on, and Folio makes no network requests. See [SECURITY.md](../SECURITY.md).
+Folio is not sandboxed, because tools write results next to the files you pass them. The hardened runtime is on. The only network request is the daily update check against GitHub Releases, which can be turned off. See [SECURITY.md](../SECURITY.md).
 
 ## Logging
 

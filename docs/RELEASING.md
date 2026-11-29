@@ -8,31 +8,22 @@
    make launch-time        # launch and quit must both stay under 1 s
    ```
 
-3. Build the release app: `make app` produces `build/Folio.app`, ad-hoc signed.
-4. Sign with a Developer ID and notarize, so people can open it without Gatekeeper warnings:
+3. Store your notarization credentials once (use an app-specific password from appleid.apple.com):
 
    ```sh
-   # The bundled `folio` helper is nested code: sign it first, then the app.
-   codesign --force --options runtime --timestamp \
-     --sign "Developer ID Application: <Name> (<TEAMID>)" build/Folio.app/Contents/Helpers/folio
-   codesign --force --options runtime --timestamp \
-     --entitlements Resources/Folio.entitlements \
-     --sign "Developer ID Application: <Name> (<TEAMID>)" build/Folio.app
-   ditto -c -k --keepParent build/Folio.app build/Folio.zip
-   xcrun notarytool submit build/Folio.zip --keychain-profile <profile> --wait
-   xcrun stapler staple build/Folio.app
-   ditto -c -k --keepParent build/Folio.app "build/Folio-$(cat VERSION).zip"
+   xcrun notarytool store-credentials folio --apple-id <you@example.com> --team-id <TEAMID>
    ```
 
-5. Package a disk image next to the zip:
+4. Build, sign with your Developer ID, notarize, staple and package. This writes the versioned zip and disk image, the unversioned `Folio.dmg` and `SHA256SUMS.txt` to `build/`:
 
    ```sh
-   V=$(cat VERSION); S=$(mktemp -d)
-   cp -R build/Folio.app "$S/" && ln -s /Applications "$S/Applications"
-   hdiutil create -volname "Folio $V" -srcfolder "$S" -format UDZO -fs APFS "build/Folio-$V.dmg"
-   cp "build/Folio-$V.dmg" build/Folio.dmg
-   (cd build && shasum -a 256 "Folio-$V.zip" "Folio-$V.dmg" > SHA256SUMS.txt)
+   SIGN_ID="Developer ID Application: <Name> (<TEAMID>)" NOTARY_PROFILE=folio make release
+   V=$(cat VERSION)
    ```
+
+   `security find-identity -v -p codesigning` lists your identities. Without `NOTARY_PROFILE` the build is signed but not notarized, and the script warns you.
+
+5. Check it opens without a Gatekeeper warning: `spctl --assess --type execute -v build/Folio.app` should say `source=Notarized Developer ID`.
 
 6. Tag and publish:
 
@@ -44,4 +35,4 @@
 
 The landing page's Download button points at `releases/latest/download/Folio.dmg`, so it picks up the new build automatically. Keep uploading the unversioned `Folio.dmg`.
 
-Until a release is signed with a Developer ID and notarized (step 4), say so in the release notes and keep the README's *Install* section, which explains **Open Anyway**.
+Until a release is notarized (step 4), say so in the release notes and keep the README's *Install* section and the website's FAQ answer, which explain **Open Anyway**. Once one is, remove both.
