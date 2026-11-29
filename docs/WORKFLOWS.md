@@ -34,14 +34,16 @@ Agents use `folio_rename` and the CLI `folio rename`; see [AGENTS.md](AGENTS.md#
 
 ## Auto-optimize copied images and screenshots
 
-Off by default. Switch either on in the menu-bar shelf (the Folio glyph), under *Auto-optimize*:
+Off by default. Switch either on in the menu-bar shelf (the Folio glyph), under *Auto-optimize*, or in *Settings › Automation*:
 
 - **Copied images.** While Folio is open, it checks the clipboard's change count twice a second. When a new image is copied (PNG, JPEG, or TIFF, which becomes PNG), it runs the engine's *balanced* compress in a scratch folder and puts the smaller image back on the clipboard. If the result isn't smaller, or something else was copied meanwhile, the clipboard is left alone. Copied files, and anything an app marks concealed or transient (password managers), are never touched. Images over 64 MB are skipped.
 - **New screenshots.** Watches the folder macOS saves screenshots to (the Screenshot app's choice in `com.apple.screencapture`, else the Desktop). A new PNG, JPEG or HEIC marked as a screen capture is compressed; if it gets smaller, the original goes to the Trash and the smaller file takes its name. Screenshots that were there before the switch went on are left alone.
 
 The shelf lists the last five results. **Undo** on a clipboard result puts every item and type the clipboard held back (the original is kept in memory until the next optimization). Undo on a screenshot moves the smaller file to the Trash and puts the original back. Nothing is ever deleted.
 
-Code: `Sources/Folio/Automation/AutoOptimizer.swift` (`AutoOptimizer`, `ClipboardImage`, `ScreenshotFile`), `AutoOptimizeSection.swift` (the switches, shared with the workspace). Tests: `Tests/FolioTests/AutoOptimizeTests.swift`. Not built: a global hotkey to optimize on demand.
+Code: `Sources/Folio/Automation/AutoOptimizer.swift` (`AutoOptimizer`, `ClipboardImage`, `ScreenshotFile`), `AutoOptimizeSection.swift` (the switches, shared with the workspace). Tests: `Tests/FolioTests/AutoOptimizeTests.swift`.
+
+**Hotkey.** *Settings › Automation › Optimize the clipboard with ⌃⌥⌘O*, off by default, optimizes the image on the clipboard on demand, in any app, whether or not *Copied images* is on (same rules and Undo; it beeps when there's no image). It uses Carbon's `RegisterEventHotKey`, so it needs no Accessibility permission (`GlobalHotKey.swift`). The shortcut is fixed.
 
 ## Watched folders with rules
 

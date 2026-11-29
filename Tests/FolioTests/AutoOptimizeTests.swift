@@ -9,7 +9,7 @@ struct AutoOptimizeTests {
     @Test func offByDefault() throws {
         let defaults = try #require(UserDefaults(suiteName: "folio-tests-\(UUID().uuidString)"))
         let optimizer = AutoOptimizer(defaults: defaults)
-        #expect(!optimizer.clipboardEnabled && !optimizer.screenshotsEnabled)
+        #expect(!optimizer.clipboardEnabled && !optimizer.screenshotsEnabled && !optimizer.hotkeyEnabled)
     }
 
     @Test func picksCopiedImagesOnly() {
