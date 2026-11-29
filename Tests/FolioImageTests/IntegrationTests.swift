@@ -106,6 +106,18 @@ import Testing
         model.transformLayer(model.layerState.selectedID!, by: CGAffineTransform(translationX: 100, y: 0))
     }
 
+    @Test func thumbnailsUseTheGroupsTransform() throws {
+        let group = model.recipe.layers[2]
+        guard case .group(let spec) = group.content else {
+            Issue.record("not a group")
+            return
+        }
+        let child = try #require(spec.layers.first)
+        let plain = LayersPanel.thumbnailLayer(child, in: model.recipe.layers)
+        #expect(plain.transform == child.transform.concatenating(group.transform))
+        #expect(plain.transform.tx == child.transform.tx + 100)
+    }
+
     @Test func rowsNestAndCollapse() {
         let layers = model.recipe.layers
         let group = layers[2]
