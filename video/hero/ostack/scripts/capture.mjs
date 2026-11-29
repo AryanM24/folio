@@ -3,7 +3,7 @@
 // Usage: node scripts/capture.mjs                 capture every state
 //        node scripts/capture.mjs --login <url>   open Chrome so the user signs in; saves media/auth.json
 import { chromium } from "playwright-core";
-import { existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { VIEWPORT, CAPTURES } from "../edit/capture.js";
 import { arg, fail, launchOptions, MEDIA, OUT } from "./lib/config.mjs";
@@ -18,7 +18,11 @@ if (login) {
   await (await context.newPage()).goto(login);
   console.log("Sign in in the Chrome window, then press Enter here.");
   await new Promise((r) => process.stdin.once("data", r));
-  await context.storageState({ path: auth });
+  // The saved session is a login credential: owner-only folder and file, tightened even if it already existed.
+  const state = await context.storageState();
+  mkdirSync(MEDIA, { recursive: true, mode: 0o700 });
+  writeFileSync(auth, JSON.stringify(state), { mode: 0o600 });
+  chmodSync(auth, 0o600);
   await browser.close();
   console.log(`Saved the session to ${auth} (never commit it).`);
   process.exit(0);
