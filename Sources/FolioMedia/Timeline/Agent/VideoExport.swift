@@ -120,19 +120,24 @@ public nonisolated extension VideoAgent {
 
     /// Copies every source into a new package folder (`<name>.folio-package`) with the
     /// project rewritten to relative paths. Never replaces anything.
-    static func exportPackage(_ project: URL, to requested: URL?, progress: Progress? = nil) async throws -> Data {
+    static func exportPackage(_ project: URL, to requested: URL?, check: PathCheck? = nil, progress: Progress? = nil) async throws -> Data {
         let p = try load(project)
         let name = project.deletingPathExtension().lastPathComponent
         let folder =
             requested
             ?? FolioTool.unique(in: project.deletingLastPathComponent(), name: name, ext: ProjectPackage.folderExtension)
-        let report = try await ProjectPackage.create(p, at: folder) { progress?($0, "copying media") }
+        let report = try await ProjectPackage.create(
+            p, at: folder, permit: { _ = try check?($0.path(percentEncoded: false), false) }, progress: { progress?($0, "copying media") })
         var info: [String: Any] = [
             "package": report.folder.path(percentEncoded: false), "project": report.project.path(percentEncoded: false),
             "files_copied": report.copied, "bytes": report.bytes,
         ]
         if !report.missing.isEmpty {
             info["warnings"] = ["Missing, so not copied: \(report.missing.joined(separator: ", "))."]
+        }
+        if !report.skipped.isEmpty {
+            info["skipped"] = report.skipped.map { ["file": $0.name, "reason": $0.reason] }
+            info["warnings"] = ((info["warnings"] as? [String]) ?? []) + report.skipped.map { "Not copied: \($0.name) (\($0.reason))." }
         }
         return try encode(info)
     }

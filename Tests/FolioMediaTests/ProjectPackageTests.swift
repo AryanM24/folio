@@ -57,4 +57,44 @@ struct ProjectPackageTests {
         let leftovers = try FileManager.default.contentsOfDirectory(atPath: folder.path).filter { $0.contains("partial") }
         #expect(leftovers.isEmpty)
     }
+
+    @Test("Files that aren't media, links, fake LUTs and denied paths are never copied, and each is reported")
+    func vetting() async throws {
+        let folder = try TestMedia.folder()
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let video = try await TestMedia.video(in: folder, seconds: 1, width: 160, height: 90)
+        let secret = folder.appending(path: "id_rsa")
+        try Data("-----BEGIN PRIVATE KEY-----".utf8).write(to: secret)
+        let link = folder.appending(path: "link.mov")
+        try FileManager.default.createSymbolicLink(at: link, withDestinationURL: video)
+        let denied = folder.appending(path: "denied/clip.mov")
+        try FileManager.default.createDirectory(at: denied.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try FileManager.default.copyItem(at: video, to: denied)
+        let fakeLUT = folder.appending(path: "show.cube")
+        try Data("not a lut".utf8).write(to: fakeLUT)
+
+        func source(_ url: URL) -> MediaSource {
+            MediaSource(name: url.lastPathComponent, path: url.path, kind: .video, duration: Time(value: 1, timescale: 1))
+        }
+        var p = Project()
+        p.sources = [source(video), source(secret), source(link), source(denied)]
+        var clip = Clip(content: .color(.black), duration: Time(value: 1, timescale: 1))
+        clip.effects = [Effect(.lut(LUTReference(name: "show", path: fakeLUT.path)))]
+        try p.append([clip], track: p.tracks[0].id)
+
+        let report = try await ProjectPackage.create(
+            p, at: folder.appending(path: "out.folio-package"),
+            permit: { url in
+                if url.path.contains("/denied/") { throw FolioError("denied folder") }
+            })
+        #expect(report.copied == 1)
+        let reasons = Dictionary(uniqueKeysWithValues: report.skipped.map { ($0.name, $0.reason) })
+        #expect(reasons["id_rsa"]?.contains("not an audio, video or image") == true)
+        #expect(reasons["link.mov"]?.contains("symbolic link") == true)
+        #expect(reasons["clip.mov"]?.contains("denied folder") == true)
+        #expect(reasons["show"]?.contains("not a .cube") == true)
+        let media = try FileManager.default.contentsOfDirectory(atPath: report.folder.appending(path: "Media").path)
+        #expect(media == [video.lastPathComponent])
+        #expect(!FileManager.default.fileExists(atPath: report.folder.appending(path: "LUTs").path))
+    }
 }

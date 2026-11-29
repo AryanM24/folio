@@ -1,5 +1,7 @@
+import AVFoundation
 import FolioKit
 import Foundation
+import ImageIO
 
 /// A self-contained project: a folder holding the `.folio-video` file and a copy of every
 /// source, with the project pointing at the copies by relative path. Move the folder to
@@ -22,6 +24,27 @@ nonisolated enum ProjectPackage {
         var bytes: Int64
         /// Sources that couldn't be found and were left pointing where they were.
         var missing: [String]
+        /// Files the project names that were not copied, and why (not media, a link, denied…).
+        var skipped: [(name: String, reason: String)] = []
+    }
+
+    /// Whether `url` is safe and sensible to copy into a shareable package: a regular file
+    /// (not a symlink), and of the kind the project says it is. `nil` means yes; otherwise why not.
+    static func rejection(_ url: URL, lut: Bool) async -> String? {
+        let keys: Set<URLResourceKey> = [.isSymbolicLinkKey, .isRegularFileKey]
+        guard let values = try? url.resourceValues(forKeys: keys) else { return "it can't be read" }
+        if values.isSymbolicLink == true { return "it is a symbolic link" }
+        guard values.isRegularFile == true else { return "it is not a regular file" }
+        if lut { return (try? CubeLUT(contentsOf: url)) == nil ? "it is not a .cube LUT" : nil }
+        if let image = CGImageSourceCreateWithURL(url as CFURL, nil), CGImageSourceGetCount(image) > 0,
+            CGImageSourceGetType(image) != nil
+        {
+            return nil
+        }
+        let asset = AVURLAsset(url: url)
+        let tracks = (try? await asset.load(.tracks)) ?? []
+        let playable = tracks.contains { $0.mediaType == .video || $0.mediaType == .audio }
+        return playable ? nil : "it is not an audio, video or image file"
     }
 
     /// The project file inside a package folder, if `folder` is one.
@@ -34,7 +57,8 @@ nonisolated enum ProjectPackage {
     /// Never replaces anything: `destination` must not exist, and a failure or cancel leaves
     /// no folder behind. `progress` reports bytes copied, 0…1.
     static func create(
-        _ project: Project, at destination: URL, progress: @escaping @Sendable (Double) -> Void = { _ in }
+        _ project: Project, at destination: URL, permit: (URL) throws -> Void = { _ in },
+        progress: @escaping @Sendable (Double) -> Void = { _ in }
     ) async throws -> Report {
         let fm = FileManager.default
         guard !fm.fileExists(atPath: destination.path(percentEncoded: false)) else {
@@ -49,12 +73,28 @@ nonisolated enum ProjectPackage {
             var copies: [String: String] = [:]  // original path → relative path
             var used = Set<String>()
 
+            // Vet every file first. Only what passes is ever copied.
+            var approved = Set<String>()
+            func vet(_ url: URL, name: String, lut: Bool) async {
+                let key = url.path(percentEncoded: false)
+                if approved.contains(key) { return }
+                do { try permit(url) } catch {
+                    report.skipped.append((name, "not allowed: \(error.localizedDescription)"))
+                    return
+                }
+                if let reason = await rejection(url, lut: lut) { report.skipped.append((name, reason)) } else { approved.insert(key) }
+            }
+            for source in p.sources {
+                if let url = located(source) { await vet(url, name: source.name, lut: false) }
+            }
+            for reference in luts(in: p) { await vet(URL(filePath: reference.path), name: reference.name, lut: true) }
+
             // What there is to copy, so progress can count bytes.
             var jobs: [(from: URL, folder: String)] = []
             for source in p.sources {
-                if let url = located(source) { jobs.append((url, mediaFolder)) }
+                if let url = located(source), approved.contains(url.path(percentEncoded: false)) { jobs.append((url, mediaFolder)) }
             }
-            for reference in luts(in: p) { jobs.append((URL(filePath: reference.path), lutFolder)) }
+            for reference in luts(in: p) where approved.contains(reference.path) { jobs.append((URL(filePath: reference.path), lutFolder)) }
             let total = max(1, jobs.reduce(Int64(0)) { $0 + size(of: $1.from) })
             var done: Int64 = 0
 
@@ -87,6 +127,7 @@ nonisolated enum ProjectPackage {
                     report.missing.append(p.sources[i].name)
                     continue
                 }
+                guard approved.contains(url.path(percentEncoded: false)) else { continue }
                 let relative = try copy(url, into: mediaFolder)
                 p.sources[i].relativePath = relative
                 p.sources[i].path = destination.appending(path: relative).path(percentEncoded: false)
@@ -94,7 +135,7 @@ nonisolated enum ProjectPackage {
                 p.sources[i].fingerprint = (try? Fingerprint(of: staging.appending(path: relative))) ?? p.sources[i].fingerprint
             }
             try p.mapLUTs { reference in
-                guard fm.fileExists(atPath: reference.path) else { return }
+                guard approved.contains(reference.path) else { return }
                 let relative = try copy(URL(filePath: reference.path), into: lutFolder)
                 reference.relativePath = relative
                 reference.path = destination.appending(path: relative).path(percentEncoded: false)
