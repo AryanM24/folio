@@ -113,7 +113,8 @@ public nonisolated struct HTTP: Sendable {
         }
         let (data, response): (Data, URLResponse)
         do {
-            (data, response) = try await session.data(for: request)
+            let provider = self.provider
+            (data, response) = try await session.data(for: request, delegate: RedirectGuard { provider.isTrusted($0) })
         } catch is CancellationError {
             throw CancellationError()
         } catch let error as URLError where error.code == .cancelled {

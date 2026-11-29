@@ -152,15 +152,17 @@ nonisolated struct Downloader: Sendable {
     }
 
     private func download(_ url: URL, authenticated: Bool, kind: String, into folder: URL, name: String) async throws -> URL {
-        guard url.scheme == "https", let host = url.host()?.lowercased(), !Self.isLocal(host) else {
-            throw FolioError("Folio only downloads results from public https addresses.")
+        guard provider.isDownloadHost(url) else {
+            throw FolioError("Folio only downloads results from \(provider.title)'s own servers; \(url.host() ?? "that address") isn't one.")
         }
+        let host = url.host() ?? ""
         var request = URLRequest(url: url)
         if authenticated {
             guard provider.isTrusted(url) else { throw FolioError("Refusing to send a key to \(host).") }
             request.setValue(key, forHTTPHeaderField: provider == .elevenlabs ? "xi-api-key" : "Authorization")
         }
-        let (temp, response) = try await session.download(for: request)
+        let provider = self.provider
+        let (temp, response) = try await session.download(for: request, delegate: RedirectGuard { provider.isDownloadHost($0) })
         defer { try? FileManager.default.removeItem(at: temp) }
         guard let http = response as? HTTPURLResponse, http.statusCode == 200 else {
             throw FolioError("The result couldn't be downloaded (status \((response as? HTTPURLResponse)?.statusCode ?? 0)).")
@@ -171,11 +173,6 @@ nonisolated struct Downloader: Sendable {
         let size = (try? temp.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0
         guard size > 0, size <= Self.maxBytes[k]! else { throw FolioError("The result was empty or larger than Folio accepts.") }
         return try Self.place(temp, name: name, ext: ext, in: folder)
-    }
-
-    static func isLocal(_ host: String) -> Bool {
-        host == "localhost" || host.hasSuffix(".local") || host.hasSuffix(".internal") || host.contains(":")
-            || host.allSatisfy { $0.isNumber || $0 == "." }
     }
 
     /// Which kind of media `ext` is, and that it's what was asked for.

@@ -57,6 +57,9 @@ final class TimelineEditor {
     var inspectorTab = InspectorTab.video
     var binTab = BinTab.media
     var showsExport = false
+    var showsGenerate = false
+    /// The AI transition or AI edit prompt sheet, when shown.
+    var aiPrompt: AIPromptSheet.Kind?
     var showsHistory = false
     var showsSettings = false
     /// The scopes panel under the viewer.

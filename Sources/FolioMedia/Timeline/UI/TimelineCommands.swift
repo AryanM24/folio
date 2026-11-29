@@ -165,5 +165,22 @@ public struct TimelineCommands: Commands {
         Button("Blur Faces") { editor?.redactFaces() }
         Button("Isolate Voice") { editor?.isolateVoice() }
         Button("Reverse Clip") { editor?.reverse() }
+        Divider()
+        Menu("Reframe") {
+            Button("To Vertical 9:16") { editor?.reframe(to: "9:16") }
+            Button("To Square 1:1") { editor?.reframe(to: "1:1") }
+            Button("To Widescreen 16:9") { editor?.reframe(to: "16:9") }
+            Button("Follow Subject in Current Shape") { editor?.reframe(to: nil) }
+        }
+        Button("Upscale Clip 2×") { editor?.upscaleSelection() }
+        Menu("Add Frames (Smoother Motion)") {
+            ForEach([2, 3, 4], id: \.self) { n in Button("\(n)× the frames") { editor?.interpolateSelection(factor: n) } }
+        }
+        Divider()
+        Menu("Generative AI (sends to a provider)") {
+            Button("Generate…") { editor?.showsGenerate = true }
+            Button("AI Transition…") { editor?.aiPrompt = .transition }
+            Button("AI Edit…") { editor?.aiPrompt = .edit }
+        }
     }
 }

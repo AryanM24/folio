@@ -6,7 +6,7 @@ import Foundation
 /// the subject (faces, then people, then what draws the eye) with a steady virtual camera.
 nonisolated extension VideoOps {
     static let reframeOps: [String: OpHandler] = [
-        "reframe": OpHandler(keys: ["clip", "clips", "track", "aspect", "quality", "subject", "zoom", "smoothing", "interval"]) { a, p, _ in
+        "reframe": OpHandler(keys: ["clip", "clips", "track", "aspect", "quality", "subject", "zoom", "smoothing", "interval"]) { a, p, context in
             if a.has("aspect") || a.has("quality") {
                 let canvas = AgentArgs(a.values.filter { ["aspect", "quality"].contains($0.key) }, context: a.context)
                 try applySettings(canvas, to: &p)
@@ -26,7 +26,7 @@ nonisolated extension VideoOps {
                 let sourceAspect = Double(w) / Double(h)
                 var positions: [(Time, Vec2)] = []
                 if source.kind == .video, subject != .center {
-                    let url = try readable(source)
+                    let url = try context.check(try readable(source).path(percentEncoded: false), false)
                     let step = max(interval, clip.duration.seconds / 600)
                     let offsets = stride(from: 0.0, to: clip.duration.seconds, by: step).map { Time(seconds: $0) } + [clip.duration]
                     let points = AutoReframe.thinned(
@@ -36,7 +36,7 @@ nonisolated extension VideoOps {
                         return (p.snap(Time(seconds: $0.time)), Vec2(x: at.x, y: at.y))
                     }
                 } else if source.kind == .image, subject != .center {
-                    let frame = try await ClipFrame.file(try readable(source), at: 0)
+                    let frame = try await ClipFrame.file(try context.check(try readable(source).path(percentEncoded: false), false), at: 0)
                     let hit = try AutoReframe.subject(in: .init(cgImage: frame), mode: subject) ?? (0.5, 0.5)
                     let at = AutoReframe.position(subjectX: hit.0, subjectY: hit.1, sourceAspect: sourceAspect, canvasAspect: canvasAspect, zoom: zoom)
                     positions = [(.zero, Vec2(x: at.x, y: at.y))]

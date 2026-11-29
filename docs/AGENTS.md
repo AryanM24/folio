@@ -467,6 +467,29 @@ Interchange carries tracks (first visual track is Final Cut's primary storyline;
 
 A package copies every source and LUT into `Media/` and `LUTs/` and stores `relative_path` beside the absolute one; Folio resolves relative paths against the project file whenever it opens it (editor, agent tools and the CLI), so the folder can move. A project file is trusted data: only real regular files that open as audio, video or images (and `.cube` LUTs that parse) are copied; symlinks, other files and anything the tool context's path policy refuses to read are skipped and listed under `skipped` and `warnings` with the reason.
 
+### Generative AI (opt-in)
+
+Folio makes no network requests except its daily update check. The one exception is **Generative AI**: off by default, switched on in Settings › Generative AI, with your own API keys for fal.ai, Replicate and ElevenLabs. When it's on, the tools below send **your prompt, and any picture, video or audio you name, off this Mac to the provider whose model you use** (the result's `sent_to` says which), and the provider bills your own account. When it's off, or the provider has no key, every cloud tool fails with a clear message before anything is built or sent.
+
+The switch is the `generative.enabled` preference of the app (`app.folio.Folio`); keys are generic-password Keychain items under the service `app.folio.generative`, one per provider (`fal`, `replicate`, `elevenlabs`). The `folio` command and MCP server read the same preference and items, so one setting covers the app and agents. The first time the helper binary reads a key, macOS may ask to allow it (Always Allow). Keys are never logged, put in URLs or echoed in errors, and only sent to the provider's own API host. Results are downloaded only from each provider's own API and CDN hosts over https (redirects that leave them are refused), checked for type and size, and saved as new files, never over an existing one.
+
+Code: `Sources/FolioMedia/Generative/` (settings and Keychain, the model catalogue, `FalProvider`, `ReplicateProvider`, `ElevenLabsProvider` behind one `GenerationProvider` protocol, `GenerationService` for submit, poll, cancel and download), `Sources/FolioAgent/VideoGenerateTools.swift`. Editor: Tools › Generative AI (Generate…, AI Transition…, AI Edit…) and Settings › Generative AI.
+
+| Tool | What it does |
+|---|---|
+| `folio_video_list_models` | The catalogue: `id` (`provider:model`), `task`, `inputs`, `required`, output, `durations_s`, `aspect_ratios`, `ready` (on and keyed). No request is made; Folio lists no prices |
+| `folio_video_generate_image` | `prompt`, optional `image` / `reference` for image-to-image, `aspect_ratio`, `seed` |
+| `folio_video_generate_video` | `mode` `text_to_video`, `image_to_video` (`first_frame` or `image`, optional `last_frame`), `reference_to_video` (`reference` list), `video_to_video` (`video`, `prompt`), `lip_sync` (`video` + `audio`); inferred from the inputs when omitted |
+| `folio_video_generate_audio` | ElevenLabs `mode`: `tts` (`text`, `voice`), `clone_voice` (`samples`, `prompt` = name; returns `voice_id`, needs the speaker's consent), `music`, `sfx`, `dub` (`video` or `audio`, `language`), `voice_changer`, `isolate`, `voices` |
+| `folio_video_upscale_media` | `path`, `scale`, `engine`: `device` (default; Apple's super-resolution at 2x where macOS has it, otherwise Lanczos with sharpening, which isn't AI; videos 2x up to 1920x1080) or `cloud` |
+| `folio_video_interpolate_frames` | `path`, `factor` 2-4, `engine` `device` (VideoToolbox frame-rate conversion where available, otherwise frame blending) or `cloud` |
+| `folio_video_ai_transition` | `project`, `left_clip`, `right_clip`: image-to-video from the left clip's last frame to the right clip's first (a model with a last frame), laid over the gap or inserted between; undo with `folio_video_history` |
+| `folio_video_ai_edit` | `project`, `clip`, `prompt`, `mode` `replace` (default; the original sound is detached and stays) or `overlay` (new track): the clip's trimmed range (up to 30 s, cut to 720p) through a video-to-video model |
+
+Common arguments: `model`, `provider`, `duration`, `project` (results go in its `Generated` folder and into the media bin), `output_folder`, `place` (`"bin"`, `"append"` or `{at, track?}`). Every local file named is checked against the path policy before it is read or uploaded, and jobs are cancellable with progress. Local files are sent inline up to 50 MB; trim or compress longer ones first.
+
+On this Mac, never sent anywhere: the `reframe` op in `folio_video_edit` (`clip|clips|track`, `aspect` such as 9:16, 1:1 or 16:9, `subject` auto|faces|people|salient|center, `zoom`, `smoothing`, `interval`) sets the canvas shape, fills it with the clip and keyframes the position to follow the subject: Vision faces, then people, then attention saliency, smoothed by a virtual camera that holds still inside a dead zone. Reframe resets the clip's scale, rotation and crop.
+
 ### Speed
 
 Measured on a base M4 Mac mini (16 GB) with a 20-minute 3840×2160 10-bit HEVC clip, log-encoded, with speech throughout, edited with the example ops above (55 silence cuts, 62 fillers removed, grade, LUT, grain, letterbox, EQ, ducked music, 626 caption cues, loudness), using the release build:

@@ -89,6 +89,31 @@ public nonisolated extension VideoGenerate {
         try a.only(["project", "left_clip", "right_clip", "prompt", "duration", "aspect_ratio", "model", "provider", "output_folder"])
         let projectURL = try check(try a.requiredString("project"), true)
         let p = try VideoAgent.load(projectURL)
+        let folder = try outputFolder(a, project: projectURL, fallback: nil, check: check)
+        let plan = try await transitionPlan(request, p, folder: folder, check: check, service: service, progress: progress)
+        return try await apply(plan, to: projectURL, check: check, progress: progress)
+    }
+
+    /// What a generation changes: the new files, the ops that place them, and what to tell the caller.
+    internal struct Plan {
+        var files: [URL]
+        var ops: [[String: Any]]
+        var info: [String: Any]
+    }
+
+    internal static func apply(_ plan: Plan, to project: URL, check: @escaping VideoAgent.PathCheck, progress: VideoAgent.Progress?) async throws -> Data {
+        let edit = try await VideoAgent.edit(project, ops: try JSONSerialization.data(withJSONObject: plan.ops), dryRun: false, check: check, progress: progress)
+        let json = try JSONSerialization.jsonObject(with: edit) as? [String: Any] ?? [:]
+        var out = plan.info
+        out["files"] = plan.files.map { $0.path(percentEncoded: false) }
+        out["action_id"] = json["action_id"] as Any
+        out["results"] = json["results"] as Any
+        return try VideoAgent.encode(out)
+    }
+
+    /// The generation for an AI transition on `p`, without changing it. The editor applies `ops` to its own copy.
+    internal static func transitionPlan(_ request: Data, _ p: Project, folder: URL, check: VideoAgent.PathCheck, service: GenerationService, progress: VideoAgent.Progress?) async throws -> Plan {
+        let a = try AgentArgs.parse(request)
         guard let l = a.values["left_clip"], let rr = a.values["right_clip"] else { throw a.fail("Give “left_clip” and “right_clip”.") }
         let (leftID, rightID) = (try VideoOps.clipRef(l, in: p), try VideoOps.clipRef(rr, in: p))
         guard let left = p.clip(leftID), let right = p.clip(rightID), let track = p.tracks.first(where: { $0.clips.contains { $0.id == leftID } }),
@@ -116,8 +141,8 @@ public nonisolated extension VideoGenerate {
         let temp = FileManager.default.temporaryDirectory.appending(path: "folio-transition-\(UUID().uuidString)")
         try FileManager.default.createDirectory(at: temp, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: temp) }
-        let first = try await frame(of: left, at: .zero, last: true, in: p, to: temp.appending(path: "first.png"))
-        let last = try await frame(of: right, at: .zero, last: false, in: p, to: temp.appending(path: "last.png"))
+        let first = try await frame(of: left, at: .zero, last: true, in: p, check: check, to: temp.appending(path: "first.png"))
+        let last = try await frame(of: right, at: .zero, last: false, in: p, check: check, to: temp.appending(path: "last.png"))
 
         var r = GenerationRequest(model: model)
         r.prompt = try a.string("prompt") ?? "A smooth, natural transition from the first image to the second."
@@ -125,7 +150,6 @@ public nonisolated extension VideoGenerate {
         r.files["last_frame"] = [last]
         r.duration = wanted
         r.aspectRatio = try a.string("aspect_ratio")
-        let folder = try outputFolder(a, project: projectURL, fallback: nil, check: check)
         let result = try await service.run(r, into: folder, name: "AI transition", progress: progress)
         guard let file = result.files.first else { throw FolioError("The provider returned no video.") }
 
@@ -136,21 +160,21 @@ public nonisolated extension VideoGenerate {
             op["in"] = 0
             op["out"] = min(gap, made)
         }
-        let edit = try await VideoAgent.edit(projectURL, ops: try JSONSerialization.data(withJSONObject: [op]), dryRun: false, check: check, progress: progress)
-        let json = try JSONSerialization.jsonObject(with: edit) as? [String: Any] ?? [:]
-        return try VideoAgent.encode([
-            "files": [file.path(percentEncoded: false)], "model": result.model, "sent_to": model.provider.title,
-            "filled_gap_s": gap, "generated_s": made, "action_id": json["action_id"] as Any, "results": json["results"] as Any,
-            "note": "Two frames of your footage and the prompt were sent to \(model.provider.title).",
-        ])
+        return Plan(
+            files: [file], ops: [op],
+            info: [
+                "model": result.model, "sent_to": model.provider.title, "filled_gap_s": gap, "generated_s": made,
+                "note": "Two frames of your footage and the prompt were sent to \(model.provider.title).",
+            ])
     }
 
     /// The first or last frame a clip shows, as a PNG file.
-    private static func frame(of clip: Clip, at _: Time, last: Bool, in p: Project, to url: URL) async throws -> URL {
+    private static func frame(of clip: Clip, at _: Time, last: Bool, in p: Project, check: VideoAgent.PathCheck, to url: URL) async throws -> URL {
         guard let id = clip.sourceID, let source = p.source(id) else { throw FolioError("Only clips of a video or picture can be used.") }
         let offset = last ? max(.zero, clip.duration - p.frameDuration) : .zero
         let time = clip.sourceTime(atOffset: offset)?.seconds ?? 0
-        let image = try await ClipFrame.file(try VideoOps.readable(source), at: time)
+        let readable = try check(try VideoOps.readable(source).path(percentEncoded: false), false)  // the same path rules as any input
+        let image = try await ClipFrame.file(readable, at: time)
         guard let dest = CGImageDestinationCreateWithURL(url as CFURL, UTType.png.identifier as CFString, 1, nil) else {
             throw FolioError("Couldn't write a frame.")
         }
@@ -170,6 +194,14 @@ public nonisolated extension VideoGenerate {
         try a.only(["project", "clip", "prompt", "mode", "track", "model", "provider", "output_folder", "negative_prompt"])
         let projectURL = try check(try a.requiredString("project"), true)
         let p = try VideoAgent.load(projectURL)
+        let folder = try outputFolder(a, project: projectURL, fallback: nil, check: check)
+        let plan = try await editPlan(request, p, folder: folder, check: check, service: service, progress: progress)
+        return try await apply(plan, to: projectURL, check: check, progress: progress)
+    }
+
+    /// The generation for an AI edit of one clip on `p`, without changing it.
+    internal static func editPlan(_ request: Data, _ p: Project, folder: URL, check: VideoAgent.PathCheck, service: GenerationService, progress: VideoAgent.Progress?) async throws -> Plan {
+        let a = try AgentArgs.parse(request)
         let id = try VideoOps.clipRef(a.values["clip"] as Any, in: p)
         guard let clip = p.clip(id), clip.content.usesSourceTime, let sourceID = clip.sourceID, let source = p.source(sourceID), source.kind == .video,
             let track = p.tracks.first(where: { $0.clips.contains { $0.id == id } })
@@ -182,7 +214,7 @@ public nonisolated extension VideoGenerate {
         try FileManager.default.createDirectory(at: temp, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: temp) }
         let slice = temp.appending(path: "range.mp4")
-        let asset = AVURLAsset(url: try VideoOps.readable(source))
+        let asset = AVURLAsset(url: try check(try VideoOps.readable(source).path(percentEncoded: false), false))
         guard let session = AVAssetExportSession(asset: asset, presetName: AVAssetExportPreset1280x720) else { throw FolioError("Couldn't cut the clip's range.") }
         session.timeRange = clip.sourceRange.cmTimeRange
         try await session.export(to: slice, as: .mp4)
@@ -191,7 +223,6 @@ public nonisolated extension VideoGenerate {
         r.prompt = try a.requiredString("prompt")
         r.negativePrompt = try a.string("negative_prompt")
         r.files["video"] = [slice]
-        let folder = try outputFolder(a, project: projectURL, fallback: nil, check: check)
         let result = try await service.run(r, into: folder, name: "AI edit", progress: progress)
         guard let file = result.files.first else { throw FolioError("The provider returned no video.") }
         let made = try await AVURLAsset(url: file).load(.duration).seconds
@@ -212,12 +243,11 @@ public nonisolated extension VideoGenerate {
             "op": "insert", "source": file.path(percentEncoded: false), "at": clip.start.seconds, "track": target, "mode": "overwrite",
             "in": 0, "out": min(made, clip.duration.seconds),
         ])
-        let edit = try await VideoAgent.edit(projectURL, ops: try JSONSerialization.data(withJSONObject: ops), dryRun: false, check: check, progress: progress)
-        let json = try JSONSerialization.jsonObject(with: edit) as? [String: Any] ?? [:]
-        return try VideoAgent.encode([
-            "files": [file.path(percentEncoded: false)], "model": result.model, "sent_to": r.model.provider.title, "mode": mode,
-            "generated_s": made, "action_id": json["action_id"] as Any, "results": json["results"] as Any,
-            "note": "The clip's range and the prompt were sent to \(r.model.provider.title).",
-        ])
+        return Plan(
+            files: [file], ops: ops,
+            info: [
+                "model": result.model, "sent_to": r.model.provider.title, "mode": mode, "generated_s": made,
+                "note": "The clip's range and the prompt were sent to \(r.model.provider.title).",
+            ])
     }
 }

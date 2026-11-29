@@ -24,6 +24,31 @@ public nonisolated enum GenerationProviderID: String, Codable, CaseIterable, Sen
         case .elevenlabs: return host == "api.elevenlabs.io"
         }
     }
+
+    /// Hosts results may be downloaded from: the provider's own API and CDN, https only. Anything
+    /// else (an IP address, a look-alike, another service) is refused, however the name resolves.
+    public func isDownloadHost(_ url: URL) -> Bool {
+        guard url.scheme == "https", url.user == nil, url.port == nil || url.port == 443, let host = url.host()?.lowercased() else { return false }
+        func within(_ domain: String) -> Bool { host == domain || host.hasSuffix("." + domain) }
+        switch self {
+        case .fal: return within("fal.media") || within("fal.run") || (host == "storage.googleapis.com" && url.path.hasPrefix("/falserverless/"))
+        case .replicate: return within("replicate.delivery") || host == "api.replicate.com"
+        case .elevenlabs: return host == "api.elevenlabs.io"
+        }
+    }
+}
+
+/// Stops a redirect from leaving the provider's hosts (and so from taking a key or a download elsewhere).
+nonisolated final class RedirectGuard: NSObject, URLSessionTaskDelegate, Sendable {
+    let allows: @Sendable (URL) -> Bool
+    init(allows: @escaping @Sendable (URL) -> Bool) { self.allows = allows }
+
+    func urlSession(
+        _ session: URLSession, task: URLSessionTask, willPerformHTTPRedirection response: HTTPURLResponse, newRequest request: URLRequest
+    ) async -> URLRequest? {
+        guard let url = request.url, allows(url) else { return nil }
+        return request
+    }
 }
 
 /// API keys in the Keychain (generic passwords, one per provider). The CLI and MCP server read

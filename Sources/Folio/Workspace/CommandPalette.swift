@@ -344,6 +344,7 @@ struct CommandPalette: View {
             ("Folder rules", .automations, "watch downloads automate new rule"),
             ("Connect Claude Code and other agents", .agents, "mcp ai cursor codex"),
             ("Install the folio command", .agents, "terminal cli command line"),
+            ("Turn on generative AI", .generative, "cloud api key fal replicate elevenlabs opt in"),
             ("Update automatically", .about, "updates auto install"),
         ]
         return panes

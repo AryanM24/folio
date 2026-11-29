@@ -35,7 +35,9 @@ struct MCPTests {
                 "folio_make_pdf", "folio_sheet", "folio_find", "folio_pdf_form", "folio_docx_fill", "folio_diff",
                 "folio_video_probe", "folio_video_analyze", "folio_video_project", "folio_video_edit", "folio_video_preview",
                 "folio_video_render", "folio_video_history", "folio_video_inspect_color", "folio_video_export",
-                "folio_video_exports", "folio_video_capture_frame", "folio_video_inspect_media", "folio_batch", "folio_script",
+                "folio_video_exports", "folio_video_capture_frame", "folio_video_inspect_media", "folio_video_list_models",
+                "folio_video_generate_image", "folio_video_generate_video", "folio_video_generate_audio", "folio_video_upscale_media",
+                "folio_video_interpolate_frames", "folio_video_ai_transition", "folio_video_ai_edit", "folio_batch", "folio_script",
             ])
         for tool in tools {
             #expect(tool["inputSchema"]?["type"] == "object")
