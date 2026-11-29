@@ -4,6 +4,17 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 
 ## [Unreleased]
 
+### Added
+- **A LaTeX editor.** Open or create `.tex` files (*New › LaTeX*, ⌘K) and write with the compiled PDF beside the source:
+  - it recompiles when you pause typing, with the TeX on your Mac (MacTeX or BasicTeX through latexmk), or Tectonic, which Folio sets up in one click after asking;
+  - SyncTeX both ways: double-click the PDF to jump to the source, ⇧⌘J to find the caret's line in the PDF;
+  - errors and warnings appear at their lines in plain English, with one-click fixes for the common ones (a missing package, a misspelled command, a broken reference, an unclosed environment);
+  - autocomplete for commands, environments, `\ref` labels and `\cite` keys from your `.bib` files, with snippets you Tab through;
+  - an outline, the project's files (`\input` and `\include`), folding of sections and environments, `\begin`/`\end` matching and spell check that skips commands and math;
+  - a preview of the math under the pointer before the compile finishes, a visual equation editor with a symbol palette, a table builder, and equations read from a screenshot on your Mac;
+  - templates for articles, reports, theses, Beamer slides, letters, CVs and homework, a word count that skips commands, and every earlier version in *File › Revert To*.
+- `folio_latex` and `folio latex`: agents compile a document and get its errors and warnings back as data with lines and fixes, or check references and environments without compiling. It's available in `folio_batch` and `folio_script` too.
+
 ## [0.2.4] - 2026-11-29
 
 ### Added
