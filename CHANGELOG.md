@@ -4,6 +4,8 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 
 ## [Unreleased]
 
+## [0.2.6] - 2026-11-29
+
 ### Added
 - **Works with Space** (spacefs.com, a cloud drive that mounts as a folder). Mounted drives appear in a sidebar section and in ⌘K ("Go to <drive>"), and Settings › General shows whether Space is detected, who is signed in and the mounted drives. *Space Versions…* in a file's menu lists its versions from `space history`, with Preview, Save a Copy and Restore This Version. Because a Space mount streams what an app reads, Folio makes thumbnails there only for files that stay on screen, with a small budget per folder, previews a file only after the selection settles, and watches Space folders by polling file metadata. Everything stays out of the way when Space isn't installed.
 - **More agent apps in `folio connect` and Settings › Agents:** VS Code (`servers` in its user `mcp.json`), Windsurf, Zed, Gemini CLI and opencode, next to Claude Code, Claude Desktop, Cursor and Codex. Zed settings with comments are never rewritten; Folio shows the snippet to paste instead.
@@ -219,7 +221,8 @@ If you have 0.2.0, download 0.2.1 by hand once; after that Folio updates itself.
 ### Removed
 - The earlier browser-based editor. Folio is now a Mac app.
 
-[Unreleased]: https://github.com/AryanM24/folio/compare/v0.2.5...HEAD
+[Unreleased]: https://github.com/AryanM24/folio/compare/v0.2.6...HEAD
+[0.2.6]: https://github.com/AryanM24/folio/compare/v0.2.5...v0.2.6
 [0.2.5]: https://github.com/AryanM24/folio/compare/v0.2.4...v0.2.5
 [0.2.4]: https://github.com/AryanM24/folio/compare/v0.2.3...v0.2.4
 [0.2.3]: https://github.com/AryanM24/folio/compare/v0.2.2...v0.2.3
