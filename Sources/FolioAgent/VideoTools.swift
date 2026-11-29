@@ -6,7 +6,7 @@ import Foundation
 /// The video editor's MCP tools: thin wrappers that check paths and turn `VideoAgent`'s JSON
 /// into tool output. The workflow is documented in docs/AGENTS.md › Video editing.
 public nonisolated enum VideoTools {
-    public static let all: [MCPTool] = [probe, analyze, project, edit, preview, render, history]
+    public static let all: [MCPTool] = [probe, analyze, project, edit, preview, render, history] + VideoExportTools.all
 
     // MARK: Plumbing
 
@@ -236,7 +236,7 @@ public nonisolated enum VideoTools {
         definition: MCPTools.definition(
             "folio_video_render", title: "Render the edit",
             description:
-                "Render a .folio-video project to a movie, after computing any analysis it needs (voice isolation, EQ, reverse, stabilisation). Never replaces a file; output defaults to next to the project. Long renders report progress and stop cleanly when cancelled, leaving no file. preset: youtube_4k, youtube_1080p, vertical, square, portrait, x, prores_master, audio_only, gif; or codec hevc|h264|prores_422|prores_4444 with height. quality draft|standard|high|master or 0-1. dynamic_range sdr (default), hdr_hlg or hdr_pq (10-bit HEVC; Apple Log keeps its highlights). captions burn_in|soft|sidecar|none. loudness_lufs (e.g. -14) normalises the mix for this render only. range [start_s, end_s] renders part. Returns the output's probe.",
+                "Render a .folio-video project to a movie, after computing any analysis it needs (voice isolation, EQ, reverse, stabilisation). Never replaces a file; output defaults to next to the project. Long renders report progress and stop cleanly when cancelled, leaving no file. preset: youtube_4k, youtube_1080p, vertical, square, portrait, x, prores_master, audio_only, gif; or codec hevc|h264|prores_422|prores_4444 with height. quality draft|standard|high|master or 0-1. dynamic_range sdr (default), hdr_hlg or hdr_pq (10-bit HEVC, or ProRes with codec prores_422/prores_4444; Apple Log keeps its highlights). resolution 720p|1080p|2k|4k|match. captions burn_in|soft|sidecar|none. loudness_lufs (e.g. -14) normalises the mix for this render only. range [start_s, end_s] renders part. Returns the output's probe.",
             input: schema(
                 [
                     "project": ["type": "string"], "output": ["type": "string"],
@@ -246,8 +246,12 @@ public nonisolated enum VideoTools {
                             "youtube_4k", "youtube_1080p", "vertical", "square", "portrait", "x", "prores_master", "audio_only", "gif",
                         ],
                     ],
-                    "codec": ["type": "string", "enum": ["hevc", "h264", "prores_422", "prores_4444"]],
+                    "codec": ["type": "string", "enum": ["hevc", "h265", "h264", "prores_422", "prores_4444"]],
                     "height": ["type": "integer"], "quality": ["description": "draft|standard|high|master or 0-1"],
+                    "resolution": [
+                        "type": "string", "enum": ["720p", "1080p", "2k", "4k", "match"],
+                        "description": "Frame size by short edge (2k is 1440p); may scale up. Not with preset or height.",
+                    ],
                     "fps": ["type": "number"],
                     "dynamic_range": ["type": "string", "enum": ["sdr", "hdr_hlg", "hdr_pq"], "default": "sdr"],
                     "captions": ["type": "string", "enum": ["burn_in", "soft", "sidecar", "none"]],

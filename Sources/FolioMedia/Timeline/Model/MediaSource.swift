@@ -27,6 +27,9 @@ nonisolated struct MediaSource: Codable, Equatable, Sendable, Identifiable {
     var hasAudio = false
     /// Footage shot in a log profile, and how to convert it. `nil` for ordinary video.
     var log: LogInput?
+    /// Set in a project package: where the copy sits relative to the folder holding the
+    /// project file. It wins over `path` when the file is there, so the package can move.
+    var relativePath: String?
 
     var url: URL { URL(filePath: path) }
 

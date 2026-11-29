@@ -244,7 +244,7 @@ public nonisolated enum VideoAgent {
         guard let data = FileManager.default.contents(atPath: url.path(percentEncoded: false)) else {
             throw FolioError("No project at \(url.path(percentEncoded: false)). Create one with folio_video_project.")
         }
-        return try ProjectFile.decode(data)
+        return try ProjectFile.decode(data).rebased(onto: url.deletingLastPathComponent())
     }
 
     /// Written to a temporary file and moved into place, so a failed write never leaves half a project.
@@ -263,38 +263,20 @@ public nonisolated enum VideoAgent {
         options.analysis = CachedAnalysis()
         let render = try await TimelineBuilder.build(p, options: options)
         let movie = TimelineMovie(render, project: p)
-        let columns = Int(Double(times.count).squareRoot().rounded(.up))
-        let rows = (times.count + columns - 1) / columns
-        let side = Double(min(max(maxDimension, 64), 1536))
-        let aspect = render.renderSize.width / max(1, render.renderSize.height)
-        let tileW = (aspect >= 1 ? side : side * aspect) / Double(columns)
-        let tileH = tileW / aspect
-        let width = Int(tileW * Double(columns)), height = Int(tileH * Double(rows))
-        guard
-            let context = CGContext(
-                data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpace(name: CGColorSpace.sRGB)!,
-                bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)
-        else { throw FolioError("Couldn't draw the preview.") }
-        context.interpolationQuality = .high
         let end = render.duration.seconds
-        for (i, t) in times.enumerated() {
+        var frames: [CGImage] = []
+        for t in times {
             let at = min(max(0, t), max(0, end - p.frameDuration.seconds))
-            let frame = try await TimelineExport.still(movie, at: Time(seconds: at).cmTime)
-            let x = Double(i % columns) * tileW, y = Double(rows - 1 - i / columns) * tileH
-            context.draw(frame, in: CGRect(x: x, y: y, width: tileW, height: tileH))
+            frames.append(try await TimelineExport.still(movie, at: Time(seconds: at).cmTime))
         }
-        guard let image = context.makeImage() else { throw FolioError("Couldn't draw the preview.") }
-        let data = NSMutableData()
-        guard let destination = CGImageDestinationCreateWithData(data, UTType.png.identifier as CFString, 1, nil) else {
-            throw FolioError("Couldn't encode the preview.")
-        }
-        CGImageDestinationAddImage(destination, image, nil)
-        guard CGImageDestinationFinalize(destination) else { throw FolioError("Couldn't encode the preview.") }
+        let sheet = try ContactSheet.make(
+            frames: frames, aspect: render.renderSize.width / max(1, render.renderSize.height), maxDimension: maxDimension)
         var info: [String: Any] = [
-            "project": project.path(percentEncoded: false), "times_s": times, "width": width, "height": height, "columns": columns,
+            "project": project.path(percentEncoded: false), "times_s": times, "width": sheet.width, "height": sheet.height,
+            "columns": sheet.columns,
         ]
         if !render.pending.isEmpty { info["pending_analysis"] = pendingNames(render.pending) }
-        return (data as Data, try encode(info))
+        return (sheet.png, try encode(info))
     }
 
     static func pendingNames(_ pending: Set<PendingAnalysis>) -> [String] {

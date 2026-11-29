@@ -289,7 +289,7 @@ public nonisolated enum CLI {
         Command(
             name: "video", summary: "Probe, analyse, edit, preview and render video projects",
             help: """
-                Usage: folio video <probe|analyze|project|edit|preview|render|history> [ARGS.json | -] [--args JSON] [--out FILE.png] [--json]
+                Usage: folio video <probe|analyze|project|edit|preview|render|export|exports|capture_frame|inspect_media|history> [ARGS.json | -] [--args JSON] [--out FILE.png] [--json]
 
                 Runs the matching folio_video_* MCP tool with ARGS, a JSON object read from a file,
                 from stdin (-) or from --args. The arguments and results are the same as the tool's;
@@ -301,12 +301,15 @@ public nonisolated enum CLI {
                   folio video edit ops.json
                   folio video preview --args '{"project":"cut.folio-video","times_s":[5,60,300]}' --out sheet.png
                   folio video render --args '{"project":"cut.folio-video","preset":"youtube_4k","loudness_lufs":-14}'
+                  folio video export --args '{"project":"cut.folio-video","mode":"fcpxml","version":"1.13"}'
+                  folio video capture_frame --args '{"project":"cut.folio-video","time_s":12,"format":"heic"}'
                 """,
             values: ["args", "out"],
             flags: ["json"]
         ) { inv in
             guard let name = inv.positionals.first, let tool = VideoTools.all.first(where: { $0.name == "folio_video_" + name }) else {
-                throw UsageError("Say what to do: probe, analyze, project, edit, preview or render.")
+                throw UsageError(
+                    "Say what to do: probe, analyze, project, edit, preview, render, export, exports, capture_frame or inspect_media.")
             }
             var raw = inv.value("args").map { Data($0.utf8) }
             if raw == nil, inv.positionals.count > 1 {
@@ -314,9 +317,11 @@ public nonisolated enum CLI {
                 raw = source == "-" ? FileHandle.standardInput.readDataToEndOfFile() : FileManager.default.contents(atPath: source)
                 guard raw != nil else { throw UsageError("Couldn't read \(source).") }
             }
-            guard let raw, case .object(let values)? = try? JSONDecoder().decode(JSONValue.self, from: raw) else {
+            guard let raw, case .object(var values)? = try? JSONDecoder().decode(JSONValue.self, from: raw) else {
                 throw UsageError("Give the arguments as a JSON object: a file, - for stdin, or --args.")
             }
+            // A queued export can't outlive this process, so the CLI waits for it.
+            if name == "export", values["wait"] == nil { values["wait"] = true }
             let output = try await tool.call(Arguments(values), context(progress: !inv.has("json")))
             if let png = output.image, let out = inv.value("out") {
                 let url = try ToolContext(policy: .standard()).policy.check(out, .write)

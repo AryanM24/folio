@@ -43,6 +43,9 @@ public struct TimelineEditorView: View {
         .sheet(isPresented: Binding(get: { editor.showsSettings }, set: { editor.showsSettings = $0 })) {
             ProjectSettingsSheet(editor: editor)
         }
+        .sheet(isPresented: Binding(get: { editor.showsExportQueue }, set: { editor.showsExportQueue = $0 })) {
+            ExportQueueView(editor: editor)
+        }
         .dropDestination(for: URL.self) { urls, _ in
             Task { await editor.importMedia(urls) }
             return true
@@ -188,6 +191,17 @@ struct EditorStatusBar: View {
                     .foregroundStyle(Hero.muted)
                     .accessibilityLabel("Cancel \(activity.title)")
                 }
+            }
+            if let running = editor.exportJobs.first(where: { !$0.status.isFinished }) {
+                let waiting = editor.exportJobs.filter { !$0.status.isFinished }.count
+                Button {
+                    editor.showsExportQueue = true
+                } label: {
+                    HeroChip(
+                        "Exporting \(Int(running.progress * 100)) %" + (waiting > 1 ? " · \(waiting - 1) queued" : ""), tone: .accent)
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Show the export queue")
             }
             if let saved = editor.lastExport {
                 Button("Exported “\(saved.lastPathComponent)” · Show in Finder") {

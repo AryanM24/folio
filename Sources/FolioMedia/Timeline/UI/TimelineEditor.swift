@@ -45,7 +45,9 @@ final class TimelineEditor {
     let store: ProjectStore
     let player = AVPlayer()
     /// The project file, once saved: where save panels start.
-    var fileURL: URL?
+    var fileURL: URL? {
+        didSet { if let folder = fileURL?.deletingLastPathComponent() { store.rebase(onto: folder) } }
+    }
     private(set) var playhead = Time.zero
     private(set) var isPlaying = false
     var selection: Set<ClipID> = []
@@ -59,8 +61,10 @@ final class TimelineEditor {
     var showsSettings = false
     /// A stretch of the timeline picked on the ruler (shift-drag), for range markers and, later, an agent chat.
     var rangeSelection: TimeRange?
-    /// The export in progress, shown in the export sheet.
-    var exporting: ExportProgress?
+    /// Exports run one at a time through this queue; `exportJobs` mirrors it for the views.
+    @ObservationIgnored let exportQueue = ExportQueue()
+    var exportJobs: [ExportQueue.Job] = []
+    var showsExportQueue = false
     /// The last file exported, for the status bar link.
     var lastExport: URL?
     private(set) var activities: [EditorActivity] = []
@@ -81,6 +85,7 @@ final class TimelineEditor {
 
     /// The timeline’s visible width, for Zoom to Fit.
     @ObservationIgnored var visibleWidth: CGFloat = 900
+    @ObservationIgnored private var exportObserver: UUID?
     @ObservationIgnored private var rebuildTask: Task<Void, Never>?
     @ObservationIgnored private var timeObserver: Any?
     @ObservationIgnored private var loadedPreviews: Set<SourceID> = []
@@ -92,6 +97,9 @@ final class TimelineEditor {
             MainActor.assumeIsolated { self?.playerMoved(to: time) }
         }
         observeProject()
+        exportObserver = exportQueue.observe { [weak self] in
+            Task { @MainActor in self?.exportQueueChanged() }
+        }
     }
 
     var project: Project { store.project }

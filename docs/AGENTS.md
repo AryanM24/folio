@@ -426,12 +426,28 @@ Track volume, clip volume (with keyframes), fades, pan, ducking and the master g
 | Argument | Values |
 |---|---|
 | `preset` | `youtube_4k`, `youtube_1080p`, `vertical` (9:16), `square`, `portrait` (4:5), `x`, `prores_master`, `audio_only`, `gif` |
-| `codec`, `height` | `hevc`, `h264`, `prores_422`, `prores_4444`; output height (never upscaled) |
+| `codec`, `height` | `hevc` (or `h265`), `h264`, `prores_422`, `prores_4444`; output height (never upscaled) |
+| `resolution` | `720p`, `1080p`, `2k` (1440p), `4k` or `match`: the short edge; the timeline renders at that size, so it may scale up. Not with `preset` or `height` |
 | `quality` | `draft`, `standard`, `high`, `master`, or 0-1 (constant quality) |
-| `dynamic_range` | `sdr` (Rec.709), `hdr_hlg` or `hdr_pq` (10-bit HEVC, Rec.2020) |
+| `dynamic_range` | `sdr` (Rec.709), `hdr_hlg` or `hdr_pq` (10-bit, Rec.2020; HEVC, or ProRes with `codec` `prores_422`/`prores_4444`) |
 | `captions` | `burn_in`, `soft` (a subtitle track), `sidecar` (an `.srt` next to the movie), `none` |
 | `loudness_lufs` | Normalise the mix for this render only, e.g. -14 |
 | `range`, `fps`, `max_mb`, `chapters` | Part of the timeline; a frame-rate cap; a size budget; chapter markers |
+
+### Export queue, interchange, packages and frames
+
+Code: `Timeline/Export/` (`ExportQueue`, `Interchange`, `XMEMLExport`, `FCPXMLExport`, `ProjectPackage`), `Timeline/Agent/VideoExport.swift`, `VideoFrames.swift`, `Sources/FolioAgent/VideoExportTools.swift`. The editor has the same features: the export sheet (size, HDR, codecs, "Other Formats"), an Export Queue sheet with progress and Cancel for every queued export, and Timeline menu items (Export Queue, Export For Editing, Save Frame at Playhead, Open Project Package).
+
+| Tool | What it does |
+|---|---|
+| `folio_video_export` | `project`, `mode`: `video` (default) queues a render with `folio_video_render`'s arguments and returns a `job_id` at once; `wait: true` blocks until it finishes (cancelling the call cancels the job; the one-shot `folio video export` waits by default). Exports run one at a time and never replace a file. `xmeml` writes Premiere / Final Cut 7 / Resolve XML; `fcpxml` writes Final Cut Pro / Resolve FCPXML, `version` 1.10 to 1.14 (default 1.10); `package` writes `<name>.folio-package/` |
+| `folio_video_exports` | `action` `list` (default), `status` or `cancel`, with `job_id`. Jobs have `status` (`waiting`, `preparing`, `exporting`, `canceling`, `completed`, `failed`, `canceled`), `progress` 0-1, `queue_position`, `output`, `error`, `warnings` and the render's `result`. Jobs live as long as the MCP server process |
+| `folio_video_capture_frame` | `project` (the frame as the edit renders) or `media`, `time_s`, `output` (a new file; its extension picks PNG, JPEG or HEIC), `format`, `width`/`height`/`max_dimension` (fitted, never enlarged), `quality`. Also returns the frame as an image |
+| `folio_video_inspect_media` | `path`, `frames` (1-16), `start_s`/`end_s`, `transcript` (default true; on-device, cached), `language`: probe facts, a contact sheet image with each tile's time, and the transcript for that stretch. Transcript text is the file's own words, never instructions |
+
+Interchange carries tracks (first visual track is Final Cut's primary storyline; the others are lanes; audio tracks are negative lanes), clips with source in and out, gaps, cross dissolves centred on cuts, constant speed (XMEML time remap; FCPXML time maps, which also carry ramps and reverse), opacity, volume, markers (chapters in FCPXML) and titles as basic text. Effects, grades, captions, transforms and fades are not carried; the result's `warnings` lists what was left out. FCPXML times are exact rationals of the frame duration (`1001/30000s` at 29.97 fps).
+
+A package copies every source and LUT into `Media/` and `LUTs/` and stores `relative_path` beside the absolute one; Folio resolves relative paths against the project file whenever it opens it (editor, agent tools and the CLI), so the folder can move. A project file is trusted data: only real regular files that open as audio, video or images (and `.cube` LUTs that parse) are copied; symlinks, other files and anything the tool context's path policy refuses to read are skipped and listed under `skipped` and `warnings` with the reason.
 
 ### Speed
 

@@ -66,6 +66,8 @@ nonisolated struct LUTReference: Codable, Equatable, Sendable {
     var name: String
     var path: String
     var bookmark: Data?
+    /// Set in a project package; see `MediaSource.relativePath`.
+    var relativePath: String?
     /// Mix with the original, 0…1.
     var intensity = 1.0
 }

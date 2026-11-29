@@ -34,7 +34,8 @@ struct MCPTests {
                 "folio_inspect", "folio_convert", "folio_run", "folio_extract", "folio_preview", "folio_formats", "folio_rename",
                 "folio_make_pdf", "folio_sheet", "folio_find", "folio_pdf_form", "folio_docx_fill", "folio_diff",
                 "folio_video_probe", "folio_video_analyze", "folio_video_project", "folio_video_edit", "folio_video_preview",
-                "folio_video_render", "folio_video_history", "folio_batch", "folio_script",
+                "folio_video_render", "folio_video_history", "folio_video_export", "folio_video_exports",
+                "folio_video_capture_frame", "folio_video_inspect_media", "folio_batch", "folio_script",
             ])
         for tool in tools {
             #expect(tool["inputSchema"]?["type"] == "object")
@@ -152,5 +153,23 @@ struct MCPTests {
         let result = MCPServer.result(output, tool: "folio_formats")
         #expect(result["structuredContent"] == output.structured)
         #expect(result["content"]?.array?.first?["text"]?.string?.contains(output.structured.encoded) == true)
+    }
+}
+
+@Suite("Video export tools")
+struct VideoExportToolTests {
+    @Test("exports lists nothing at first, rejects unknown jobs, and capture_frame needs a source")
+    func basics() async throws {
+        let folder = try makeTempFolder()
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let context = ToolContext(policy: PathPolicy(roots: [folder]))
+        let list = try await VideoExportTools.exports.call(Arguments([:]), context)
+        #expect(!list.isError && list.structured["jobs"]?.array != nil)
+        let missing = try await VideoExportTools.exports.call(Arguments(["action": "cancel", "job_id": "exp-nope"]), context)
+        #expect(missing.isError)
+        let frame = try await VideoExportTools.captureFrame.call(Arguments([:]), context)
+        #expect(frame.isError)
+        let denied = try await VideoExportTools.inspectMedia.call(Arguments(["path": "/etc/hosts"]), context)
+        #expect(denied.isError)
     }
 }
