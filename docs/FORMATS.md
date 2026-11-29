@@ -1,6 +1,6 @@
 # Formats
 
-Every conversion Folio 0.2.0 does: 111 source formats and 1047 pairs. This page is generated from `folio formats --json` by `scripts/site-data.sh`, so don't edit it by hand.
+Every conversion Folio 0.2.0 does: 111 source formats and 1059 pairs. This page is generated from `folio formats --json` by `scripts/site-data.sh`, so don't edit it by hand.
 
 - **Bold**: can be lossless. Pick the Lossless quality and Folio checks the result.
 - Plain: visually lossless or smaller with some loss, depending on the quality.

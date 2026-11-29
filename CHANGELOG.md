@@ -4,7 +4,7 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 
 ## [Unreleased]
 
-## [0.2.0] - 2026-11-28
+## [0.2.0] - 2026-11-29
 
 0.2.0 adds a video editor, a layered image editor, more PDF tools, conversions for 108 source formats, folder automation and on-device AI. Work that was planned as 0.3 ships here too, so there is no separate 0.3.
 
@@ -18,6 +18,7 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 - Export: nine delivery presets (YouTube, Reels/TikTok/Shorts, Instagram, X, GIF, audio only, ProRes master) or custom settings. You can also compress to a file size and add chapters.
 - Recording: record a voice-over, the screen (with a pointer log and optional zoom on clicks) or the camera straight onto the timeline. Takes are saved in `~/Movies/Folio Recordings/`.
 - **Edit in Timeline** (⌥⌘E) opens the movie in front as a project.
+- Recording lets you pick the camera and microphone and record part of the screen. A take whose window closed is added the next time its project opens.
 
 ### Image editor
 - Canvas: a Metal canvas that zooms around the pointer, shows a pixel grid past 800 % and uses EDR on screens that support it.
@@ -28,6 +29,7 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 - Retouch: clone, heal, spot heal, remove, blur, pixelate, redact, red-eye and upscale 2×. Auto-redact covers faces, text and barcodes. A redaction is always an opaque fill, and Folio keeps no edit history behind it.
 - Files and export: `.folioimage` packages, camera RAW, SVG, and animated GIF, APNG, HEICS and WebP. Edits apply to every frame. Layered PSD export. HDR gain maps and PQ/HLG are kept on save.
 - The export popover has a target file size and a batch option. New agent tools: `image.export` and `image.applyPreset`.
+- Tablet pressure for the brush, a non-destructive eraser on pixel layers, RAW develop sliders and a Keep HDR switch. Crop can grow the canvas, layers follow a perspective correction, and an edited SVG can be redrawn at a new size.
 
 ### PDF
 - Passwords: locked PDFs open behind a password prompt. **Protect with Password** and **Remove Password** save verified copies (`pdf.protect`, `pdf.unlock`).
@@ -36,6 +38,7 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 - **Compare with…**: shows word changes and changed pages, and can export a marked-up copy (`pdf.compare`).
 - Scan photos to a searchable PDF with perspective correction (`pdf.scan`). Recognize Text now handles sideways and upside-down pages.
 - `.ai` files open in the PDF editor.
+- Remove Password keeps the table of contents and asks for the owner password when needed. Compare lines up inserted and removed pages.
 
 ### Formats
 - `FolioConvert`, a shared conversion engine, has three qualities: lossless, balanced and small.
@@ -54,8 +57,8 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 - Data:
   - Legacy `.xls`, SQLite, JSON Lines, iCalendar, vCard, GPX, KML and GeoJSON as tables.
   - plist, XML, TOML and JSON5 to and from JSON.
-- Fonts: TTF, OTF, TTC, WOFF and WOFF2.
-- Archives: zip, tar (gz, bz2, xz), 7z, ISO and cpio, with RAR and XAR read only.
+- Fonts: TTF, OTF, TTC, WOFF and WOFF2, with a font window that previews and installs them.
+- Archives: zip, tar (gz, bz2, xz), 7z, ISO, cpio and XAR, with RAR read only.
   - The Archive window lists, previews, drags out and extracts entries.
   - The Preview window shows anything Quick Look can, plus 3D models.
 - 13 new syntax grammars: LaTeX, Dockerfile, Makefile, Lua, R, Dart, Scala, Perl, Objective-C, GraphQL, Protobuf, HCL and diff.
@@ -71,7 +74,8 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 - Watched folders with rules. When a new file matches a rule (kind, extension, name, size, age, tag), Folio runs a tool, moves it, tags it or puts it in the Trash.
   - Each run can be undone from the Automations view.
   - Rules run while Folio or its menu-bar shelf is open.
-- Auto-optimize for copied images and new screenshots in the menu-bar shelf, off by default.
+- Auto-optimize for copied images and new screenshots in the menu-bar shelf and Settings, off by default, with an optional ⌃⌥⌘O hotkey.
+- Rule actions can set each tool's options, and rule edits are on Edit › Undo.
 - `media.merge` joins videos or sounds, losslessly when the formats match.
 
 ### On-device AI
@@ -98,6 +102,13 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 - Exports no longer crash or fail with "This Mac can't encode" when the hardware encoder is busy. Folio drops the settings the software encoder refuses.
 - A media pump that finished before its wait was registered no longer hangs a conversion. A failed media writer can't hang one either.
 - HTML import no longer doubles list markers on macOS 26, and Markdown export escapes `<`.
+- Copying AAC out of MKV and WebM is exact on macOS 26, which added priming packets of its own. Lossless checks now compare the samples the file stores.
+- Reading XAR and `.pkg` archives no longer corrupts every file after the first.
+- MKV and WebM keep their pixel aspect ratio, trim Opus padding and handle reordering anywhere in the file; Vorbis to MP4 keeps the video as is.
+- AAC encodes at low sample rates, adding subtitles keeps a movie's own subtitle and chapter tracks, and burned-in captions respect rotation.
+- EPUB export keeps images and EPUB import applies the book's own stylesheets. Translation keeps bold and italic. xls formulas, VTIMEZONE rules and plist key order come through.
+- Upscale falls back to the standard method when the super-resolution scaler fails, and Hard Mix is exact at the threshold.
+- A cancelled or failed conversion can no longer crash in the media reader.
 
 ### Security
 - The MCP server only reads and writes inside allowed folders, resolved with realpath and compared by path component. It always refuses `~/Library`, `~/.ssh` and other sensitive locations.
@@ -110,7 +121,11 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
   - The Archive window's temporary copies can no longer escape their scratch folder.
 - XML parsing refuses external entities.
 - SQLite files open read-only and immutable.
-- Spreadsheets made from scans can't contain live formulas. Folio defuses cells starting with `=`, `+`, `-` or `@`.
+- Spreadsheets made from scans can't contain live formulas. Folio defuses cells starting with `=`, `+`, `-` or `@`. CSV converted from contacts, calendars, databases and other untrusted sources is defused the same way.
+- Redaction checks fail closed: a missing page or leftover matched text refuses the save.
+- Stylesheets in EPUBs and HTML can't break out into markup or load anything remote.
+- Crafted MKV files can't overflow the aspect-ratio maths or use up memory with floods of empty frames or tracks.
+- Agents can't read `~/.netrc`, `~/.git-credentials`, `~/.npmrc`, `~/.pypirc` or shell history.
 
 ## [0.1.0] - 2026-11-26
 
