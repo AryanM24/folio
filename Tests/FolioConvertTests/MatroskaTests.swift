@@ -44,7 +44,7 @@ struct MatroskaTests {
         let mkv = dir.appending(path: "clip.mkv")
         try EBMLWriter.mkv(source).write(to: mkv)
         let out = dir.appending(path: "clip.mp4")
-        _ = try Remux.run(mkv, to: out, type: .mp4, keep: [.audio], strict: false, cancel: .init(), progress: { _ in })
+        _ = try Remux.run(mkv, to: out, type: .mp4, keep: [.audio], strict: true, cancel: .init(), progress: { _ in })
         // The sizes the file stores, from its sample table: a playback reader adds a preroll packet on macOS 26.
         let track = try await AVURLAsset(url: out).loadTracks(withMediaType: .audio)[0]
         let cursor = try #require(track.makeSampleCursorAtFirstSampleInDecodeOrder())

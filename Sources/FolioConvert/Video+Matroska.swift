@@ -30,7 +30,8 @@ nonisolated enum MatroskaConverter: FamilyConverter {
     /// A straight copy into the target container: lossless, or balanced without a size budget or a downscale.
     static func copies(_ job: Job, longestSide: Int?) -> Bool {
         let downscale = job.maxDimension.map { limit in (longestSide ?? 0) > limit } ?? false
-        return VideoConverter.containers.contains(job.target)
+        // m4a too: copying the AAC packets beats exporting a temporary MOV, which on macOS 26 gains priming packets.
+        return (VideoConverter.containers.contains(job.target) || job.target == .m4a)
             && (job.quality == .lossless || (job.quality == .balanced && job.maxBytes == nil && !downscale))
     }
 
@@ -69,12 +70,14 @@ nonisolated enum MatroskaConverter: FamilyConverter {
 
     /// Copies the frames straight into the target container, then hashes them back out of it.
     static func remux(_ job: Job) async throws -> Outcome {
+        let sound = job.target == .m4a
         try VideoConverter.preflight(job, bytes: Engine.fileSize(job.input))
         let cancel = Cancel()
         let copied = try await withTaskCancellationHandler {
             try await offPool {
                 let copied = try Remux.run(
-                    job.input, to: job.output, type: VideoConverter.fileType(job.target), keep: [.video, .audio], strict: true,
+                    job.input, to: job.output, type: VideoConverter.fileType(job.target), keep: sound ? [.audio] : [.video, .audio],
+                    strict: true,
                     cancel: cancel, progress: { job.progress($0 * 0.9) })
                 return (copied, try Remux.digests(job.output))
             }
@@ -82,9 +85,11 @@ nonisolated enum MatroskaConverter: FamilyConverter {
             cancel.set()
         }
         let verification = Remux.compare(copied.0.digests, copied.1)
+        let details =
+            try await sound ? AudioConverter.inspect(job.output, format: .m4a) : VideoConverter.inspect(job.output, format: job.target)
         return Outcome(
-            fidelity: .lossless, method: "remux", details: try await VideoConverter.inspect(job.output, format: job.target),
-            dropped: copied.0.dropped, warnings: copied.0.warnings, verification: verification)
+            fidelity: .lossless, method: sound ? "extract" : "remux", details: details,
+            dropped: (sound ? ["video"] : []) + copied.0.dropped, warnings: copied.0.warnings, verification: verification)
     }
 
     /// Demux into a temporary MOV (it holds every codec AVFoundation knows), then let VideoConverter finish.
@@ -246,7 +251,7 @@ nonisolated enum Remux {
                 input.mediaTimeScale = ticks
             }
             writer.add(input)
-            let lane = Lane(track: track, input: input, format: format, media: media, exact: strict)
+            let lane = Lane(track: track, input: input, format: format, media: media, exact: strict || !keep.contains(.video))
             lanes[track.number] = lane
             order.append(lane)
         }
@@ -380,7 +385,7 @@ nonisolated enum Remux {
             delay = opus ? Self.samples(Int64(clamping: track.codecDelay), rate) : 0
             // AAC starts with encoder priming, which Matroska rarely records. Unmarked, the macOS 26 writer
             // stores ~2112 samples of priming packets of its own in front, so the copy isn't exact.
-            // Only for exact copies: the temporary MOV route checks durations, and marking priming trims ~44 ms.
+            // Only for exact copies and sound-only output: re-encodes check durations, and marking priming trims ~44 ms.
             let aac = exact && asbd?.mFormatID == kAudioFormatMPEG4AAC
             trim = aac ? (track.codecDelay > 0 ? Self.samples(Int64(clamping: track.codecDelay), rate) : 2112) : delay
         }
