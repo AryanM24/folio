@@ -137,7 +137,9 @@ import Testing
         #expect(PDFDocument(data: data)?.pageCount == 3)
     }
 
-    @Test func largeDocumentOpensQuickly() throws {
+    // A speed target for real Macs; CI's virtual Macs are slower.
+    @Test(.enabled(if: ProcessInfo.processInfo.environment["CI"] == nil))
+    func largeDocumentOpensQuickly() throws {
         let data = try #require(Fixtures.document(pages: 500).dataRepresentation())
         let clock = ContinuousClock()
         let elapsed = clock.measure {

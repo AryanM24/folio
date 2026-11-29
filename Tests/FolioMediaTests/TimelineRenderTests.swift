@@ -575,7 +575,9 @@ private struct FakeAnalysis: RenderAnalysis {
         #expect(render.videoComposition.instructions.count >= 10)
     }
 
-    @Test func threeLayer1080pRendersInRealTime() async throws {
+    // A speed target for real Macs: CI's virtual Macs have no media engine to speak of.
+    @Test(.enabled(if: ProcessInfo.processInfo.environment["CI"] == nil))
+    func threeLayer1080pRendersInRealTime() async throws {
         let folder = try TestMedia.folder()
         let source = try await RenderMedia.source(
             try await TestMedia.video(in: folder, seconds: 2, fps: 30, width: 1920, height: 1080), kind: .video)
