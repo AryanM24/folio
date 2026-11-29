@@ -249,9 +249,16 @@ private struct CodeSettings: View {
 /// The hotkey, then the same auto-optimize card, folder rules and activity as before.
 private struct AutomationSettings: View {
     @Bindable var optimizer = AutoOptimizer.shared
+    @AppStorage(FinderConvert.key) private var finderConvert = true
 
     var body: some View {
         SettingsSection(title: "Shortcut") {
+            SettingsToggle(
+                title: "Convert Finder selection with \(GlobalHotKey.Shortcut.convertSelection.display)",
+                detail: "Opens the Convert panel for the files selected in Finder. macOS asks once to let Folio control Finder.",
+                isOn: $finderConvert
+            )
+            .onChange(of: finderConvert) { FinderConvert.shared.update() }
             SettingsToggle(
                 title: "Optimize the clipboard with \(GlobalHotKey.display)",
                 detail: "Works in any app, whether or not copied images are optimized automatically.", isOn: $optimizer.hotkeyEnabled)

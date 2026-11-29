@@ -130,7 +130,12 @@ final class ToolRunner {
 
     func run(_ tool: FolioTool, inputs: [URL], options: [String: String]) async {
         running = tool
-        defer { running = nil }
+        // Tools can't report progress or be cancelled, so this row is an indeterminate bar.
+        let job = JobCenter.shared.begin(tool.title)
+        defer {
+            running = nil
+            JobCenter.shared.end(job)
+        }
         do {
             let outputs = try await tool.run(inputs, options)
             log.info("\(tool.id, privacy: .public) produced \(outputs.count) file(s)")

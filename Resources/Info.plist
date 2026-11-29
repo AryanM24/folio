@@ -273,6 +273,19 @@
 	<string>Folio transcribes your videos on this Mac to make captions and text-based edits. Audio never leaves your computer.</string>
 	<key>NSMicrophoneUsageDescription</key>
 	<string>Folio records voice-overs for your video projects.</string>
+	<key>NSAppleEventsUsageDescription</key>
+	<string>Folio reads the files selected in Finder when you press ⌃⌥⌘C to convert them.</string>
+	<key>CFBundleURLTypes</key>
+	<array>
+		<dict>
+			<key>CFBundleURLName</key>
+			<string>app.folio.Folio</string>
+			<key>CFBundleURLSchemes</key>
+			<array>
+				<string>folio</string>
+			</array>
+		</dict>
+	</array>
 	<key>NSCameraUsageDescription</key>
 	<string>Folio records camera clips for your video projects.</string>
 	<key>LSMinimumSystemVersion</key>

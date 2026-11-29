@@ -6,5 +6,8 @@
 	     which the sandbox forbids. See SECURITY.md. Hardened runtime stays on. -->
 	<key>com.apple.security.cs.disable-library-validation</key>
 	<false/>
+	<!-- ⌃⌥⌘C asks Finder for its selection over Apple events; hardened runtime blocks that without this. -->
+	<key>com.apple.security.automation.apple-events</key>
+	<true/>
 </dict>
 </plist>

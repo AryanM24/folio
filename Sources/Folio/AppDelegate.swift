@@ -24,6 +24,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         // Smart names in batch rename, only where the on-device model can run.
         if SmartNames.isAvailable { RenameSheet.suggestNames = { try await SmartNames.suggestNames(for: $0) } }
         ShelfController.shared.update()
+        FinderConvert.shared.update()
+        JobCenter.shared.listen()
         Updater.shared.start()
     }
 
@@ -32,9 +34,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         Updater.shared.installIfReady()
     }
 
-    /// Files dropped on the Dock icon (or opened from Finder). Holding ⌥ converts instead.
+    /// `folio://` links, and files dropped on the Dock icon (or opened from Finder). Holding ⌥ converts instead.
     func application(_ application: NSApplication, open urls: [URL]) {
+        urls.filter { $0.scheme?.lowercased() == "folio" }.prefix(5).forEach(FolioLinkHandler.handle)
         let files = urls.filter(\.isFileURL)
+        guard !files.isEmpty else { return }
         switch DockDrop.route(NSEvent.modifierFlags) {
         case .convert: ConvertFlow.present(files)
         case .open: files.forEach(WorkspaceModel.shared.openFile)

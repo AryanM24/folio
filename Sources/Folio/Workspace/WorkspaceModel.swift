@@ -80,6 +80,8 @@ final class WorkspaceModel {
     /// The files in the batch rename sheet, while it's open.
     var renameBatch: RenameBatch?
     var showsPalette = false
+    /// Text for ⌘K to start with (from a `folio://search` link); the palette takes it when it opens.
+    var paletteQuery = ""
     var toast: Toast?
 
     var isEditingText: Bool { renaming != nil || showsPalette || renameBatch != nil }

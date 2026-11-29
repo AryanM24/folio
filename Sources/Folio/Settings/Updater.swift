@@ -74,6 +74,9 @@ final class Updater {
                 return
             }
             state = .downloading(release.version)
+            // URLSession's download gives no progress here, so the row is an indeterminate bar.
+            let job = JobCenter.shared.begin("Downloading Folio \(release.version)")
+            defer { JobCenter.shared.end(job) }
             staged = try await Self.download(release, near: Bundle.main.bundleURL)
             state = .ready(release.version)
             log.info("Folio \(release.version, privacy: .public) is ready to install")

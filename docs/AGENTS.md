@@ -434,6 +434,19 @@ So a 1080p delivery of a 20-minute take, without scene detection, takes about 3.
 
 Memory stays flat however long the timeline is: AVFoundation streams media frame by frame, analyses read scaled-down frames, and nothing is held whole. A render never replaces a file, and a cancelled or failed one leaves none.
 
+## `folio://` links
+
+Other apps (Vorssaint, Shortcuts, Raycast, scripts) can hand files to the running Folio app with `open "folio://…"`. Paths must be absolute, start with `~`, or be `file:` URLs, must exist, and are capped at 100. A link only opens Folio's own UI for you to confirm: nothing runs, overwrites or deletes by itself, and unknown routes are ignored. Code: `Sources/Folio/Automation/FolioLink.swift`.
+
+| Route | Does | Example |
+|---|---|---|
+| `convert` | Opens the Convert panel with the files (and target format `to`) filled in | `open "folio://convert?path=/Users/me/a.png&path=/Users/me/b.png&to=jpeg"` |
+| `open` | Opens one file in Folio's editor | `open "folio://open?path=~/Documents/notes.md"` |
+| `tool` | Starts a tool by id, which asks for its options first | `open "folio://tool?id=pdf.merge&path=/Users/me/a.pdf&path=/Users/me/b.pdf"` |
+| `search` | Opens the workspace with ⌘K showing the query | `open "folio://search?q=invoice"` |
+
+While Folio converts, runs a tool or downloads an update, the menu-bar icon shows a progress ring and the shelf lists the job under Running. Agent tool calls that report progress or run over a second appear there too, as "Agent" jobs without a Cancel button.
+
 ## CLI
 
 Each command calls the same code as its MCP tool, and `--json` prints exactly that tool's `structuredContent`.
