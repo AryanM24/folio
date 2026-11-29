@@ -51,7 +51,7 @@ public nonisolated enum DocumentFamilyConverter: FamilyConverter {
                 notes: "Quality lossless keeps the Markdown source unchanged.")
         case (_, .epub):
             return Target(
-                to: target, fidelity: .contentOnly, losslessAvailable: false, drops: ["page layout", "images"] + lost,
+                to: target, fidelity: .contentOnly, losslessAvailable: false, drops: ["page layout"] + lost,
                 notes: "One chapter per Title or Heading 1.")
         case (_, .md):
             return Target(to: target, fidelity: .contentOnly, losslessAvailable: false, drops: ["page layout", "fonts", "colours"] + lost)

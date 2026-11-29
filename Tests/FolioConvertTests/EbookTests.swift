@@ -108,6 +108,24 @@ struct EbookTests {
         #expect(await convert(locked, to: .txt, into: folder).error?.code == .encrypted)
     }
 
+    @Test("Images are stored in the package and read back")
+    func imagesAreEmbedded() throws {
+        let text = NSMutableAttributedString(string: "Before ")
+        let attachment = NSTextAttachment(fileWrapper: FileWrapper(regularFileWithContents: pixelPNG))
+        attachment.fileWrapper?.preferredFilename = "dot.png"
+        text.append(NSAttributedString(attachment: attachment))
+        text.append(NSAttributedString(string: " after\n"))
+        let data = try EPUB.data(from: text, title: "Pictures")
+        #expect(ZipArchive.read("OEBPS/images/image-1.png", from: data) == pixelPNG)
+        let opf = String(decoding: try #require(ZipArchive.read("OEBPS/content.opf", from: data)), as: UTF8.self)
+        #expect(opf.contains(#"href="images/image-1.png" media-type="image/png""#))
+        let chapter = String(decoding: try #require(ZipArchive.read("OEBPS/chapter-1.xhtml", from: data)), as: UTF8.self)
+        #expect(chapter.contains(#"<img src="images/image-1.png""#) && !chapter.contains("folio-image-"))
+        #expect((try? XMLDocument(xmlString: chapter, options: [])) != nil)
+        let book = try EPUB.read(data)
+        #expect(book.chapters.first?.contains("data:image/png;base64," + pixelPNG.base64EncodedString()) == true)
+    }
+
     @Test("Word → EPUB splits at each Heading 1")
     func chaptersFromHeadings() throws {
         let text = NSMutableAttributedString()
