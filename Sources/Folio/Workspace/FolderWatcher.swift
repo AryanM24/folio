@@ -1,3 +1,4 @@
+import FolioKit
 import Foundation
 
 /// Calls `onChange` (on the main actor, coalesced) when a folder's direct contents change:
@@ -5,13 +6,19 @@ import Foundation
 ///
 /// Uses a kqueue vnode source on the folder itself, which is cheap and needs no
 /// FSEvents stream; changes inside subfolders don't fire, which matches a one-level view.
+/// A folder on a Space drive is also polled every few seconds (see `SpacePoller`), since
+/// kqueue may stay silent on a network or FSKit mount.
 final class FolderWatcher {
+    private var poller: SpacePoller?
     private var source: (any DispatchSourceFileSystemObject)?
     private var pending: DispatchWorkItem?
     private var cancelled = false
 
     init(_ url: URL, onChange: @escaping @MainActor () -> Void) {
         let path = url.path(percentEncoded: false)
+        if SpaceDrives.isOnSpace(url) {
+            poller = SpacePoller(url) { _, _ in onChange() }
+        }
         // Opening ~/Documents or ~/Desktop can block until the person answers macOS's
         // folder-access prompt, so never open on the main thread: the window must draw first.
         DispatchQueue.global(qos: .utility).async { [weak self] in
@@ -45,6 +52,8 @@ final class FolderWatcher {
     func cancel() {
         cancelled = true
         pending?.cancel()
+        poller?.cancel()
+        poller = nil
         source?.cancel()
         source = nil
     }

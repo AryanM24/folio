@@ -58,6 +58,12 @@ struct FileMenu: View {
             }
         }
         Divider()
+        if let file = files.first, items.count == 1, SpaceDrives.isOnSpace(file.url) {
+            let installed = SpaceCLI.executable != nil
+            Button("Space Versions…") { model.spaceVersions = SpaceVersionsTarget(url: file.url) }
+                .disabled(!installed)
+                .help(installed ? "Earlier versions of this file on Space" : "Install the space command-line tool to see versions")
+        }
         Button("Show in Finder") { select { model.showInFinder() } }
         Button("Copy Path") { select { model.copyPath() } }
         Divider()

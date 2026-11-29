@@ -34,6 +34,9 @@ struct WorkspaceWindow: View {
         .sheet(item: $model.renameBatch) { batch in
             RenameSheet(urls: batch.urls) { model.applyRename($0) }
         }
+        .sheet(item: $model.spaceVersions) { target in
+            SpaceVersionsSheet(url: target.url, model: model)
+        }
         .focusedSceneValue(\.workspace, model)
         .onAppear {
             model.openDocumentAction = openDocument

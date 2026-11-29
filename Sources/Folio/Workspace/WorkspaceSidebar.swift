@@ -115,6 +115,22 @@ struct WorkspaceSidebar: View {
                             .padding(.top, 2)
                             .fixedSize(horizontal: false, vertical: true)
                     }
+
+                    if !model.spaceDrives.isEmpty || model.spaceAppURL != nil {
+                        SectionHeader("Space")
+                        ForEach(model.spaceDrives) { drive in
+                            row(drive.name, symbol: "externaldrive.badge.icloud", destination: .folder(drive.url))
+                                .contextMenu {
+                                    Button("Show in Finder") { NSWorkspace.shared.activateFileViewerSelecting([drive.url]) }
+                                }
+                        }
+                        if model.spaceDrives.isEmpty, let app = model.spaceAppURL {
+                            SidebarRow(title: "Mount a drive in Space", symbol: "icloud", count: nil, active: false) {
+                                NSWorkspace.shared.openApplication(at: app, configuration: NSWorkspace.OpenConfiguration())
+                            }
+                            .opacity(0.7)
+                        }
+                    }
                 }
                 .padding(.horizontal, 12)
                 .padding(.top, 8)
@@ -134,6 +150,7 @@ struct WorkspaceSidebar: View {
     private var order: [Destination] {
         if model.destination.isSettings { return SettingsPane.allCases.map { .settings($0) } }
         return [.home, .recent, .favorites, .tools, .folder(model.libraryURL)] + model.locations.map { .folder($0) }
+            + model.spaceDrives.map { .folder($0.url) }
     }
 
     private func step(_ delta: Int) -> KeyPress.Result {

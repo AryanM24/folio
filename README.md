@@ -111,6 +111,10 @@ folio inspect clip.mov
 
 Folio opens to its **workspace**: start a new document, spreadsheet, note or PDF in one click, then pick up recent work across your Mac. Files stay ordinary files in folders you choose (new work goes to *~/Documents/Folio*); favorites are a Finder tag, so the star shows up in Finder too. Search, filter by kind, preview with Space, rename, move, share or trash with Undo, run tools on a selection, and press ⌘K for everything else.
 
+## Works with Space
+
+[Space](https://spacefs.com) mounts a cloud drive as a normal folder, and Folio treats it like one, carefully. Mounted drives show up in the sidebar and in ⌘K, and a file's menu has *Space Versions…* to preview, copy or restore an earlier version (it needs Space's `space` command). Since a Space mount streams whatever an app reads, Folio doesn't read files you didn't open: thumbnails are limited to what's on screen, and folders are watched by listing them, not by reading them. With no Space installed, none of this shows.
+
 ## What it edits
 
 | | |

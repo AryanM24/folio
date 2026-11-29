@@ -42,6 +42,8 @@ final class FolderAutomation {
     @ObservationIgnored private let store: RuleStore
     @ObservationIgnored private let log = Log.make("Automation")
     @ObservationIgnored private var watcher: FSEventsWatcher?
+    /// Space drives may not send FSEvents: their folders are polled for new files too.
+    @ObservationIgnored private var pollers: [SpacePoller] = []
     @ObservationIgnored private var started = false
     /// "rule id|file number": each rule handles a file once per session, which also stops
     /// two rules from moving a file back and forth forever.
@@ -120,6 +122,10 @@ final class FolderAutomation {
         watcher?.cancel()
         let folders = Set(rules.filter(\.enabled).compactMap { Self.allowed($0.folder)?.path }).map { URL(fileURLWithPath: $0) }
         watcher = FSEventsWatcher(folders) { [weak self] urls in self?.changed(urls) }
+        pollers.forEach { $0.cancel() }
+        pollers = folders.filter(SpaceDrives.isOnSpace).map { folder in
+            SpacePoller(folder) { [weak self] changed, _ in self?.changed(changed) }
+        }
     }
 
     /// The deny list agents get: home, external volumes and this user's temporary folder,
@@ -178,6 +184,8 @@ final class FolderAutomation {
     /// Lists on a GCD thread and stops after `limit` files looked at.
     nonisolated static func preview(_ rule: FolderRule, limit: Int = 5000) async -> [URL] {
         guard let folder = allowed(rule.folder) else { return [] }
+        // On Space every file looked at is a network round trip, so look at fewer.
+        let limit = SpaceDrives.isOnSpace(folder) ? min(limit, 500) : limit
         return await withCheckedContinuation { continuation in
             DispatchQueue.global(qos: .userInitiated).async {
                 let fm = FileManager.default
