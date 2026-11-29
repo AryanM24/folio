@@ -7,8 +7,8 @@ public import Foundation
 public nonisolated enum ArchiveConverter: FamilyConverter {
     public static let family: Format.Family = .archive
 
-    /// Containers Folio writes. rar and xar are read-only here (libarchive can’t write rar).
-    static let containers: [Format] = [.zip, .tar, .tgz, .tbz, .txz, .sevenZip, .iso, .cpio]
+    /// Containers Folio writes. rar is read-only here (libarchive can’t write rar).
+    static let containers: [Format] = [.zip, .tar, .tgz, .tbz, .txz, .sevenZip, .iso, .cpio, .xar]
     static let streams: [Format] = [.gz, .bz2, .xz]
     /// Formats that compress, so "compress" (same format, highest level) can make them smaller.
     static let compressing: Set<Format> = [.zip, .tgz, .tbz, .txz, .sevenZip, .gz, .bz2, .xz]

@@ -28,10 +28,10 @@ Opens zip, rar (4 and 5), 7z, tar, tar.gz, tar.bz2, tar.xz, single `.gz`/`.bz2`/
 
 | Source | Targets |
 | --- | --- |
-| zip, tar, tar.gz, tar.bz2, tar.xz, 7z, iso, cpio, rar, xar | zip, tar, tar.gz, tar.bz2, tar.xz, 7z, iso, cpio |
+| zip, tar, tar.gz, tar.bz2, tar.xz, 7z, iso, cpio, rar, xar | zip, tar, tar.gz, tar.bz2, tar.xz, 7z, iso, cpio, xar |
 | gz, bz2, xz (one file) | the same, plus each other |
 
-Converting extracts the archive (with the rules above) and repacks it, so it is lossless. Owners and groups, and links that point outside the archive, are not kept. Converting to the same format recompresses at the highest level. Folio does not write rar or xar. zstd, lz4 and dmg are not supported.
+Converting extracts the archive (with the rules above) and repacks it, so it is lossless. Owners and groups, and links that point outside the archive, are not kept. Converting to the same format recompresses at the highest level. Folio does not write rar (libarchive can't). It writes xar: the system libarchive's `archive_read_data` repeats the previous entry's bytes at the start of every later xar entry, so Folio reads every archive with `archive_read_data_block` instead; that was why xar output looked broken. zstd, lz4 and dmg are not supported.
 
 - `folio inspect` shows the entry and folder counts, the total size, the format and whether the archive is encrypted. `folio extract` lists the entries.
 - `archive.extract` (`folio run archive.extract x.zip`) extracts next to the archive.

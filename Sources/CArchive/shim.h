@@ -33,6 +33,7 @@ int archive_read_add_passphrase(struct archive *, const char *);
 int archive_read_open_filename(struct archive *, const char *filename, size_t block_size);
 int archive_read_next_header(struct archive *, struct archive_entry **);
 ssize_t archive_read_data(struct archive *, void *, size_t);
+int archive_read_data_block(struct archive *, const void **buff, size_t *size, int64_t *offset);
 int archive_read_data_skip(struct archive *);
 int archive_read_has_encrypted_entries(struct archive *);
 int archive_read_free(struct archive *);
