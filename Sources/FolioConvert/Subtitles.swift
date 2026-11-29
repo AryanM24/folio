@@ -367,13 +367,22 @@ public nonisolated enum SubtitleConverter: FamilyConverter {
             throw ConvertError(.unsupportedInput, "This file has no video to draw subtitles on.")
         }
         let (size, transform) = try await video.load(.naturalSize, .preferredTransform)
-        let height = abs(CGRect(origin: .zero, size: size).applying(transform).height)
+        let shown = CGRect(origin: .zero, size: size).applying(transform).size
+        let height = abs(shown.height)
+        // Turned movies (phones held upright) get their captions upright and at the bottom of the picture as shown.
+        // Where the composition hands over frames as stored rather than as shown, turn them first.
+        let orientation = orientation(of: transform)
+        let stored = orientation != .up && abs(shown.width) != size.width ? size : nil
         // shortcut: every overlay is drawn up front; fine for a film's worth of cues, draw lazily if that ever shows up in memory.
         let overlays = UncheckedSendable(
             cues.map { (start: Double($0.start) / 1000, end: Double($0.end) / 1000, image: caption($0.text, height: height)) })
         let composition = try await AVMutableVideoComposition.videoComposition(with: asset) { request in
             let t = request.compositionTime.seconds
-            let frame = request.sourceImage
+            var frame = request.sourceImage
+            if let stored, frame.extent.size == stored {
+                frame = frame.oriented(orientation)
+                frame = frame.transformed(by: CGAffineTransform(translationX: -frame.extent.minX, y: -frame.extent.minY))
+            }
             guard let cue = overlays.value.first(where: { t >= $0.start && t < $0.end }), let image = cue.image else {
                 return request.finish(with: frame, context: nil)
             }
@@ -383,6 +392,16 @@ public nonisolated enum SubtitleConverter: FamilyConverter {
         _ = try await CompositionEncoder.encode(
             asset, videoComposition: composition, settings: EncodeSettings(audio: .aac(bitrate: 160_000), fileType: fileType), to: output,
             progress: progress)
+    }
+
+    /// The quarter turn a track's preferred transform shows its frames at (mirroring is ignored).
+    static func orientation(of transform: CGAffineTransform) -> CGImagePropertyOrientation {
+        switch (transform.a.rounded(), transform.b.rounded()) {
+        case (0, 1): .right
+        case (0, -1): .left
+        case (-1, 0): .down
+        default: .up
+        }
     }
 
     /// One cue as an image: centred lines of white text on a 60 % black band.
