@@ -255,11 +255,17 @@ nonisolated enum Remux {
                 .unsupportedInput,
                 keep == [.audio] ? "This video has no sound Folio can read." : "This file has no video or sound Folio can read.")
         }
+        let video = Set(order.filter { $0.media == .video }.map(\.track.number))
+        let scan = video.isEmpty ? 0 : 0.2
+        if !video.isEmpty {
+            let delays = try decodeDelays(input, tracks: video, cancel: cancel, progress: { progress($0 * scan) })
+            for number in video { lanes[number]?.delays = delays[number] ?? [] }
+        }
         guard writer.startWriting() else {
             throw ConvertError(.internal, "Couldn't start writing: \(writer.error?.localizedDescription ?? "unknown error")")
         }
         do {
-            try pump(demuxer, writer, lanes, order, warnings: &warnings, cancel: cancel, progress: progress)
+            try pump(demuxer, writer, lanes, order, warnings: &warnings, cancel: cancel, progress: { progress(scan + $0 * (1 - scan)) })
         } catch {
             let reason = writer.error?.localizedDescription
             writer.cancelWriting()
@@ -276,6 +282,28 @@ nonisolated enum Remux {
             throw ConvertError(.internal, "Couldn't finish the file: \(writer.error?.localizedDescription ?? "unknown error")")
         }
         return Copied(digests: order.map(\.digest), dropped: dropped, warnings: warnings)
+    }
+
+    /// Matroska stores presentation times only. Frames arrive in decode order, so the n-th smallest presentation time
+    /// is the n-th decode time, moved back by the deepest reordering anywhere in the track. That takes one read of the
+    /// whole file before copying, so a stream that starts plain and reorders deeper later still decodes before it shows.
+    /// Per video track and frame in file order: decode time minus presentation time (zero or less).
+    static func decodeDelays(
+        _ input: URL, tracks: Set<UInt64>, cancel: MatroskaConverter.Cancel, progress: (Double) -> Void
+    ) throws -> [UInt64: [Int64]] {
+        let demuxer = try MatroskaDemuxer(url: input)
+        var shown: [UInt64: [Int64]] = [:]
+        while let frame = try demuxer.next() {
+            if cancel.isSet { throw CancellationError() }
+            guard tracks.contains(frame.track) else { continue }
+            shown[frame.track, default: []].append(frame.time)
+            progress(demuxer.progress)
+        }
+        return shown.mapValues { times in
+            let decode = times.sorted()
+            let lead = max(0, zip(decode, times).map { $0 &- $1 }.max() ?? 0)
+            return zip(decode, times).map { $0 &- lead &- $1 }
+        }
     }
 
     /// Reads ahead of the writer while it's busy, and feeds each input whenever it's ready, so one demuxer
@@ -340,8 +368,8 @@ nonisolated enum Remux {
         let input: AVAssetWriterInput
         let format: CMFormatDescription
         let media: AVMediaType
-        /// Video frames held back so decode times can be worked out from later presentation times.
-        let depth: Int
+        /// Per video frame in file order, decode time minus presentation time (from `decodeDelays`).
+        var delays: [Int64] = []
         let rate: Int32
         /// Samples per packet when the codec fixes it (AAC 1024, AC-3 1536, MP3 1152).
         let fixed: Int64?
@@ -350,8 +378,7 @@ nonisolated enum Remux {
         private(set) var queuedBytes = 0
         var late = 0
         private var pending: [MatroskaFrame] = []
-        private var times: [Int64] = []
-        private var offset: Int64?
+        private var emitted = 0
         private var ready: [CMSampleBuffer] = []
         private var head = 0
         private var hasher = SHA256()
@@ -369,7 +396,6 @@ nonisolated enum Remux {
             self.input = input
             self.format = format
             self.media = media
-            depth = media == .video ? 16 : 1
             let asbd = CMAudioFormatDescriptionGetStreamBasicDescription(format)?.pointee
             rate = Int32(asbd?.mSampleRate ?? 0)  // CodecConfig.audio keeps it within 1 kHz to 768 kHz
             let sizes: [AudioFormatID: Int64] = [
@@ -399,26 +425,22 @@ nonisolated enum Remux {
                 MatroskaFrame(
                     track: frame.track, time: time, duration: frame.duration, keyframe: frame.keyframe, data: frame.data,
                     discard: frame.discard))
-            times.insert(time, at: times.firstIndex { $0 > time } ?? times.endIndex)
             queuedBytes += frame.data.count
-            if pending.count > depth { try emit() }
+            // One frame held back: audio times its packets from the next one's start.
+            if pending.count > 1 { try emit() }
         }
 
         func flush() throws {
             while !pending.isEmpty { try emit() }
         }
 
-        /// Matroska stores presentation times only. Frames arrive in decode order, so the n-th smallest held
-        /// presentation time is the n-th decode time, moved back by the deepest reordering in the first window.
-        /// shortcut: a stream that reorders deeper later than in its first 16 frames gets DTS > PTS; widen depth if that shows up.
         private func emit() throws {
-            if media == .video, offset == nil {
-                offset = max(0, zip(times, pending).map { $0 &- $1.time }.max() ?? 0)
-            }
             let frame = pending.removeFirst()
-            let earliest = times.removeFirst()
+            let index = emitted
+            emitted += 1
             guard !frame.data.isEmpty else { return }  // an empty lace: nothing to show
-            let timing = media == .video ? videoTiming(frame, dts: earliest &- (offset ?? 0)) : audioTiming(frame)
+            let delay = index < delays.count ? delays[index] : 0
+            let timing = media == .video ? videoTiming(frame, dts: frame.time &+ delay) : audioTiming(frame)
             let buffer = try sampleBuffer(frame, timing)
             if trim > 0 {
                 let cut = min(trim, timing.duration.value)

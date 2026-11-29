@@ -353,18 +353,25 @@ extension MatroskaTests {
         #expect(par?[kCMFormatDescriptionKey_PixelAspectRatioVerticalSpacing as String] == 45)
     }
 
-    @Test("Reordered frames: decode times are rebuilt from presentation times, so B-frame order survives")
-    func reordering() async throws {
+    /// late: plain I P P for the first 20 frames, then decode order P B B B, deeper than anything at the start.
+    @Test("Reordered frames: decode times are rebuilt from presentation times, so B-frame order survives", arguments: [false, true])
+    func reordering(late: Bool) async throws {
         let dir = try Fixture.folder()
         defer { try? FileManager.default.removeItem(at: dir) }
         let mov = dir.appending(path: "clip.mov")
-        try await Fixture.clip(mov, seconds: 1, width: 160, height: 90, audio: false)
+        try await Fixture.clip(mov, seconds: late ? 2 : 1, width: 160, height: 90, audio: false)
         var source = try await EBMLWriter.read(mov)
-        // Decode order I P B, P B …: swap each pair of presentation times after the first frame.
         let shown = source.video.map(\.pts)
-        for i in source.video.indices where i % 2 == 1 && i + 1 < source.video.count {
-            source.video[i].pts = shown[i + 1]
-            source.video[i + 1].pts = shown[i]
+        if late {
+            for i in stride(from: 20, to: source.video.count - 3, by: 4) {
+                for (j, from) in [3, 0, 1, 2].enumerated() { source.video[i + j].pts = shown[i + from] }
+            }
+        } else {
+            // Decode order I P B, P B …: swap each pair of presentation times after the first frame.
+            for i in source.video.indices where i % 2 == 1 && i + 1 < source.video.count {
+                source.video[i].pts = shown[i + 1]
+                source.video[i + 1].pts = shown[i]
+            }
         }
         let mkv = dir.appending(path: "reordered.mkv")
         try EBMLWriter.mkv(source).write(to: mkv)
