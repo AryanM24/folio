@@ -27,7 +27,8 @@ nonisolated struct AssetLibrary: Sendable {
         if let custom = ProcessInfo.processInfo.environment["FOLIO_ASSETS_FOLDER"], !custom.isEmpty {
             return AssetLibrary(root: URL(filePath: (custom as NSString).expandingTildeInPath))
         }
-        let movies = FileManager.default.urls(for: .moviesDirectory, in: .userDomainMask).first
+        let movies =
+            FileManager.default.urls(for: .moviesDirectory, in: .userDomainMask).first
             ?? FileManager.default.homeDirectoryForCurrentUser.appending(path: "Movies")
         return AssetLibrary(root: movies.appending(path: "Folio Assets"))
     }
@@ -60,7 +61,9 @@ nonisolated struct AssetLibrary: Sendable {
         guard FileManager.default.fileExists(atPath: root.path(percentEncoded: false)) else { return [] }
         let base = resolvedRoot
         let keys: [URLResourceKey] = [.isRegularFileKey, .isSymbolicLinkKey, .fileSizeKey]
-        guard let walker = FileManager.default.enumerator(at: base, includingPropertiesForKeys: keys, options: [.skipsHiddenFiles, .skipsPackageDescendants])
+        guard
+            let walker = FileManager.default.enumerator(
+                at: base, includingPropertiesForKeys: keys, options: [.skipsHiddenFiles, .skipsPackageDescendants])
         else { return [] }
         var found: [Asset] = []
         while let url = walker.nextObject() as? URL {
@@ -119,9 +122,19 @@ nonisolated struct AssetLibrary: Sendable {
         var folder = resolvedRoot
         let categories = (category ?? "").split(separator: "/").map { Self.clean(String($0)) }.filter { !$0.isEmpty && !$0.hasPrefix(".") }
         guard categories.count < Self.maxDepth else { throw FolioError("Categories go at most \(Self.maxDepth - 1) deep.") }
-        for part in categories { folder.append(path: part) }
-        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-        guard Self.plain(folder.resolvingSymlinksInPath()).hasPrefix(Self.plain(resolvedRoot)) else {
+        // One level at a time, refusing links, so a planted symlink can't lead the copy outside the library.
+        for part in categories {
+            folder.append(path: part)
+            let values = try? folder.resourceValues(forKeys: [.isSymbolicLinkKey, .isDirectoryKey])
+            if values?.isSymbolicLink == true { throw FolioError("The category folder \(part) is a link; Folio won't follow it.") }
+            if values == nil || values?.isDirectory == nil {
+                try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: false)
+            } else if values?.isDirectory != true {
+                throw FolioError("\(part) in the assets folder isn't a folder.")
+            }
+        }
+        let resolved = Self.plain(folder.resolvingSymlinksInPath()), base = Self.plain(resolvedRoot)
+        guard resolved == base || resolved.hasPrefix(base + "/") else {
             throw FolioError("That category leaves the assets folder.")
         }
         var leaf = Self.clean(name ?? source.lastPathComponent)
