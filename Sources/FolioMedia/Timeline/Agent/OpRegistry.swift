@@ -28,4 +28,5 @@ nonisolated extension VideoOps {
         .merging(libraryOps) { a, _ in a }
         .merging(assetOps) { a, _ in a }
         .merging(reframeOps) { a, _ in a }
+        .merging(batchOps) { a, _ in a }
 }

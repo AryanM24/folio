@@ -250,8 +250,22 @@ public nonisolated enum VideoAgent {
         return try encode(describe(p, at: project))
     }
 
-    public static func describe(_ project: URL) throws -> Data {
-        try encode(describe(try load(project), at: project))
+    /// `from` and `to` (seconds) keep only the clips that overlap that stretch; each clip's `index` stays its place on the track.
+    public static func describe(_ project: URL, from: Double? = nil, to: Double? = nil) throws -> Data {
+        var out = describe(try load(project), at: project)
+        if from != nil || to != nil, var tracks = out["tracks"] as? [[String: Any]] {
+            for i in tracks.indices {
+                guard let clips = tracks[i]["clips"] as? [[String: Any]] else { continue }
+                let kept = clips.filter { c in
+                    (c["end_s"] as? Double ?? 0) > from ?? -.infinity && (c["start_s"] as? Double ?? 0) < to ?? .infinity
+                }
+                tracks[i]["clips"] = kept
+                if kept.count < clips.count { tracks[i]["clips_shown"] = kept.count }
+            }
+            out["tracks"] = tracks
+            out["window_s"] = [from ?? 0, to ?? (out["duration_s"] as? Double ?? 0)]
+        }
+        return try encode(out)
     }
 
     static func load(_ url: URL) throws -> Project {

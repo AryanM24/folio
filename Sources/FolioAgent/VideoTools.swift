@@ -124,21 +124,30 @@ public nonisolated enum VideoTools {
         definition: MCPTools.definition(
             "folio_video_project", title: "Create or read a video project",
             description:
-                "Create a .folio-video project (action create: sources are added and the first video is placed on track V1; the canvas and frame rate follow it unless width/height/fps/color_space are given; refuses to replace a file) or read one (action describe: settings, sources with their ids and Apple Log settings, tracks and every clip with its id, timeline start/end and source in/out in seconds, effects, captions, markers). Clip and track ids from describe are what folio_video_edit ops take. The project references media, never copies it, and opens in Folio's editor.",
+                "Create a .folio-video project (action create: sources are added and the first video is placed on track V1; the canvas and frame rate follow it unless width/height/fps/color_space are given; refuses to replace a file) or read one (action describe: settings, sources with their ids and Apple Log settings, tracks and every clip with its id, timeline start/end and source in/out in seconds, effects, captions, markers; start_s/end_s limit the clips to a stretch of the timeline) or find projects (action list: the .folio-video files under a folder, newest first, with length and clip count). Clip and track ids from describe are what folio_video_edit ops take. Every tool takes a project path, so any number of projects can be open in Folio's windows and edited at once. The project references media, never copies it, and opens in Folio's editor.",
             input: schema(
                 [
-                    "action": ["type": "string", "enum": ["create", "describe"], "default": "describe"],
-                    "project": ["type": "string", "description": "Path ending in .folio-video"],
+                    "action": ["type": "string", "enum": ["create", "describe", "list"], "default": "describe"],
+                    "project": ["type": "string", "description": "Path ending in .folio-video (not needed for list)"],
+                    "folder": ["type": "string", "description": "list: the folder to search (default ~/Movies)"],
+                    "start_s": ["type": "number", "description": "describe: only clips that end after this time"],
+                    "end_s": ["type": "number", "description": "describe: only clips that start before this time"],
                     "sources": ["type": "array", "items": ["type": "string"], "description": "create: media files to add"],
                     "width": ["type": "integer"], "height": ["type": "integer"], "fps": ["type": "number"],
                     "color_space": ["type": "string", "enum": ["rec709", "display_p3", "rec2020_hlg", "rec2020_pq"]],
                     "place_first": ["type": "boolean", "default": true],
-                ], required: ["project"]),
+                ], required: []),
             output: anyObject, readOnly: false, idempotent: false)
     ) { args, context in
         await output {
+            let action = try args.string("action") ?? "describe"
+            if action == "list" {
+                let home = FileManager.default.homeDirectoryForCurrentUser.appending(path: "Movies").path(percentEncoded: false)
+                let folder = try existing(try args.string("folder") ?? home, context)
+                return (try VideoAgent.listProjects(in: folder), "Projects under \(folder.lastPathComponent)", nil)
+            }
             let path = try args.requiredString("project")
-            if (try args.string("action") ?? "describe") == "create" {
+            if action == "create" {
                 let url = try context.policy.check(path, .write)
                 let sources = try (args.values["sources"].map { _ in try args.paths("sources") } ?? []).map { try existing($0, context) }
                 let json = try await VideoAgent.create(
@@ -146,7 +155,7 @@ public nonisolated enum VideoTools {
                 return (json, "Created \(url.lastPathComponent)", nil)
             }
             let url = try existing(path, context)
-            return (try VideoAgent.describe(url), "\(url.lastPathComponent): \(VideoAgent.describeLine(url))", nil)
+            return (try VideoAgent.describe(url, from: try args.double("start_s"), to: try args.double("end_s")), "\(url.lastPathComponent): \(VideoAgent.describeLine(url))", nil)
         }
     }
 
@@ -169,7 +178,8 @@ public nonisolated enum VideoTools {
                 set_clip{clip|clips|track, duration, ripple?, opacity, blend_mode:normal|multiply|screen|overlay|add|soft_light|hard_light|color_dodge|color_burn|darken|lighten|difference|exclusion, blur (fraction of frame height), name, enabled} · set_keyframes{clip|clips, property:opacity|rotation|scale|position|crop|blur|volume_db|pan, keyframes:[[t (clip-relative s), value(s), ease?]…] (position [t,x,y,ease], crop [t,top,left,bottom,right,ease]; empty clears; ease linear|ease_in|ease_out|ease_in_out|ease_in_cubic|ease_out_cubic|ease_in_out_cubic|hold)} · copy_clip_settings{from, clip|clips|track, attributes:[transform,effects,audio,transitions]} (transform includes blend and blur) · swap_media{clip, source} (keeps edits; linked clips on the same media follow) · link{clips} · unlink{clips} · detect_scenes{clips?, threshold, min_shot_s} (splits at shot changes) ·
                 create_multicam{members:[{source, kind:angle|mic|both, label?, offset_s? (pins it)}], name?, master?, at?, sync:auto|timecode|audio, max_lag_s, min_confidence} (syncs by timecode or by cross-correlating the sound; one program video track plus a sound track per mic) · change_cam{group?|clip?, entries:[{range:[start_s,end_s], angle}]} · get_multicam{group?|clip?, start?, end?} · dissolve_multicam{group?|clip?} ·
                 remove_words{words?:[index or [first,last]…] (from folio_video_transcript), matches?:["um",…], mode?:fillers|repeats|both, include_like, padding_s=0.04} (cuts speech by the word; repeats are stutters and restarts, keeping the last try; indices shift after each cut) · denoise_audio{clip|clips|track, strength=0.5 (0-1; 0 turns it off), voice_isolation?, preset?:speech} (spectral noise reduction: never boosts, never takes more than strength allows, rendered once and cached) · detect_beats{clip|source, markers:none|beats|downbeats, beats_per_bar=4, limit} (tempo, beats with strength and bar position, downbeats; markers land on the timeline) · text_to_speech{text, voice? (folio_video_voices), language?, rate, pitch, volume, at?, track?, name?, output? (a new file to keep)} (on-device speech laid on a free audio track) ·
-                import_media{paths (files or folders), folder?, tags?} · organize_media{action:create_folder|rename_folder|move_folder|delete_folder|move|rename|tag|untag|rate, name, folder, parent, to, source|sources, tags, rating} (bin folders, display names, 1-5 stars, tags; find with folio_video_media and folio_video_search) · import_asset{asset (a name from folio_video_assets), folder?, tags?} · reframe{clip|clips|track, aspect? (sets the canvas shape, e.g. 9:16), subject:auto|faces|people|salient|center, zoom=1, smoothing=0.5, interval=0.2} (on this Mac: fills the canvas and keyframes the position to follow the subject).. remove_silence and remove_words only cut dialogue: ducked music tracks and effects tracks keep playing untouched (the result lists them under left_alone). The result carries action_id: folio_video_history undoes it or restores a snapshot.
+                import_media{paths (files or folders), folder?, tags?} · organize_media{action:create_folder|rename_folder|move_folder|delete_folder|move|rename|tag|untag|rate, name, folder, parent, to, source|sources, tags, rating} (bin folders, display names, 1-5 stars, tags; find with folio_video_media and folio_video_search) · import_asset{asset (a name from folio_video_assets), folder?, tags?} · reframe{clip|clips|track, aspect? (sets the canvas shape, e.g. 9:16), subject:auto|faces|people|salient|center, zoom=1, smoothing=0.5, interval=0.2} (on this Mac: fills the canvas and keyframes the position to follow the subject) ·
+                add_clips{entries:[{source, track?, at?, in?, out?, ranges?, mode?}], mode:overwrite|insert} (several clips on several tracks in one op; without at a clip goes after the track's last, with at it's dropped there, mode insert ripples) · ripple_delete_ranges{ranges:[[start,end]…], units:seconds|frames, tracks?, ripple=true} (many cuts at once from timeline times; overlaps merge and every gap closes) · split_clips{times:[…] with clip|track, or splits:[{at, clip?|track?}]} · move_clips{moves:[{clip, to|by, to_track?, mode?}]} · sync_clips{reference, clip|clips, method:auto|timecode|audio, max_lag_s=120, min_confidence=0.25} (moves the clips so their timecode or sound lines up with the reference clip; speed 1 only).. remove_silence and remove_words only cut dialogue: ducked music tracks and effects tracks keep playing untouched (the result lists them under left_alone). The result carries action_id: folio_video_history undoes it or restores a snapshot.
                 """,
             input: schema(
                 [
