@@ -447,5 +447,14 @@ struct CompileSandboxTests {
         #expect(profile.contains("(deny file-read-data (subpath \"\(home)\")"))
         #expect(profile.contains("(subpath \"\(home)/Papers/thesis\")"))
         #expect(!profile.contains("(subpath \"\(home)/Documents\")"))
+        // Writes: only the build folder; the shared Tectonic cache stays read-only without downloads.
+        #expect(!profile.contains("(allow file-write* (subpath \"/tmp/out\") (subpath"))
+        // A project straight in Documents opens only its own files, not the whole folder.
+        let documents = URL(filePath: home + "/Documents")
+        let broad = TeXCompiler.sandboxProfile(
+            project: documents, output: URL(filePath: "/tmp/out"), engine: URL(filePath: "/opt/homebrew/bin/tectonic"),
+            projectFiles: [documents.appending(path: "paper.tex")])
+        #expect(!broad.contains("(subpath \"\(home)/Documents\")"))
+        #expect(broad.contains("(literal \"\(home)/Documents/paper.tex\")"))
     }
 }

@@ -114,10 +114,18 @@ public nonisolated enum TeXCompiler {
         // "./name" so a file called "-something.tex" can't be read as an option.
         arguments.append("./" + request.root.lastPathComponent)
 
-        let profile = sandboxProfile(project: request.root.deletingLastPathComponent(), output: out, engine: request.engine.executable)
+        let folder = request.root.deletingLastPathComponent()
+        let project = TeXProject.load(for: request.root, text: (try? String(contentsOf: request.root, encoding: .utf8)) ?? "")
+        let profile = sandboxProfile(
+            project: folder, output: out, engine: request.engine.executable,
+            projectFiles: [request.root] + project.sources + project.paths.map { folder.appending(path: $0) },
+            tectonicCacheWritable: request.engine.kind == .tectonic && request.allowDownloads)
+        // TeX Live's format and font caches go to a private folder in the build folder, so one
+        // document can't leave files behind that another document loads.
+        let texmfVar = out.appending(path: "texmf-var")
         let run = try await ProcessRunner.run(
             URL(filePath: "/usr/bin/sandbox-exec"), arguments: ["-p", profile, request.engine.executable.path] + arguments,
-            in: request.root.deletingLastPathComponent(), timeout: request.timeout)
+            in: folder, timeout: request.timeout, environment: ["TEXMFVAR": texmfVar.path, "TEXMFCONFIG": texmfVar.path])
 
         let log = (try? String(contentsOf: logURL, encoding: .utf8)) ?? (try? String(contentsOf: logURL, encoding: .isoLatin1)) ?? ""
         var diagnostics = TeXLog.parse(log, rootFolder: request.root.deletingLastPathComponent(), known: request.known)
@@ -159,27 +167,44 @@ public nonisolated enum TeXCompiler {
     /// build folder and TeX's own caches and settings, and write only the build folder and those
     /// caches. Other disks are off limits too. The TeX tree and system fonts stay readable;
     /// nothing else is writable except temporary files. This holds whatever the document's macros expand to.
-    static func sandboxProfile(project: URL, output: URL, engine: URL) -> String {
+    static func sandboxProfile(
+        project: URL, output: URL, engine: URL, projectFiles: [URL] = [], tectonicCacheWritable: Bool = false
+    )
+        -> String
+    {
         let home = FileManager.default.homeDirectoryForCurrentUser.standardizedFileURL.resolvingSymlinksInPath().path
         func real(_ url: URL) -> String { url.standardizedFileURL.resolvingSymlinksInPath().path }
         func quoted(_ path: String) -> String {
             "\"" + path.replacingOccurrences(of: "\\", with: "\\\\").replacingOccurrences(of: "\"", with: "\\\"") + "\""
         }
-        let caches = [
-            "Library/Caches/TectonicProject.Tectonic", "Library/Application Support/TectonicProject.Tectonic", "Library/texlive",
-            "Library/texmf", ".texlive", ".texmf-var", ".texmf-config",
-        ]
-        .map { home + "/" + $0 }
-        // The user's fonts, for fontspec documents.
-        let readable = [real(project), real(output), real(engine.deletingLastPathComponent()), home + "/Library/Fonts"] + caches
-        let writable = [real(output)] + caches
+        let tectonicCache = home + "/Library/Caches/TectonicProject.Tectonic"
+        // Read-only: TeX's own settings and packages. Nothing a document writes can land here.
+        let settings =
+            [
+                "Library/Application Support/TectonicProject.Tectonic", "Library/texlive", "Library/texmf", ".texlive", ".texmf-var",
+                ".texmf-config",
+            ]
+            .map { home + "/" + $0 } + [tectonicCache, home + "/Library/Fonts"]
+        // A project in home itself, Desktop, Documents or Downloads mustn't open up the whole
+        // folder: then only the project's own files are readable.
+        let folder = real(project)
+        let broad = [home, "/"] + ["Desktop", "Documents", "Downloads", "Library"].map { home + "/" + $0 }
+        let projectRule =
+            broad.contains(folder) || home.hasPrefix(folder + "/")
+            ? (["(literal \(quoted(folder)))"] + projectFiles.map { "(literal \(quoted(real($0))))" }).joined(separator: " ")
+            : "(subpath \(quoted(folder)))"
+        let engineRule = ["(literal \(quoted(engine.standardizedFileURL.path)))", "(literal \(quoted(real(engine))))"].joined(
+            separator: " ")
+        let readable = [projectRule, engineRule, "(subpath \(quoted(real(output))))"] + settings.map { "(subpath \(quoted($0)))" }
+        // Only the build folder is writable, plus Tectonic's package cache when downloads are on.
+        let writable = ["(subpath \(quoted(real(output))))"] + (tectonicCacheWritable ? ["(subpath \(quoted(tectonicCache)))"] : [])
         return """
             (version 1)
             (allow default)
             (deny file-read-data (subpath \(quoted(home))) (subpath "/Volumes"))
-            (allow file-read-data \(readable.map { "(subpath \(quoted($0)))" }.joined(separator: " ")))
-            (deny file-write* (subpath \(quoted(home))) (subpath "/Library") (subpath "/Applications") (subpath "/usr") (subpath "/opt"))
-            (allow file-write* \(writable.map { "(subpath \(quoted($0)))" }.joined(separator: " ")))
+            (allow file-read-data \(readable.joined(separator: " ")))
+            (deny file-write* (subpath \(quoted(home))) (subpath "/Volumes") (subpath "/Library") (subpath "/Applications") (subpath "/usr") (subpath "/opt"))
+            (allow file-write* \(writable.joined(separator: " ")))
             """
     }
 
@@ -209,7 +234,9 @@ nonisolated enum ProcessRunner {
         var timedOut: Bool
     }
 
-    static func run(_ executable: URL, arguments: [String], in folder: URL, timeout: Duration) async throws -> Output {
+    static func run(
+        _ executable: URL, arguments: [String], in folder: URL, timeout: Duration, environment extra: [String: String] = [:]
+    ) async throws -> Output {
         let process = Process()
         process.executableURL = executable
         process.arguments = arguments
@@ -222,6 +249,7 @@ nonisolated enum ProcessRunner {
         // and write inside its own folder and the TeX tree.
         environment["openin_any"] = "p"
         environment["openout_any"] = "p"
+        environment.merge(extra) { _, new in new }
         process.environment = environment
         process.standardInput = FileHandle.nullDevice
         let outPipe = Pipe()
