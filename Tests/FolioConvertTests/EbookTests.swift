@@ -6,7 +6,7 @@ import Testing
 @testable import FolioConvert
 
 /// A small EPUB built by hand, the way other tools lay one out (OPF in a subfolder).
-func handmadeEPUB(chapters: [String], extra: [ZipArchive.Entry] = [], manifest: String = "") -> Data {
+func handmadeEPUB(chapters: [String], extra: [ZipArchive.Entry] = [], manifest: String = "", head: String = "") -> Data {
     let items = chapters.indices.map { #"<item id="c\#($0)" href="text/c\#($0).xhtml" media-type="application/xhtml+xml"/>"# }
     let refs = chapters.indices.map { #"<itemref idref="c\#($0)"/>"# }
     let opf =
@@ -21,7 +21,7 @@ func handmadeEPUB(chapters: [String], extra: [ZipArchive.Entry] = [], manifest: 
     ]
     for (index, body) in chapters.enumerated() {
         let page =
-            #"<?xml version="1.0"?><html xmlns="http://www.w3.org/1999/xhtml"><head><title>x</title></head><body>"# + body
+            #"<?xml version="1.0"?><html xmlns="http://www.w3.org/1999/xhtml"><head><title>x</title>"# + head + "</head><body>" + body
             + "</body></html>"
         entries.append(ZipArchive.Entry(path: "OPS/text/c\(index).xhtml", data: Data(page.utf8)))
     }
@@ -91,6 +91,42 @@ struct EbookTests {
         #expect(!HTMLLockdown.lockedDown(chapter).contains("example.com"))
     }
 
+    @Test("The package's own stylesheets apply, locked down")
+    @MainActor func linkedStylesheets() throws {
+        let css = ".big { color: #ff0000 } @import url(https://evil.example/x.css); p { background: url(https://example.com/bg.png) }"
+        let data = handmadeEPUB(
+            chapters: [#"<p class="big">Hello</p>"#],
+            extra: [ZipArchive.Entry(path: "OPS/styles/book.css", data: Data(css.utf8))],
+            manifest: #"<item id="css" href="styles/book.css" media-type="text/css"/>"#,
+            head: #"<link rel="stylesheet" type="text/css" href="../styles/book.css"/>"#
+                + #"<link rel="stylesheet" href="https://example.com/remote.css"/>"#)
+        let book = try EPUB.read(data)
+        let chapter = try #require(book.chapters.first)
+        #expect(chapter.contains(".big { color: #ff0000 }"))
+        let locked = HTMLLockdown.lockedDown(chapter)
+        #expect(!locked.contains("evil.example") && !locked.contains("example.com"))
+        let text = try DocumentCodec.book(book, title: "x").text
+        let start = (text.string as NSString).range(of: "Hello").location
+        let color = (text.attribute(.foregroundColor, at: start, effectiveRange: nil) as? NSColor)?.usingColorSpace(.sRGB)
+        #expect((color?.redComponent ?? 0) > 0.9 && (color?.greenComponent ?? 1) < 0.1)
+    }
+
+    @Test(
+        "A stylesheet can't inject markup",
+        arguments: [
+            "p{} </style><img src=http://evil.example/x.png>",
+            #"p{} \3c /style\3e \3c img src=http://evil.example/x.png\3e "#,
+            "p{} &lt;/style&gt;&lt;img src=http://evil.example/x.png&gt;",
+        ])
+    func stylesheetBreakouts(css: String) throws {
+        let data = handmadeEPUB(
+            chapters: ["<p>Hi</p>"], extra: [ZipArchive.Entry(path: "OPS/book.css", data: Data(css.utf8))],
+            head: #"<link rel="stylesheet" href="../book.css"/>"#)
+        let locked = HTMLLockdown.lockedDown(try #require(try EPUB.read(data).chapters.first))
+        #expect(!locked.contains("<img") && !locked.contains("evil.example"))
+        #expect(locked.components(separatedBy: "</style>").count == 2)  // the one block it was given
+    }
+
     @Test("Inspect an EPUB, and refuse DRM")
     func inspectAndDRM() async throws {
         let folder = try scratchFolder()
@@ -106,6 +142,24 @@ struct EbookTests {
         try handmadeEPUB(chapters: ["<p>x</p>"], extra: [ZipArchive.Entry(path: "META-INF/rights.xml", data: Data("<rights/>".utf8))])
             .write(to: locked)
         #expect(await convert(locked, to: .txt, into: folder).error?.code == .encrypted)
+    }
+
+    @Test("Images are stored in the package and read back")
+    func imagesAreEmbedded() throws {
+        let text = NSMutableAttributedString(string: "Before ")
+        let attachment = NSTextAttachment(fileWrapper: FileWrapper(regularFileWithContents: pixelPNG))
+        attachment.fileWrapper?.preferredFilename = "dot.png"
+        text.append(NSAttributedString(attachment: attachment))
+        text.append(NSAttributedString(string: " after\n"))
+        let data = try EPUB.data(from: text, title: "Pictures")
+        #expect(ZipArchive.read("OEBPS/images/image-1.png", from: data) == pixelPNG)
+        let opf = String(decoding: try #require(ZipArchive.read("OEBPS/content.opf", from: data)), as: UTF8.self)
+        #expect(opf.contains(#"href="images/image-1.png" media-type="image/png""#))
+        let chapter = String(decoding: try #require(ZipArchive.read("OEBPS/chapter-1.xhtml", from: data)), as: UTF8.self)
+        #expect(chapter.contains(#"<img src="images/image-1.png""#) && !chapter.contains("folio-image-"))
+        #expect((try? XMLDocument(xmlString: chapter, options: [])) != nil)
+        let book = try EPUB.read(data)
+        #expect(book.chapters.first?.contains("data:image/png;base64," + pixelPNG.base64EncodedString()) == true)
     }
 
     @Test("Word → EPUB splits at each Heading 1")

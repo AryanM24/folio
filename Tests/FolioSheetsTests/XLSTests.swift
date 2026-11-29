@@ -51,6 +51,37 @@ struct XLSTests {
         #expect(report.formulas == 2)
     }
 
+    @Test("Formula text comes across when its tokens decode and its value checks out")
+    func formulaText() throws {
+        let le16 = XLSWriter.le16
+        func ref(_ row: UInt16, _ col: UInt16) -> [UInt8] { [0x24] + le16(row) + le16(col | 0xC000) }
+        let sum: [UInt8] = [0x25] + le16(0) + le16(1) + le16(0xC000) + le16(0xC000) + [0x19, 0x10, 0, 0]
+        let product: [UInt8] = ref(0, 0) + ref(1, 0) + [0x05, 0x1E, 1, 0, 0x03]
+        let rounded: [UInt8] = ref(0, 0) + ref(1, 0) + [0x06, 0x1E, 2, 0, 0x21] + le16(27)
+        let absolute: [UInt8] = [0x24] + le16(0) + le16(0) + [0x1E, 3, 0, 0x05]  // $A$1*3
+        let stream = XLSWriter.workbook(
+            sheets: [
+                (
+                    "Data",
+                    [
+                        (0, 0, .number(2)), (1, 0, .number(3)), (2, 0, .formula(5, sum)), (3, 0, .formula(7, product)),
+                        (4, 0, .formula(0.67, rounded)), (5, 0, .formula(6, absolute)),
+                        (6, 0, .formula(9, [0x23, 1, 0, 0, 0])),  // a defined name: not decoded
+                        (7, 0, .formula(42, [0x1E, 1, 0])),  // the value doesn't match "=1": keep 42
+                    ]
+                )
+            ], strings: [])
+        let report = try XLSReader.readReport(XLSWriter.compoundFile(stream))
+        let wb = report.workbook
+        #expect(cell(wb, "A3") == "=SUM(A1:A2)")
+        #expect(cell(wb, "A4") == "=A1*A2+1")
+        #expect(cell(wb, "A5") == "=ROUND(A1/A2,2)")
+        #expect(cell(wb, "A6") == "=$A$1*3")
+        #expect(cell(wb, "A7") == "9")
+        #expect(cell(wb, "A8") == "42")
+        #expect(report.formulas == 6 && report.formulaValuesOnly == 2)
+    }
+
     @Test("Round trip to xlsx keeps every value and the date")
     func toXLSX() throws {
         let wb = try SpreadsheetFormat.xls.read(XLSWriter.compoundFile(Self.sample()))

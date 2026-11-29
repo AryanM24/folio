@@ -60,6 +60,23 @@ struct TranslatorTests {
         #expect((out.attribute(.font, at: out.length - 1, effectiveRange: nil) as? NSFont)?.pointSize == 12)
     }
 
+    @Test func documentsKeepInlineStyling() {
+        let plain: [NSAttributedString.Key: Any] = [.font: NSFont.systemFont(ofSize: 12)]
+        let document = NSMutableAttributedString(string: "The ", attributes: plain)
+        document.append(NSAttributedString(string: "black", attributes: [.font: NSFont.boldSystemFont(ofSize: 12)]))
+        document.append(NSAttributedString(string: " cat sleeps all day", attributes: plain))
+        let texts = Translator.paragraphTexts(document)
+        #expect(texts == ["The black cat sleeps all day", "black"])
+        let out = Translator.rebuild(document, translated: ["Le chat noir dort toute la journée", "noir"])
+        #expect(out.string == "Le chat noir dort toute la journée")
+        let bold = (out.string as NSString).range(of: "noir")
+        var run = NSRange()
+        let font = out.attribute(.font, at: bold.location, effectiveRange: &run) as? NSFont
+        #expect(font?.fontDescriptor.symbolicTraits.contains(.bold) == true)
+        #expect(run == bold)
+        #expect((out.attribute(.font, at: 0, effectiveRange: nil) as? NSFont)?.fontDescriptor.symbolicTraits.contains(.bold) == false)
+    }
+
     @Test func detectsTheSourceLanguage() throws {
         let english = "The quick brown fox jumps over the lazy dog while the farmer watches from the porch."
         #expect(try Translator.detectLanguage(english, target: "fr").languageCode?.identifier == "en")

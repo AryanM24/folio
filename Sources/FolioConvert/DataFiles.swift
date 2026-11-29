@@ -34,7 +34,9 @@ public nonisolated enum DataConverter: FamilyConverter {
             [Target(to: .json, fidelity: .lossless, losslessAvailable: true, drops: ["comments", "dates become text"])]
         case .json:
             [
-                Target(to: .plist, fidelity: .lossless, losslessAvailable: false, drops: ["null values"]),
+                Target(
+                    to: .plist, fidelity: .lossless, losslessAvailable: false, drops: ["null values"],
+                    notes: "An XML property list, keys in the JSON's order."),
                 Target(
                     to: .toml, fidelity: .lossless, losslessAvailable: false, drops: ["null values"],
                     notes: "The top level must be an object."),
@@ -75,13 +77,12 @@ public nonisolated enum DataConverter: FamilyConverter {
             switch job.target {
             case .json: output = Data(DataTools.json(tree).utf8)
             case .plist:
-                let (plist, nulls) = try DataTools.plist(tree, binary: true)
-                if nulls > 0 { dropped.append("\(nulls) null values") }
-                output = plist
+                output = try orderedPlist(tree)
+                dropped += droppedNulls(tree)
             case .xml: output = Data(DataTools.xml(tree).utf8)
             case .toml:
                 output = Data(try DataTools.toml(tree).utf8)
-                if nulls(tree) > 0 { dropped.append("\(nulls(tree)) null values") }
+                dropped += droppedNulls(tree)
             default: throw ConvertError(.unsupportedPair, "Folio can't write \(job.target.title) from \(job.source.title).")
             }
         } catch let error as ConvertError {
@@ -128,13 +129,68 @@ public nonisolated enum DataConverter: FamilyConverter {
 
     static func json(_ v: DataTools.Value) -> String { DataTools.json(v, pretty: false) }
 
-    static func nulls(_ v: DataTools.Value) -> Int {
-        switch v {
-        case .null: 1
-        case .array(let items): items.reduce(0) { $0 + nulls($1) }
-        case .object(let pairs): pairs.reduce(0) { $0 + nulls($1.1) }
-        default: 0
+    /// An XML property list that keeps the tree's key order (`PropertyListSerialization` sorts
+    /// keys). Nulls are left out. Checked by parsing it back; if that fails, the system writer's
+    /// (sorted) plist is used instead.
+    static func orderedPlist(_ tree: DataTools.Value) throws -> Data {
+        func escape(_ s: String) -> String {
+            s.replacingOccurrences(of: "&", with: "&amp;").replacingOccurrences(of: "<", with: "&lt;")
+                .replacingOccurrences(of: ">", with: "&gt;")
         }
+        func write(_ v: DataTools.Value, _ indent: String, _ out: inout String) {
+            switch v {
+            case .null: return
+            case .string(let s): out += "\(indent)<string>\(escape(s))</string>\n"
+            case .bool(let b): out += "\(indent)<\(b ? "true" : "false")/>\n"
+            case .number(let n):
+                if let i = Int64(n) {
+                    out += "\(indent)<integer>\(i)</integer>\n"
+                } else {
+                    out += "\(indent)<real>\(Double(n).map { String($0) } ?? "0")</real>\n"
+                }
+            case .array(let items):
+                out += "\(indent)<array>\n"
+                for item in items { write(item, indent + "\t", &out) }
+                out += "\(indent)</array>\n"
+            case .object(let pairs):
+                out += "\(indent)<dict>\n"
+                for (key, item) in pairs {
+                    if case .null = item { continue }
+                    out += "\(indent)\t<key>\(escape(key))</key>\n"
+                    write(item, indent + "\t", &out)
+                }
+                out += "\(indent)</dict>\n"
+            }
+        }
+        if case .null = tree { throw DataTools.Failure("A property list can't be just null.") }
+        var body = ""
+        write(tree, "", &body)
+        let data = Data(
+            ("""
+            <?xml version="1.0" encoding="UTF-8"?>
+            <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+            <plist version="1.0">
+
+            """ + body + "</plist>\n").utf8)
+        // Characters XML can't hold (most control characters) make it unreadable: fall back.
+        if (try? PropertyListSerialization.propertyList(from: data, format: nil)) != nil { return data }
+        return try DataTools.plist(tree, binary: false).data
+    }
+
+    /// "null at server.port" for each null a plist or TOML can't hold, up to 20, then a count.
+    static func droppedNulls(_ tree: DataTools.Value) -> [String] {
+        var paths: [String] = []
+        func walk(_ v: DataTools.Value, _ path: String) {
+            switch v {
+            case .null: paths.append(path.isEmpty ? "the top level" : path)
+            case .array(let items): for (i, item) in items.enumerated() { walk(item, "\(path)[\(i)]") }
+            case .object(let pairs): for (key, item) in pairs { walk(item, path.isEmpty ? key : "\(path).\(key)") }
+            default: break
+            }
+        }
+        walk(tree, "")
+        let listed = paths.prefix(20).map { "null at \($0)" }
+        return paths.count > 20 ? listed + ["\(paths.count - 20) more null values"] : listed
     }
 
     static func parse(_ data: Data, as format: Format) throws -> DataTools.Value {

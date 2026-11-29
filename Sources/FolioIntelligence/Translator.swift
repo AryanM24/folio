@@ -117,34 +117,72 @@ public nonisolated enum Translator {
 
     /// `document` translated paragraph by paragraph. Each paragraph keeps the attributes of its
     /// longest run (headings, lists, alignment, fonts); paragraphs with attachments are left as they are.
-    ///
-    /// shortcut: inline styling inside a paragraph (one bold word) is lost, because runs translated
-    /// separately make broken sentences; upgrade by asking the model to keep marked spans.
+    /// Inline styling (one bold word) is kept by translating each styled run on its own too and
+    /// styling where that translation appears in the paragraph's.
     @MainActor
     public static func translate(_ document: NSAttributedString, with session: TranslationSession) async throws -> NSAttributedString {
         let texts = paragraphTexts(document)
         return rebuild(document, translated: try await translate(texts, with: session))
     }
 
-    /// Each paragraph's text; empty for paragraphs with attachments (images), which aren't translated.
+    /// Each paragraph's text (empty for paragraphs with attachments, which aren't translated),
+    /// then the text of every inline-styled run, paragraph by paragraph.
     static func paragraphTexts(_ document: NSAttributedString) -> [String] {
-        paragraphRanges(document.string).map { range in
+        let ranges = paragraphRanges(document.string)
+        let paragraphs = ranges.map { range in
             let text = (document.string as NSString).substring(with: range)
             return text.contains("\u{FFFC}") ? "" : text
         }
+        let runs = zip(ranges, paragraphs).flatMap { range, text in text.isEmpty ? [] : styledRuns(document, in: range).map(\.text) }
+        return paragraphs + runs
     }
 
     /// `document` with each paragraph replaced by its translation (`paragraphTexts` order).
     static func rebuild(_ document: NSAttributedString, translated: [String]) -> NSAttributedString {
         let out = NSMutableAttributedString(attributedString: document)
         let ranges = paragraphRanges(document.string)
-        for (index, range) in zip(ranges.indices, ranges).reversed() where index < translated.count {
+        // The styled runs' translations follow the paragraphs', in paragraph order.
+        var runTranslations = translated.dropFirst(ranges.count).makeIterator()
+        var replacements: [(range: NSRange, text: NSAttributedString)] = []
+        for (index, range) in ranges.enumerated() where index < translated.count {
             let original = (document.string as NSString).substring(with: range)
-            guard !original.contains("\u{FFFC}"), translated[index] != original else { continue }
-            out.replaceCharacters(
-                in: range, with: NSAttributedString(string: translated[index], attributes: dominantAttributes(document, in: range)))
+            guard !original.contains("\u{FFFC}") else { continue }
+            let runs = styledRuns(document, in: range).map { ($0, runTranslations.next()) }
+            guard translated[index] != original else { continue }
+            let paragraph = NSMutableAttributedString(string: translated[index], attributes: dominantAttributes(document, in: range))
+            let ns = translated[index] as NSString
+            var searchFrom = 0
+            for (run, translation) in runs {
+                // The run's own translation, or its original text (names and numbers often stay).
+                for candidate in [translation, run.text].compactMap({ $0?.trimmingCharacters(in: .whitespacesAndNewlines) })
+                where !candidate.isEmpty {
+                    var found = ns.range(
+                        of: candidate, options: .caseInsensitive, range: NSRange(location: searchFrom, length: ns.length - searchFrom))
+                    if found.location == NSNotFound { found = ns.range(of: candidate, options: .caseInsensitive) }
+                    guard found.location != NSNotFound else { continue }
+                    paragraph.setAttributes(run.attributes, range: found)
+                    searchFrom = NSMaxRange(found)
+                    break
+                }
+            }
+            replacements.append((range, paragraph))
         }
+        for (range, text) in replacements.reversed() { out.replaceCharacters(in: range, with: text) }
         return out
+    }
+
+    /// Runs in `range` styled differently from the paragraph's longest run, with some text.
+    private static func styledRuns(
+        _ string: NSAttributedString, in range: NSRange
+    ) -> [(text: String, attributes: [NSAttributedString.Key: Any])] {
+        let dominant = dominantAttributes(string, in: range) as NSDictionary
+        var runs: [(text: String, attributes: [NSAttributedString.Key: Any])] = []
+        string.enumerateAttributes(in: range) { attributes, run, _ in
+            let text = (string.string as NSString).substring(with: run)
+            guard !dominant.isEqual(to: attributes), !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return }
+            runs.append((text, attributes))
+        }
+        return runs
     }
 
     /// Ranges of each paragraph's text, without its line terminator.

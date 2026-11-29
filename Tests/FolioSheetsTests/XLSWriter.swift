@@ -6,6 +6,8 @@ nonisolated enum XLSWriter {
     enum Cell {
         case sst(Int), number(Double, xf: UInt16 = 0), rk(UInt32), bool(Bool), error(UInt8)
         case formulaNumber(Double), formulaString(String)
+        /// A cached number with these formula tokens (`rgce`).
+        case formula(Double, [UInt8])
         case mulRK([UInt32])
     }
 
@@ -67,6 +69,8 @@ nonisolated enum XLSWriter {
                 case .bool(let b): stream += record(0x0205, head + le16(0) + [b ? 1 : 0, 0])
                 case .error(let code): stream += record(0x0205, head + le16(0) + [code, 1])
                 case .formulaNumber(let d): stream += record(0x0006, join(head, le16(0), f64(d), formulaTail))
+                case .formula(let d, let rgce):
+                    stream += record(0x0006, join(head, le16(0), f64(d), le16(0), le32(0), le16(UInt16(rgce.count)), rgce))
                 case .formulaString(let s):
                     stream += record(0x0006, join(head, le16(0), [0, 0, 0, 0, 0, 0, 0xFF, 0xFF], formulaTail))
                     stream += record(0x0207, unicode(s))

@@ -43,6 +43,44 @@ struct UnlockView: View {
     }
 }
 
+/// "Remove Password…" when the file has a separate owner password: asks for it.
+struct OwnerPasswordSheet: View {
+    let model: PDFEditorModel
+    @Environment(\.dismiss) private var dismiss
+    @State private var password = ""
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            VStack(alignment: .leading, spacing: 4) {
+                Text("Enter the owner password").font(.system(size: 15, weight: .semibold))
+                Text("This PDF has a separate owner password, and removing its protection needs it.")
+                    .font(.system(size: 13)).foregroundStyle(Hero.muted)
+            }
+            SecureField("Owner password", text: $password).textFieldStyle(.hero).onSubmit(save)
+            HStack {
+                Spacer()
+                Button("Cancel") { dismiss() }
+                    .buttonStyle(.hero(.secondary))
+                    .keyboardShortcut(.cancelAction)
+                Button("Save Unlocked Copy…", action: save)
+                    .buttonStyle(.hero(.primary))
+                    .keyboardShortcut(.defaultAction)
+                    .disabled(password.isEmpty)
+            }
+        }
+        .padding(24)
+        .frame(width: 420)
+        .background(Hero.surface)
+    }
+
+    private func save() {
+        guard !password.isEmpty else { return }
+        let password = password
+        dismiss()
+        Task { await model.exportUnprotected(ownerPassword: password) }
+    }
+}
+
 /// "Protect with Password…": a password, typed twice, and what readers may do.
 struct ProtectSheet: View {
     let model: PDFEditorModel

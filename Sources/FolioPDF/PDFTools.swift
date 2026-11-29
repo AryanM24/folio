@@ -90,10 +90,10 @@ public enum PDFTools {
         FolioTool(
             id: "pdf.unlock", title: "Remove Password", subtitle: "Save a copy with no password or restrictions",
             symbol: "lock.open", inputTypes: [.pdf],
-            options: [.secret(id: "password", label: "Password")]
+            options: [.secret(id: "password", label: "Password"), .secret(id: "owner_password", label: "Owner password (if it has one)")]
         ) { inputs, options in
-            let password = options["password"]
-            return try await Background.run { try inputs.map { try PDFToolJobs.unlock($0, password: password) } }
+            let (password, owner) = (options["password"], options["owner_password"])
+            return try await Background.run { try inputs.map { try PDFToolJobs.unlock($0, password: password, owner: owner) } }
         },
         FolioTool(
             id: "pdf.protect", title: "Protect with Password", subtitle: "Save a copy that needs a password to open",
@@ -228,8 +228,11 @@ nonisolated enum PDFToolJobs {
     }
 
     /// "<name> unlocked.pdf": no password, no restrictions, every page kept.
-    static func unlock(_ input: URL, password: String?) throws -> URL {
-        let document = try PDFSecurity.open(input, password: password)
+    /// The owner password, when the file has a separate one, also opens it.
+    static func unlock(_ input: URL, password: String?, owner: String? = nil) throws -> URL {
+        let open = [password, owner].compactMap { $0 }.first { !$0.isEmpty }
+        let document = try PDFSecurity.open(input, password: open)
+        try PDFSecurity.grantOwnerAccess(document, ownerPassword: owner, name: input.lastPathComponent)
         let pages = document.pageCount
         let plain = try PDFSecurity.unprotected(document, name: input.lastPathComponent)
         let data = try PDFOperations.data(plain)
@@ -255,10 +258,13 @@ nonisolated enum PDFToolJobs {
         let (box, matches, redacted) = try await Background.run {
             let document = try PDFOperations.load(input)
             let matches = try RedactionFinder.find(in: document, kinds: kinds, regex: regex)
-            return (Unchecked(value: document), matches, Unchecked(value: try RedactionFinder.redactedPages(document, matches: matches)))
+            let original = Dictionary(uniqueKeysWithValues: Set(matches.map(\.page)).map { ($0, document.page(at: $0)?.string ?? "") })
+            let pages = try RedactionFinder.redactedPages(document, matches: matches)
+            return (Unchecked(value: document), matches, Unchecked(value: (pages, original)))
         }
         guard !matches.isEmpty else { throw FolioError("Nothing in “\(input.lastPathComponent)” matched, so there's nothing to redact.") }
-        var pages = redacted.value
+        var pages = redacted.value.0
+        let original = redacted.value.1
         if searchable {
             for (index, page) in pages { pages[index] = try await TextRecognizer.searchable(page) }
         }
@@ -271,7 +277,7 @@ nonisolated enum PDFToolJobs {
             }
             let data = try PDFOperations.data(document)
             guard let reopened = PDFDocument(data: data) else { throw FolioError("Folio couldn't write the redacted PDF.") }
-            try RedactionFinder.verify(reopened, removed: matches)
+            try RedactionFinder.verify(reopened, removed: matches, original: original)
             return try write(data, nextTo: input, name: "\(input.deletingPathExtension().lastPathComponent) redacted", ext: "pdf")
         }
     }

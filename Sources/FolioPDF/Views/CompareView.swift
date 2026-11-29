@@ -91,13 +91,13 @@ struct CompareView: View {
         if result.pages.isEmpty {
             Text("Every page looks the same.").font(.system(size: 13)).foregroundStyle(Hero.muted).padding(8)
         }
-        ForEach(result.pages, id: \.page) { change in
+        ForEach(result.pages) { change in
             Button {
                 if change.onlyIn != "original" { model.go(toPage: change.page - 1) }
             } label: {
                 HStack(spacing: 12) {
                     Group {
-                        if let image = session.images[change.page] {
+                        if change.onlyIn == nil, let image = session.images[change.page] {
                             Image(nsImage: image).resizable().interpolation(.high).aspectRatio(contentMode: .fit)
                         } else {
                             Hero.backgroundTertiary

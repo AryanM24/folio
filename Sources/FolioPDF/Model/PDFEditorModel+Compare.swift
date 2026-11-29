@@ -31,7 +31,8 @@ extension PDFEditorModel {
                     let result = PDFComparer.compare(original, revision)
                     var images: [Int: NSImage] = [:]
                     for change in result.pages where change.onlyIn == nil {
-                        guard let a = original.page(at: change.page - 1), let b = revision.page(at: change.page - 1),
+                        guard let a = original.page(at: (change.originalPage ?? change.page) - 1),
+                            let b = revision.page(at: change.page - 1),
                             let image = PDFComparer.visualDiff(a, b, makeImage: true)?.image
                         else { continue }
                         images[change.page] = NSImage(cgImage: image, size: .zero)

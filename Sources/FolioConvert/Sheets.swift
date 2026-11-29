@@ -59,9 +59,9 @@ public nonisolated enum SheetConverter: FamilyConverter {
     static func importedTargets(from source: Format) -> [Target] {
         let drops: [String] =
             switch source {
-            case .xls: ["formulas (their values are kept)", "formatting", "charts"]
+            case .xls: ["formulas Folio can't decode (their values are kept)", "formatting", "charts"]
             case .sqlite: ["column types", "indexes and constraints", "binary data"]
-            case .ics: ["alarms", "attendees", "time zone rules"]
+            case .ics: ["alarms", "attendees"]
             case .vcf: ["photos", "extra fields"]
             default: []
             }

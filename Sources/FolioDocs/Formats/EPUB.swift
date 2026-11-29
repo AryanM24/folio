@@ -4,7 +4,7 @@ import FolioKit
 /// EPUB 2 and 3 packages: the reading order out, and a valid EPUB 3 in.
 ///
 /// Reading returns each spine document as raw XHTML with the package images inlined as
-/// `data:` URIs. It is not sanitized: callers lock it down before the HTML importer sees it,
+/// `data:` URIs and the package's linked stylesheets inlined as `<style>` blocks. It is not sanitized: callers lock it down before the HTML importer sees it,
 /// and nothing here ever loads a URL. Package links are resolved inside the ZIP only, and a
 /// link that climbs out of the package root is dropped.
 public nonisolated enum EPUB {
@@ -42,7 +42,9 @@ public nonisolated enum EPUB {
             guard let item = opf.manifest[idref], let path = ZipArchive.resolve(item.href, from: opfPath),
                 let data = ZipArchive.read(path, from: zip)
             else { continue }
-            chapters.append(inlineImages(in: chapterMarkup(decode(data)), chapter: path, zip: zip, types: types))
+            let html = decode(data)
+            let markup = linkedStyles(in: html, chapter: path, zip: zip, types: types) + chapterMarkup(html)
+            chapters.append(inlineImages(in: markup, chapter: path, zip: zip, types: types))
         }
         guard !chapters.isEmpty else { throw FolioError("This EPUB has no readable chapters.") }
         return Book(title: opf.title, author: opf.author, language: opf.language, chapters: chapters)
@@ -55,6 +57,29 @@ public nonisolated enum EPUB {
         let styles = matches(#"(<style\b[^>]*>.*?</style\s*>)"#, in: html).joined()
         let body = matches(#"<body\b[^>]*>(.*)</body\s*>"#, in: html).first ?? html
         return styles + body
+    }
+
+    static let linkTag = try! NSRegularExpression(pattern: #"<link\b[^>]*>"#, options: [.caseInsensitive])
+
+    /// The chapter's `<link rel="stylesheet">` files from inside the package, as `<style>`
+    /// blocks. Links that leave the package or aren't CSS are dropped; `HTMLLockdown.safeCSS` strips
+    /// `@import` and any URL in them that could reach the network.
+    static func linkedStyles(in html: String, chapter: String, zip: Data, types: [String: String]) -> String {
+        let head = matches(#"<head\b[^>]*>(.*?)</head\s*>"#, in: html).first ?? ""
+        let ns = head as NSString
+        var styles = ""
+        for match in linkTag.matches(in: head, range: NSRange(location: 0, length: ns.length)) {
+            let tag = ns.substring(with: match.range)
+            guard matches(#"\brel\s*=\s*["']([^"']*)["']"#, in: tag).first?.lowercased().contains("stylesheet") == true,
+                let href = matches(#"\bhref\s*=\s*["']([^"']*)["']"#, in: tag).first,
+                let path = ZipArchive.resolve(href, from: chapter),
+                types[path] == "text/css" || path.lowercased().hasSuffix(".css"),
+                let css = ZipArchive.read(path, from: zip)
+            else { continue }
+            // Sanitized here, before it's wrapped: safeCSS leaves no "<" that could end the block.
+            styles += "<style>" + HTMLLockdown.safeCSS(decode(css)) + "</style>"
+        }
+        return styles
     }
 
     static let imageReference = try! NSRegularExpression(
@@ -133,18 +158,44 @@ public nonisolated enum EPUB {
 
     // MARK: Writing
 
+    /// An image stored in the package, at `OEBPS/<path>`.
+    struct Image {
+        var path: String
+        var mediaType: String
+        var data: Data
+    }
+
     /// An EPUB 3 of `text`, one chapter per Title or Heading 1. Styles come from the Cocoa
-    /// HTML writer; images are left out.
+    /// HTML writer; images are stored in the package.
     public static func data(from text: NSAttributedString, title: String) throws -> Data {
         var chapters: [(title: String, body: String)] = []
+        var images: [Image] = []
         for range in chapterRanges(text) {
             let part = text.attributedSubstring(from: range)
             let firstLine = part.string.split(whereSeparator: \.isNewline).first.map { String($0).trimmingCharacters(in: .whitespaces) }
             let heading = firstLine.flatMap { $0.isEmpty ? nil : $0 } ?? title
-            chapters.append((heading, try xhtmlBody(part)))
+            chapters.append((heading, try xhtmlBody(part, images: &images)))
         }
         if chapters.isEmpty { chapters = [(title, "<p></p>")] }
-        return package(title: title, chapters: chapters)
+        return package(title: title, chapters: chapters, images: images)
+    }
+
+    /// The bytes and media type of an image attachment, re-encoded as PNG unless it's
+    /// already a type every EPUB reader shows.
+    static func imageData(_ attachment: NSTextAttachment) -> (data: Data, mediaType: String, ext: String)? {
+        let core: [String: String] = ["png": "image/png", "jpg": "image/jpeg", "jpeg": "image/jpeg", "gif": "image/gif"]
+        if let wrapper = attachment.fileWrapper, let data = wrapper.regularFileContents {
+            let ext = ((wrapper.preferredFilename ?? wrapper.filename ?? "") as NSString).pathExtension.lowercased()
+            if let type = core[ext] { return (data, type, ext) }
+            if let rep = NSBitmapImageRep(data: data), let png = rep.representation(using: .png, properties: [:]) {
+                return (png, "image/png", "png")
+            }
+        }
+        guard let image = attachment.image ?? (attachment.attachmentCell as? NSCell)?.image,
+            let tiff = image.tiffRepresentation, let rep = NSBitmapImageRep(data: tiff),
+            let png = rep.representation(using: .png, properties: [:])
+        else { return nil }
+        return (png, "image/png", "png")
     }
 
     /// Ranges that each start at a Title or Heading 1 paragraph (the first may not). A heading
@@ -174,16 +225,31 @@ public nonisolated enum EPUB {
         }
     }
 
-    /// Well-formed XHTML for `part`: the Cocoa HTML writer, tidied by `XMLDocument`.
-    static func xhtmlBody(_ part: NSAttributedString) throws -> String {
-        let html = try DocumentCodec.data(part, page: PageSetup(), as: .html)
+    /// Well-formed XHTML for `part`: the Cocoa HTML writer, tidied by `XMLDocument`. Image
+    /// attachments are added to `images` and referenced from where they stood.
+    static func xhtmlBody(_ part: NSAttributedString, images: inout [Image]) throws -> String {
+        // The writer's own <img> tags point at nothing, so each image becomes a text token
+        // first and an <img> of the stored file after tidying.
+        let marked = NSMutableAttributedString(attributedString: part)
+        let token = "folio-image-\(UUID().uuidString.prefix(8))-"
+        var tags: [String: String] = [:]
+        marked.enumerateAttribute(.attachment, in: NSRange(location: 0, length: marked.length), options: .reverse) { value, range, _ in
+            guard let attachment = value as? NSTextAttachment, let image = imageData(attachment) else { return }
+            let path = "images/image-\(images.count + 1).\(image.ext)"
+            images.append(Image(path: path, mediaType: image.mediaType, data: image.data))
+            let key = token + "\(images.count)."
+            tags[key] = #"<img src="\#(path)" alt=""/>"#
+            marked.replaceCharacters(in: range, with: NSAttributedString(string: key))
+        }
+        let html = try DocumentCodec.data(marked, page: PageSetup(), as: .html)
         let document = try XMLDocument(data: html, options: [.documentTidyHTML, .nodeLoadExternalEntitiesNever])
         for image in try document.nodes(forXPath: "//img") { image.detach() }
         // The Cocoa writer puts each marker in the item text ("<tab>•<tab>first"); readers add their own.
         for item in try document.nodes(forXPath: "//li") { stripMarker(item) }
         let styles = try document.nodes(forXPath: "//head/style").map(\.xmlString).joined()
-        let body = try document.nodes(forXPath: "//body").first.map { ($0.children ?? []).map(\.xmlString).joined() }
-        return styles + (body ?? "")
+        var body = try document.nodes(forXPath: "//body").first.map { ($0.children ?? []).map(\.xmlString).joined() } ?? ""
+        for (key, tag) in tags { body = body.replacingOccurrences(of: key, with: tag) }
+        return styles + body
     }
 
     static let marker = try! NSRegularExpression(pattern: #"^\s*(?:[•◦▪▫‣⁃–*☐☑✓-]|[0-9]+[.)]|[a-zA-Z][.)]|[ivxlcdmIVXLCDM]+[.)])\s*"#)
@@ -206,7 +272,7 @@ public nonisolated enum EPUB {
         }
     }
 
-    static func package(title: String, chapters: [(title: String, body: String)]) -> Data {
+    static func package(title: String, chapters: [(title: String, body: String)], images: [Image] = []) -> Data {
         let id = "urn:uuid:\(UUID().uuidString.lowercased())"
         let formatter = ISO8601DateFormatter()
         formatter.formatOptions = [.withInternetDateTime]
@@ -230,6 +296,9 @@ public nonisolated enum EPUB {
             points.append(
                 #"    <navPoint id="p\#(index + 1)" playOrder="\#(index + 1)"><navLabel><text>\#(label)</text></navLabel>"#
                     + #"<content src="\#(file)"/></navPoint>"#)
+        }
+        for (index, image) in images.enumerated() {
+            items.append(#"    <item id="i\#(index + 1)" href="\#(image.path)" media-type="\#(image.mediaType)"/>"#)
         }
         let opf = """
             <?xml version="1.0" encoding="UTF-8"?>
@@ -274,6 +343,9 @@ public nonisolated enum EPUB {
         for (index, file) in files.enumerated() {
             let xhtml = page(title: chapters[index].title, body: chapters[index].body)
             entries.append(ZipArchive.Entry(path: "OEBPS/\(file)", data: Data(xhtml.utf8)))
+        }
+        for image in images {
+            entries.append(ZipArchive.Entry(path: "OEBPS/\(image.path)", data: image.data, stored: true))
         }
         return ZipArchive.archive(entries)
     }

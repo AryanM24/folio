@@ -146,6 +146,36 @@ struct TableImportTests {
         #expect(text.split(separator: "\r\n").allSatisfy { $0.utf8.count <= 75 })
     }
 
+    @Test("iCalendar: a TZID macOS doesn't know takes its offset from the file's VTIMEZONE")
+    func icsTimeZoneRules() {
+        let ics = [
+            "BEGIN:VCALENDAR", "VERSION:2.0",
+            "BEGIN:VTIMEZONE", "TZID:Our Eastern",
+            "BEGIN:STANDARD", "DTSTART:19701101T020000", "RRULE:FREQ=YEARLY;BYMONTH=11;BYDAY=1SU", "TZOFFSETFROM:-0400",
+            "TZOFFSETTO:-0500", "END:STANDARD",
+            "BEGIN:DAYLIGHT", "DTSTART:19700308T020000", "RRULE:FREQ=YEARLY;BYMONTH=3;BYDAY=2SU", "TZOFFSETFROM:-0500",
+            "TZOFFSETTO:-0400", "END:DAYLIGHT", "END:VTIMEZONE",
+            "BEGIN:VTIMEZONE", "TZID:Our Europe",
+            "BEGIN:STANDARD", "DTSTART:19701025T030000", "RRULE:FREQ=YEARLY;BYMONTH=10;BYDAY=-1SU", "TZOFFSETTO:+0100",
+            "END:STANDARD",
+            "BEGIN:DAYLIGHT", "DTSTART:19700329T020000", "RRULE:FREQ=YEARLY;BYMONTH=3;BYDAY=-1SU", "TZOFFSETTO:+0200",
+            "END:DAYLIGHT", "END:VTIMEZONE",
+            "BEGIN:VTIMEZONE", "TZID:Fixed", "BEGIN:STANDARD", "DTSTART:19700101T000000", "TZOFFSETTO:+0530", "END:STANDARD",
+            "END:VTIMEZONE",
+            "BEGIN:VEVENT", "DTSTART;TZID=Our Eastern:20260115T090000", "DTEND;TZID=Our Eastern:20260715T090000", "END:VEVENT",
+            "BEGIN:VEVENT", "DTSTART;TZID=Our Europe:20260328T120000", "DTEND;TZID=Our Europe:20260330T120000", "END:VEVENT",
+            "BEGIN:VEVENT", "DTSTART;TZID=Fixed:20260601T080000", "DTEND;TZID=Nowhere:20260601T090000", "END:VEVENT",
+            "END:VCALENDAR",
+        ].joined(separator: "\r\n")
+        let sheet = ICSCodec.read(Data(ics.utf8)).sheets[0]
+        func cell(_ a1: String) -> String { sheet[CellRef(a1: a1)!] }
+        #expect(cell("B2") == "2026-01-15T09:00:00-05:00" && cell("C2") == "2026-07-15T09:00:00-04:00")
+        #expect(cell("B3") == "2026-03-28T12:00:00+01:00" && cell("C3") == "2026-03-30T12:00:00+02:00")
+        #expect(cell("B4") == "2026-06-01T08:00:00+05:30")
+        #expect(cell("C4") == "2026-06-01T09:00:00")  // no rules and no system zone: left as local time
+        #expect(cell("E2") == "Our Eastern")
+    }
+
     @Test("Text from an untrusted source can't become a formula in CSV")
     func formulaInjection() async throws {
         let folder = try scratchFolder()

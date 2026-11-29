@@ -41,8 +41,10 @@ nonisolated enum SheetImport {
         case .xls:
             do {
                 let report = try XLSReader.readReport(data)
-                if report.formulas > 0 { notes.dropped.append("formulas") }
-                if report.formulas > 0 { notes.warnings.append("\(report.formulas) formulas came across as their last calculated values.") }
+                if report.formulaValuesOnly > 0 {
+                    notes.dropped.append("formulas")
+                    notes.warnings.append("\(report.formulaValuesOnly) formulas came across as their last calculated values.")
+                }
                 if report.skippedSheets > 0 { notes.dropped.append("chart and macro sheets") }
                 notes.dropped.append("formatting")
                 return (report.workbook, notes)

@@ -118,6 +118,27 @@ struct DataConverterTests {
         #expect(back?["Count"] as? Int == 3 && back?["Ratio"] as? Double == 1.5 && back?["On"] as? Bool == true)
     }
 
+    @Test("JSON → plist and TOML keep key order and list the nulls they drop")
+    func keyOrderAndNulls() async throws {
+        let folder = try scratchFolder()
+        let input = folder.appending(path: "config.json")
+        try write(#"{"zeta": 1, "alpha": {"port": null, "host": "a<b"}, "list": [1, null], "mid": 2.5}"#, to: input)
+        let plist = await convert(input, to: .plist, into: folder.appending(path: "plist"))
+        #expect(plist.status == .ok, "\(String(describing: plist.error))")
+        let text = try read(plist.output)
+        let order = ["<key>zeta</key>", "<key>alpha</key>", "<key>host</key>", "<key>list</key>", "<key>mid</key>"]
+        let positions = order.compactMap { text.range(of: $0)?.lowerBound }
+        #expect(positions.count == order.count && positions == positions.sorted())
+        #expect(!text.contains("<key>port</key>") && text.contains("a&lt;b"))
+        #expect(plist.dropped == ["null at alpha.port", "null at list[1]"])
+        let back = try PropertyListSerialization.propertyList(from: try Data(contentsOf: try output(plist)), format: nil) as? [String: Any]
+        #expect(back?["mid"] as? Double == 2.5 && (back?["list"] as? [Int]) == [1])
+
+        let toml = await convert(input, to: .toml, into: folder.appending(path: "toml"))
+        #expect(toml.status == .ok, "\(String(describing: toml.error))")
+        #expect(toml.dropped == ["null at alpha.port", "null at list[1]"])
+    }
+
     @Test("XML ↔ JSON keeps attributes, repeated children and text")
     func xml() async throws {
         let folder = try scratchFolder()
