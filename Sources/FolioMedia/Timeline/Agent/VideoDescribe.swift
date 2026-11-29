@@ -9,10 +9,16 @@ public nonisolated extension VideoAgent {
             throw FolioError("“ops” must be a non-empty list of {\"op\": …} objects.")
         }
         guard list.count <= 2000 else { throw FolioError("At most 2,000 ops per call.") }
-        var p = try load(project)
+        let original = try load(project)
+        var p = original
         let results = try await VideoOps.apply(list, to: &p, context: VideoOps.Context(check: check, progress: progress))
-        if !dryRun { try save(p, to: project) }
         var out = describe(p, at: project, clips: false)
+        // The state before goes in the history under an id, so this edit can be taken back (folio_video_history).
+        if !dryRun, p != original {
+            out["action_id"] = (try? ProjectHistory(project: project).record(
+                before: try ProjectFile.encode(original), summary: ProjectHistory.summary(ofOps: list)))?.id
+        }
+        if !dryRun { try save(p, to: project) }
         out["results"] = results
         out["saved"] = !dryRun
         return try encode(out)
@@ -60,6 +66,7 @@ nonisolated extension VideoAgent {
             if t.isMuted { o["muted"] = true }
             if t.isHidden { o["hidden"] = true }
             if t.isLocked { o["locked"] = true }
+            if !t.isSyncLocked { o["sync_locked"] = false }
             if t.volume != 1 { o["volume_db"] = finite(decibels(t.volume)) }
             if let d = t.ducking { o["ducking"] = ["amount_db": d.amount, "fade_s": d.fade.json] }
             if clips { o["clips"] = t.clips.enumerated().map { clipJSON($1, index: $0, in: p) } }
@@ -75,7 +82,17 @@ nonisolated extension VideoAgent {
         out["transcripts"] = p.transcripts.map {
             ["source": $0.sourceID.description, "language": $0.locale, "words": $0.words.count] as [String: Any]
         }
-        out["markers"] = p.markers.map { ["time_s": $0.time.json, "name": $0.name, "kind": $0.kind.rawValue] as [String: Any] }
+        out["markers"] = p.markers.map { m in
+            var o: [String: Any] = ["id": m.id.description, "time_s": m.time.json, "name": m.name, "kind": m.kind.rawValue]
+            if let d = m.duration { o["duration_s"] = d.json }
+            if let note = m.note { o["note"] = note }
+            if let color = m.color { o["color"] = color }
+            return o
+        }
+        out["timelines"] = p.timelines.map {
+            ["id": $0.id.description, "name": $0.name, "active": $0.isActive, "duration_s": $0.duration.json] as [String: Any]
+        }
+        if let groups = p.multicams { out["multicams"] = groups.map { VideoOps.multicamJSON($0, in: p) } }
         return out
     }
 
@@ -94,6 +111,8 @@ nonisolated extension VideoAgent {
         case .title(let t): o["title"] = t.text
         }
         if !c.isEnabled { o["enabled"] = false }
+        if let g = c.groupID { o["link"] = g.description }
+        if let stamp = c.multicam { o["multicam"] = ["group": stamp.group.description, "angle": stamp.angle] }
         if let speed = c.retime.constantSpeed, speed != .one { o["speed"] = round3(speed.doubleValue) }
         if c.retime.segments.count > 1 { o["speed_ramp"] = c.retime.segments.map { [$0.start.json, round3($0.speed.doubleValue)] } }
         if c.retime.reversed { o["reversed"] = true }
@@ -105,6 +124,9 @@ nonisolated extension VideoAgent {
             var t: [String: Any] = ["fit": tr.fit.rawValue]
             if tr.scale.isAnimated || tr.scale.value != 1 { t["scale"] = tr.scale.isAnimated ? "animated" : tr.scale.value as Any }
             if tr.position.isAnimated || tr.position.value != .zero { t["position"] = [tr.position.value.x, tr.position.value.y] }
+            if tr.opacity.isAnimated || tr.opacity.value != 1 { t["opacity"] = tr.opacity.isAnimated ? "animated" : tr.opacity.value as Any }
+            if let blend = tr.blendMode { t["blend_mode"] = snake(blend.rawValue) }
+            if let blur = tr.blur { t["blur"] = blur.isAnimated ? "animated" : blur.value as Any }
             o["transform"] = t
         }
         let a = c.audio
@@ -120,5 +142,14 @@ nonisolated extension VideoAgent {
     static func effectJSON(_ e: Effect) -> Any {
         let key = VideoOps.key(of: e.kind)
         return e.isEnabled ? key : "\(key) (off)"
+    }
+}
+
+public nonisolated extension VideoAgent {
+    /// `count` times spread evenly over `start`…`end` (both ends included when there are two or more).
+    static func evenTimes(from start: Double, to end: Double, count: Int) -> [Double] {
+        let n = min(max(count, 1), 12)
+        guard n > 1 else { return [start] }
+        return (0..<n).map { round3(start + (end - start) * Double($0) / Double(n - 1)) }
     }
 }

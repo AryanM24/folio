@@ -12,4 +12,9 @@ nonisolated struct OpHandler: Sendable {
 nonisolated extension VideoOps {
     /// Every op from feature files, by name. Add a feature's table with `.merging(…) { a, _ in a }`.
     static let extensions: [String: OpHandler] = [String: OpHandler]()
+        .merging(timelineOps) { a, _ in a }
+        .merging(layoutOps) { a, _ in a }
+        .merging(clipOps) { a, _ in a }
+        .merging(markerOps) { a, _ in a }
+        .merging(multicamOps) { a, _ in a }
 }

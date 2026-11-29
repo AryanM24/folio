@@ -9,6 +9,8 @@ nonisolated protocol Interpolatable: Codable, Equatable, Sendable {
 /// The curve from one keyframe to the next. Stored on the earlier keyframe.
 nonisolated enum Interpolation: String, Codable, Sendable, CaseIterable {
     case linear, easeIn, easeOut, easeInOut
+    /// Stronger curves: slow start, slow end, or both.
+    case easeInCubic, easeOutCubic, easeInOutCubic
     /// Keep the earlier value until the next keyframe.
     case hold
 
@@ -18,6 +20,9 @@ nonisolated enum Interpolation: String, Codable, Sendable, CaseIterable {
         case .easeIn: t * t
         case .easeOut: 1 - (1 - t) * (1 - t)
         case .easeInOut: t * t * (3 - 2 * t)
+        case .easeInCubic: t * t * t
+        case .easeOutCubic: 1 - pow(1 - t, 3)
+        case .easeInOutCubic: t < 0.5 ? 4 * t * t * t : 1 - pow(-2 * t + 2, 3) / 2
         case .hold: 0
         }
     }
@@ -61,6 +66,11 @@ nonisolated struct Keyframed<Value: Interpolatable>: Equatable, Sendable {
         keys.removeAll { $0.time == time }
         let key = Keyframe(time: time, value: newValue, interpolation: interpolation)
         keys.insert(key, at: keys.firstIndex { $0.time > time } ?? keys.endIndex)
+    }
+
+    /// Changes the curve leaving the keyframe at `time`, if there is one.
+    mutating func setInterpolation(_ interpolation: Interpolation, at time: Time) {
+        if let i = keys.firstIndex(where: { $0.time == time }) { keys[i].interpolation = interpolation }
     }
 
     mutating func removeKey(at time: Time) {

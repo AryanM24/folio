@@ -6,7 +6,7 @@ import Foundation
 /// The video editor's MCP tools: thin wrappers that check paths and turn `VideoAgent`'s JSON
 /// into tool output. The workflow is documented in docs/AGENTS.md › Video editing.
 public nonisolated enum VideoTools {
-    public static let all: [MCPTool] = [probe, analyze, project, edit, preview, render]
+    public static let all: [MCPTool] = [probe, analyze, project, edit, preview, render, history]
 
     // MARK: Plumbing
 
@@ -160,7 +160,10 @@ public nonisolated enum VideoTools {
                 transform{clip|clips, fit:fit|fill|stretch|none, scale, position:[x,y], rotation, opacity, crop{top,left,bottom,right}, keyframes{scale|position|rotation|opacity:[[t, value, ease?]…]}, backdrop{blur|color}} · punch_in{clip|clips, scale=1.15, at?, duration? (ease to it), ease} ·
                 log_input{source|sources|"all", conversion:tone_mapped|none|off, exposure (stops)} (Apple Log is detected on import and converted to Rec.709 with a filmic roll-off; use none with an Apple Log LUT) · effect{clip|clips|track or target:"master", type, params, enabled} (upserts one of each type) and remove_effect{…, type}. Types and params: color{exposure, contrast, saturation, vibrance, temperature (K of the light), tint, highlights, shadows} · grade{offset, lift, gamma, gain (number or [r,g,b]), contrast, pivot, saturation, curve, red_curve, green_curve, blue_curve ([[x,y]…] in 0-1), secondaries[{hue (deg), width, hue_shift, saturation, luminance}]} · lut{path to .cube, intensity} · look{look:mono|noir|chrome|fade|instant|process|transfer|tonal|sepia, intensity} · vignette{intensity, radius} · grain{amount} · blur{radius} · sharpen{amount} · denoise{strength} · stabilize{strength} · letterbox{aspect=2.39, color} · remove_background{subject:people|subject} ·
                 audio{clip|clips|track, volume_db, volume_keyframes[[t,db]…], fade_in, fade_out, pan, isolate_voice (noise reduction), eq[{kind:peak|low_shelf|high_shelf|high_pass|low_pass, frequency, gain_db, q}], enabled} · track{track, volume_db, muted, hidden, locked, name, ducking:{amount_db, fade_s}|true|null} (ducking lowers a music track under transcribed speech) · add_track{kind:video|audio|title, name} · remove_track{track} · detach_audio{clip} · normalize_loudness{target_lufs=-14, ceiling_dbfs=-1} (measures the whole mix, sets the master gain) ·
-                title{text, at, duration, track?, style{font, size, weight, color, alignment, letter_spacing, stroke, shadow, box}, animation_in/out:none|fade|slide_up|slide_down|scale|typewriter, position:[x,y], background} · marker{at, name, kind:standard|chapter|todo} · canvas{width, height, aspect:16:9|9:16|1:1|4:5|4:3|21:9, fps (before adding clips), color_space, background}.
+                title{text, at, duration, track?, style{font, size, weight, color, alignment, letter_spacing, stroke, shadow, box}, animation_in/out:none|fade|slide_up|slide_down|scale|typewriter, position:[x,y], background} · marker{at, name, kind:standard|chapter|todo, duration? (a range marker), note?, color?} · update_marker{marker (id|name|index), at?, name?, kind?, duration? (0 = point), note?, color?, done?} · remove_marker{marker} · canvas{width, height, aspect:16:9|9:16|1:1|4:5|4:3|21:9|any w:h like 3:2 or 2.39:1, quality:720p|1080p|2K|4K (short edge), fps (before adding clips), color_space, dynamic_range:sdr|hdr_hlg|hdr_pq, background} ·
+                timeline{action:list|create|duplicate|switch|rename|delete, timeline?, name?, from?} (a project holds several timelines; the active one is what every op, preview and render uses; duplicate makes a copy with new ids to edit as a version) · apply_layout{layout:full|split|pip|sidebar|grid, clips:[…] (in slot order) or slots:[{slot, clips, anchor_x?, anchor_y?}], fit:fill|fit, corner, size, margin (pip), stacked (split), sidebar:left|right, sidebar_width, rows, columns} (slots: full; left/right or top/bottom; main/inset; main/side; r1c1…) · move_track{track, to} · track also takes sync_locked ·
+                set_clip{clip|clips|track, duration, ripple?, opacity, blend_mode:normal|multiply|screen|overlay|add|soft_light|hard_light|color_dodge|color_burn|darken|lighten|difference|exclusion, blur (fraction of frame height), name, enabled} · set_keyframes{clip|clips, property:opacity|rotation|scale|position|crop|blur|volume_db|pan, keyframes:[[t (clip-relative s), value(s), ease?]…] (position [t,x,y,ease], crop [t,top,left,bottom,right,ease]; empty clears; ease linear|ease_in|ease_out|ease_in_out|ease_in_cubic|ease_out_cubic|ease_in_out_cubic|hold)} · copy_clip_settings{from, clip|clips|track, attributes:[transform,effects,audio,transitions]} (transform includes blend and blur) · swap_media{clip, source} (keeps edits; linked clips on the same media follow) · link{clips} · unlink{clips} · detect_scenes{clips?, threshold, min_shot_s} (splits at shot changes) ·
+                create_multicam{members:[{source, kind:angle|mic|both, label?, offset_s? (pins it)}], name?, master?, at?, sync:auto|timecode|audio, max_lag_s, min_confidence} (syncs by timecode or by cross-correlating the sound; one program video track plus a sound track per mic) · change_cam{group?|clip?, entries:[{range:[start_s,end_s], angle}]} · get_multicam{group?|clip?, start?, end?} · dissolve_multicam{group?|clip?}. The result carries action_id: folio_video_history undoes it or restores a snapshot.
                 """,
             input: schema(
                 [
@@ -191,21 +194,30 @@ public nonisolated enum VideoTools {
         definition: MCPTools.definition(
             "folio_video_preview", title: "Preview the edit",
             description:
-                "PNG frames of a .folio-video project as it will render, with the grade, effects, titles and burned-in captions: one time, or up to 12 side by side as a contact sheet. Use it to check a grade, a cut or caption placement before rendering. Read-only.",
+                "PNG frames of a .folio-video project as it will render, with the grade, effects, titles and burned-in captions, side by side as a contact sheet. Give times_s (1 to 12 times), or range_s [start_s, end_s] with count (default 6, max 12) to sample evenly spaced frames across a stretch (to inspect a transition or a whole sequence); the times used come back in times_s. Use it to check a grade, a cut, a layout or caption placement before rendering. Read-only.",
             input: schema(
                 [
                     "project": ["type": "string"],
                     "times_s": ["type": "array", "items": ["type": "number"], "minItems": 1, "maxItems": 12],
+                    "range_s": ["type": "array", "items": ["type": "number"], "minItems": 2, "maxItems": 2],
+                    "count": ["type": "integer", "minimum": 1, "maximum": 12, "default": 6],
                     "max_dimension": ["type": "integer", "minimum": 64, "maximum": 1536, "default": 1024],
-                ], required: ["project", "times_s"]),
+                ], required: ["project"]),
             output: anyObject, readOnly: true, idempotent: true)
     ) { args, context in
         await output {
             let url = try existing(try args.requiredString("project"), context)
-            let times = try (args.values["times_s"]?.array ?? []).map {
+            var times = try (args.values["times_s"]?.array ?? []).map {
                 guard let d = $0.double else { throw ArgumentError("“times_s” must be numbers.") }
                 return d
             }
+            if let range = args.values["range_s"]?.array {
+                let r = range.compactMap(\.double)
+                guard r.count == 2, r[0] >= 0, r[1] > r[0] else { throw ArgumentError("“range_s” is [start_s, end_s] with end after start.") }
+                guard times.isEmpty else { throw ArgumentError("Give times_s or range_s, not both.") }
+                times = VideoAgent.evenTimes(from: r[0], to: r[1], count: try args.int("count", in: 1...12) ?? 6)
+            }
+            guard !times.isEmpty else { throw ArgumentError("Give times_s or range_s.") }
             let (png, info) = try await VideoAgent.preview(
                 url, times: times, maxDimension: try args.int("max_dimension", in: 64...1536) ?? 1024)
             return (info, "\(times.count) frame(s) of \(url.lastPathComponent)", png)

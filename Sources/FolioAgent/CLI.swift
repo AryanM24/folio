@@ -289,7 +289,7 @@ public nonisolated enum CLI {
         Command(
             name: "video", summary: "Probe, analyse, edit, preview and render video projects",
             help: """
-                Usage: folio video <probe|analyze|project|edit|preview|render> [ARGS.json | -] [--args JSON] [--out FILE.png] [--json]
+                Usage: folio video <probe|analyze|project|edit|preview|render|history> [ARGS.json | -] [--args JSON] [--out FILE.png] [--json]
 
                 Runs the matching folio_video_* MCP tool with ARGS, a JSON object read from a file,
                 from stdin (-) or from --args. The arguments and results are the same as the tool's;

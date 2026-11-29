@@ -39,15 +39,15 @@ nonisolated enum VideoOps {
         "effect": ["clip", "clips", "track", "target", "type", "params", "enabled"],
         "remove_effect": ["clip", "clips", "track", "target", "type"],
         "log_input": ["source", "sources", "conversion", "exposure"],
-        "canvas": ["width", "height", "fps", "color_space", "background", "aspect"],
+        "canvas": ["width", "height", "fps", "color_space", "dynamic_range", "background", "aspect", "quality"],
         "audio": [
             "clip", "clips", "track", "volume_db", "fade_in", "fade_out", "pan", "isolate_voice", "eq", "enabled", "volume_keyframes",
         ],
-        "track": ["track", "volume_db", "muted", "hidden", "locked", "name", "ducking"],
+        "track": ["track", "volume_db", "muted", "hidden", "locked", "sync_locked", "name", "ducking"],
         "add_track": ["kind", "name"],
         "remove_track": ["track"],
         "title": ["text", "at", "duration", "track", "style", "animation_in", "animation_out", "animation_s", "position", "background"],
-        "marker": ["at", "name", "kind"],
+        "marker": ["at", "name", "kind", "duration", "note", "color"],
         "detach_audio": ["clip", "clips"],
         "normalize_loudness": ["target_lufs", "ceiling_dbfs"],
     ]
@@ -65,9 +65,12 @@ nonisolated enum VideoOps {
             let args = AgentArgs(values, context: "op \(n) (\(name))")
             try args.only(keys)
             do {
-                var result =
-                    try await extensions[name].map { try await $0.apply(args, &p, context) }
-                    ?? apply(name, args, to: &p, context: context)
+                var result: [String: Any]
+                if let handler = extensions[name] {
+                    result = try await handler.apply(args, &p, context)
+                } else {
+                    result = try await apply(name, args, to: &p, context: context)
+                }
                 result["op"] = name
                 results.append(result)
             } catch let error as FolioError where error.message.hasPrefix("op ") {
@@ -369,6 +372,7 @@ nonisolated enum VideoOps {
             if let b = try a.bool("muted") { p.tracks[t].isMuted = b }
             if let b = try a.bool("hidden") { p.tracks[t].isHidden = b }
             if let b = try a.bool("locked") { p.tracks[t].isLocked = b }
+            if let b = try a.bool("sync_locked") { p.tracks[t].isSyncLocked = b }
             if let name = try a.string("name") { p.tracks[t].name = name }
             if a.values["ducking"] is NSNull || (isBool(a.values["ducking"]) && a.values["ducking"] as? Bool == false) {
                 p.tracks[t].ducking = nil
@@ -398,6 +402,7 @@ nonisolated enum VideoOps {
             let id = p.addMarker(
                 at: p.snap(try a.requiredTime("at")), name: try a.string("name") ?? "",
                 kind: try a.choice("kind", Marker.Kind.self) ?? .standard)
+            try setMarkerDetails(a, id: id, in: &p)
             return ["marker": id.description]
 
         case "detach_audio":
@@ -421,8 +426,31 @@ nonisolated enum VideoOps {
     // MARK: Settings
 
     static func applySettings(_ a: AgentArgs, to p: inout Project) throws {
-        if let aspect = try a.choice("aspect", AspectPreset.self) {
-            p.settings.canvas = CanvasSize(aspect, shortEdge: min(p.settings.canvas.width, p.settings.canvas.height))
+        if (a.has("aspect") || a.has("quality")) && (a.has("width") || a.has("height")) {
+            throw a.fail("Give width and height, or aspect and quality, not both.")
+        }
+        if a.has("aspect") || a.has("quality") {
+            let current = p.settings.canvas
+            var ratio = Double(current.width) / Double(current.height)
+            if let text = try a.string("aspect") {
+                let parts = text.split(whereSeparator: { ":x/".contains($0) }).compactMap { Double($0) }
+                guard (1...2).contains(parts.count), parts.allSatisfy({ $0 > 0 }) else {
+                    throw a.fail("“aspect” is width:height, like 16:9, 3:2 or 2.39:1.")
+                }
+                let (w, h) = (parts[0], parts.count == 2 ? parts[1] : 1)
+                guard (0.2...5).contains(w / h) else { throw a.fail("“aspect” is width:height, like 16:9, 3:2 or 2.39:1.") }
+                ratio = w / h
+            }
+            var short = min(current.width, current.height)
+            if let quality = try a.string("quality") {
+                let edges = ["720p": 720, "1080p": 1080, "2k": 1440, "4k": 2160]
+                guard let edge = edges[quality.lowercased()] else { throw a.fail("“quality” is 720p, 1080p, 2K or 4K.") }
+                short = edge
+            }
+            p.settings.canvas =
+                ratio >= 1
+                ? CanvasSize(width: Int((Double(short) * ratio).rounded()), height: short)
+                : CanvasSize(width: short, height: Int((Double(short) / ratio).rounded()))
         }
         if a.has("width") || a.has("height") {
             let w = try a.int("width") ?? p.settings.canvas.width, h = try a.int("height") ?? p.settings.canvas.height
@@ -437,6 +465,14 @@ nonisolated enum VideoOps {
             p.settings.frameRate = rate
         }
         if let cs = try a.choice("color_space", ColorSpace.self) { p.settings.colorSpace = cs }
+        if let range = try a.string("dynamic_range") {
+            switch range.lowercased() {
+            case "sdr": p.settings.colorSpace = .rec709
+            case "hdr", "hdr_hlg": p.settings.colorSpace = .rec2020HLG
+            case "hdr_pq": p.settings.colorSpace = .rec2020PQ
+            default: throw a.fail("“dynamic_range” is sdr, hdr_hlg or hdr_pq.")
+            }
+        }
         if let bg = try a.color("background") { p.settings.background = bg }
     }
 
@@ -871,4 +907,21 @@ nonisolated enum VideoOps {
 
 nonisolated extension Array {
     var nilIfEmpty: Self? { isEmpty ? nil : self }
+}
+
+nonisolated extension VideoOps {
+    /// `duration`, `note` and `color` of a marker; a duration of 0 makes it a one-frame marker again.
+    static func setMarkerDetails(_ a: AgentArgs, id: MarkerID, in p: inout Project) throws {
+        guard let i = p.markers.firstIndex(where: { $0.id == id }) else { throw FolioError("No such marker.") }
+        if a.has("duration") {
+            let d = p.snap(try a.requiredTime("duration"))
+            p.markers[i].duration = d > .zero ? d : nil
+        }
+        if let note = try a.string("note") { p.markers[i].note = note.isEmpty ? nil : note }
+        if a.has("color") {
+            guard let c = try a.color("color") else { return }
+            let byte = { (x: Double) in String(format: "%02X", Int((min(max(x, 0), 1) * 255).rounded())) }
+            p.markers[i].color = "#" + byte(c.red) + byte(c.green) + byte(c.blue)
+        }
+    }
 }

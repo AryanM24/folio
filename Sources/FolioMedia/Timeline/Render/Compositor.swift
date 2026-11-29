@@ -65,7 +65,11 @@ nonisolated class Compositor: NSObject, AVVideoCompositing, @unchecked Sendable 
         for item in instruction.items {
             switch item {
             case .layer(let layer):
-                if let drawn = draw(layer, at: time, size: size, scene: scene, frame: frame) { image = drawn.composited(over: image) }
+                if let drawn = draw(layer, at: time, size: size, scene: scene, frame: frame) {
+                    image =
+                        layer.clip.transform.blendMode.map { drawn.applyingFilter($0.filterName, parameters: [kCIInputBackgroundImageKey: image]) }
+                        ?? drawn.composited(over: image)
+                }
             case .transition(let transition, let window, let a, let b):
                 let from = a.flatMap { draw($0, at: time, size: size, scene: scene, frame: frame) }?.composited(over: clear) ?? clear
                 let to = b.flatMap { draw($0, at: time, size: size, scene: scene, frame: frame) }?.composited(over: clear) ?? clear
@@ -148,6 +152,10 @@ nonisolated class Compositor: NSObject, AVVideoCompositing, @unchecked Sendable 
                 .concatenating(CGAffineTransform(scaleX: transform.flipHorizontal ? -1 : 1, y: transform.flipVertical ? -1 : 1))
                 .concatenating(CGAffineTransform(rotationAngle: radians))
                 .concatenating(CGAffineTransform(translationX: size.width * (0.5 + position.x), y: size.height * (0.5 - position.y))))
+
+        if let blur = transform.blur?.value(at: offset), blur > 0 {
+            image = image.applyingGaussianBlur(sigma: blur * size.height).cropped(to: canvas)
+        }
 
         switch transform.backdrop {
         case nil: break

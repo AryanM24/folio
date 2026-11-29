@@ -84,6 +84,8 @@ nonisolated struct Clip: Codable, Equatable, Sendable, Identifiable {
     var audio = AudioSettings()
     var transitionIn: ClipTransition?
     var transitionOut: ClipTransition?
+    /// Set on the clips of a multicam group (see `MulticamGroup`).
+    var multicam: MulticamStamp?
 
     init(content: ClipContent, start: Time = .zero, duration: Time, sourceStart: Time = .zero) {
         self.content = content
@@ -194,6 +196,7 @@ nonisolated struct Clip: Codable, Equatable, Sendable, Identifiable {
         transform.rotation = transform.rotation.rebased(to: window)
         transform.opacity = transform.opacity.rebased(to: window)
         transform.crop = transform.crop.rebased(to: window)
+        transform.blur = transform.blur?.rebased(to: window)
         audio.volume = audio.volume.rebased(to: window)
         audio.pan = audio.pan.rebased(to: window)
         for i in effects.indices {
@@ -321,12 +324,22 @@ nonisolated struct Transform: Codable, Equatable, Sendable {
     var crop = Keyframed(Insets.zero)
     var flipHorizontal = false
     var flipVertical = false
+    /// How the layer combines with what's below; `nil` is plain "over".
+    var blendMode: BlendMode?
+    /// Gaussian blur of the whole layer, as a fraction of the frame height. `nil` is none.
+    var blur: Keyframed<Double>?
     /// Shapes the layer (a round camera bubble, rounded picture-in-picture).
     var mask: LayerMask?
     /// What fills the canvas around a fitted picture (blurred copy for vertical video).
     var backdrop: Backdrop?
 
     var isIdentity: Bool { self == Transform() }
+
+    /// `blur` for bindings: always present, stored as `nil` while it is 0 and not animated.
+    var blurValue: Keyframed<Double> {
+        get { blur ?? Keyframed(0) }
+        set { blur = newValue.isAnimated || newValue.value != 0 ? newValue : nil }
+    }
 }
 
 nonisolated enum LayerMask: Codable, Equatable, Sendable {
