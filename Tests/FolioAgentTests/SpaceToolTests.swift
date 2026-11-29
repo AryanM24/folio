@@ -273,6 +273,11 @@ struct SpaceToolTests {
         o.drive = "Work"
         o.paths = ["/etc/hosts"]
         #expect(await run(o, s).structured["error"]?["code"] == "PATH_NOT_ALLOWED")
+        // A folder would upload its whole tree, denied files included.
+        o.paths = [s.file.deletingLastPathComponent().path]
+        let calls = s.fake.calls.count
+        #expect(await run(o, s).isError)
+        #expect(s.fake.calls.count == calls)
     }
 
     @Test("the MCP definition leads with the instead-of line and marks restore's risk")

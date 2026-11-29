@@ -402,8 +402,15 @@ extension Agent {
                 guard !o.paths.isEmpty else { throw ConvertError(.unsupportedInput, "“paths” needs at least one local file.") }
                 let sources = try o.paths.map { path -> String in
                     let url = try context.policy.check(path, .read)
-                    guard FileManager.default.fileExists(atPath: url.path) else {
+                    var isFolder: ObjCBool = false
+                    guard FileManager.default.fileExists(atPath: url.path, isDirectory: &isFolder) else {
                         throw ConvertError(.notFound, "There's no file at \(path).")
+                    }
+                    // The CLI would upload a folder's whole tree, including files the folder rules deny
+                    // (a home folder holds ~/.ssh), so agents upload files only.
+                    guard !isFolder.boolValue else {
+                        throw ConvertError(
+                            .unsupportedInput, "\(url.lastPathComponent) is a folder. Upload files, for example from folio_find's results.")
                     }
                     return url.path
                 }
