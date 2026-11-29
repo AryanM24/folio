@@ -35,6 +35,18 @@ struct FolioLinkTests {
         #expect(parse("folio://open?path=https%3A%2F%2Fexample.com%2Fa.md") == nil)
     }
 
+    @Test func refusesNetworkAutomountPaths() {
+        for path in [
+            "/net/server/share/a.pdf", "/Network/Servers/x/a.pdf", "/automount/a.pdf", "/net", "/NET/s/a.pdf",
+            "/private/var/automount/a.pdf", "/System/Volumes/Data/Network/x",
+        ] {
+            #expect(FolioLink.resolve(path) == nil)
+        }
+        #expect(FolioLink.resolve("/Users/you/a.pdf") != nil)
+        #expect(FolioLink.existsLocally("/") == true)
+        #expect(FolioLink.existsLocally("/no/such/file") == false)
+    }
+
     @Test func ignoresMissingFiles() {
         let route = parse("folio://convert?path=/tmp/a.png&path=/tmp/gone.png") { $0 == "/tmp/a.png" }
         #expect(route == .convert([URL(filePath: "/tmp/a.png")], format: nil))

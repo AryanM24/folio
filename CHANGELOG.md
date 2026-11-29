@@ -4,6 +4,19 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 
 ## [Unreleased]
 
+## [0.2.4] - 2026-11-29
+
+### Added
+- **Smart clipboard actions in the menu bar.** The shelf looks at what you copied and offers the right actions:
+  - images: optimize, save as PNG, JPEG or HEIC, or copy the text in them;
+  - copied files: convert, or make a PDF of images;
+  - text: save as a designed PDF;
+  - PDFs: save or compress.
+- **Recent captures in the menu bar:** your latest screenshots and screen recordings with one-click optimize, copy text, compress, make GIF, convert and drag out. Captures saved by Vorssaint get a tag.
+- **Live progress in the menu bar icon** for conversions, tools, update downloads and jobs that agents run through Folio, with Cancel for Folio's own jobs.
+- **⌃⌥⌘C converts the files selected in Finder** from any app. Turn it off in Settings › Automations. The first time, macOS asks to let Folio see Finder's selection.
+- **`folio://` links**, so Vorssaint, Shortcuts, Raycast or any script can hand files to Folio: `convert`, `open`, `tool` and `search`. A link never runs anything on its own: Folio shows the Convert panel or asks before running a tool. Links accept only files on local disks.
+
 ## [0.2.3] - 2026-11-29
 
 ### Added
@@ -174,7 +187,8 @@ If you have 0.2.0, download 0.2.1 by hand once; after that Folio updates itself.
 ### Removed
 - The earlier browser-based editor. Folio is now a Mac app.
 
-[Unreleased]: https://github.com/AryanM24/folio/compare/v0.2.3...HEAD
+[Unreleased]: https://github.com/AryanM24/folio/compare/v0.2.4...HEAD
+[0.2.4]: https://github.com/AryanM24/folio/compare/v0.2.3...v0.2.4
 [0.2.3]: https://github.com/AryanM24/folio/compare/v0.2.2...v0.2.3
 [0.2.2]: https://github.com/AryanM24/folio/compare/v0.2.1...v0.2.2
 [0.2.1]: https://github.com/AryanM24/folio/compare/v0.2.0...v0.2.1

@@ -1,3 +1,4 @@
+import AppKit
 import FolioConvert
 import FolioKit
 import Foundation
@@ -22,7 +23,7 @@ nonisolated enum FolioLink {
 
     /// `nil` for another scheme, an unknown route, or a route missing what it needs.
     /// `exists` is injectable so tests don't need files.
-    static func parse(_ link: URL, exists: (String) -> Bool = { FileManager.default.fileExists(atPath: $0) }) -> Route? {
+    static func parse(_ link: URL, exists: (String) -> Bool = existsLocally) -> Route? {
         guard link.scheme?.lowercased() == "folio", let host = link.host(percentEncoded: false)?.lowercased() else { return nil }
         let items = URLComponents(url: link, resolvingAgainstBaseURL: false)?.queryItems ?? []
         func value(_ name: String) -> String? { items.first { $0.name == name }?.value }
@@ -60,7 +61,21 @@ nonisolated enum FolioLink {
         } else {
             return nil
         }
-        return URL(fileURLWithPath: path).standardizedFileURL
+        let url = URL(fileURLWithPath: path).standardizedFileURL
+        // A link must never make Folio reach out to the network: refuse the automount roots
+        // here, before anything touches the path. Mounted network volumes are refused in `existsLocally`.
+        // The default volume is case-insensitive, so compare lowercased.
+        let lower = url.path.lowercased()
+        let networkRoots = ["/net", "/network", "/automount", "/private/var/automount", "/system/volumes/data/network"]
+        if networkRoots.contains(where: { lower == $0 || lower.hasPrefix($0 + "/") }) { return nil }
+        return url
+    }
+
+    /// True when `path` exists on a local disk (internal or external), not a network share.
+    static func existsLocally(_ path: String) -> Bool {
+        guard FileManager.default.fileExists(atPath: path) else { return false }
+        let local = try? URL(fileURLWithPath: path).resourceValues(forKeys: [.volumeIsLocalKey]).volumeIsLocal
+        return local ?? false
     }
 
     private static func unique(_ urls: [URL]) -> [URL] {
@@ -86,6 +101,19 @@ enum FolioLinkHandler {
             guard let tool = ToolCatalog.tool(id: id) else {
                 return log.info("Ignored a folio:// link for unknown tool \(id, privacy: .public)")
             }
+            // Any web page can open a folio:// link, so a tool never starts from one without a yes.
+            let alert = NSAlert()
+            alert.messageText = "Run “\(tool.title)”?"
+            alert.informativeText =
+                (urls.isEmpty
+                    ? "Another app asked Folio to run this tool. You'll choose the files next."
+                    : "Another app asked Folio to run this tool on:\n" + urls.prefix(8).map(\.lastPathComponent).joined(separator: "\n")
+                        + (urls.count > 8 ? "\n…and \(urls.count - 8) more" : ""))
+                + "\n\nFolio only ever writes new files next to them."
+            alert.addButton(withTitle: "Run")
+            alert.addButton(withTitle: "Cancel")
+            NSApp.activate()
+            guard alert.runModal() == .alertFirstButtonReturn else { return }
             ToolRunner.shared.start(tool, inputs: urls)
         case .search(let query):
             WorkspaceModel.shared.paletteQuery = query

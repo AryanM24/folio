@@ -56,6 +56,16 @@ struct WorkflowSnapshotTests {
         try await write(CommandPalette(model: model).frame(width: 900, height: 640), "command-menu")
     }
 
+    @Test func menuBarShelf() async throws {
+        let job = JobCenter.shared.begin("Converting Trip.mov to MP4") {}
+        JobCenter.shared.update(job, fraction: 0.42)
+        ShelfPanel.shared.opened()
+        try await Task.sleep(for: .seconds(2))
+        try await write(ShelfView(history: .shared).frame(width: 296), "menu-bar-shelf")
+        ShelfPanel.shared.closed()
+        JobCenter.shared.end(job)
+    }
+
     private func write<V: View>(_ view: V, _ name: String) async throws {
         let root = view.background(Hero.background).environment(\.colorScheme, dark ? .dark : .light)
         let host = NSHostingView(rootView: root)
