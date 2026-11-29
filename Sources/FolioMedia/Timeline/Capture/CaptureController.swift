@@ -48,6 +48,7 @@ final class CaptureController {
     var recordsSystemAudio = true
     var recordsMicrophone = true
     var zoomsOnClicks = false
+    var recordsArea = false
     /// The chosen devices; nil is the system default.
     var cameraID: String?
     var microphoneID: String?
@@ -212,6 +213,7 @@ final class CaptureController {
             r.capturesSystemAudio = recordsSystemAudio
             r.capturesMicrophone = recordsMicrophone
             r.microphoneID = microphoneID
+            r.selectsArea = recordsArea
             return r
         case .camera:
             let r = CameraRecorder()
@@ -276,6 +278,7 @@ struct RecordingPanel: View {
                 Text(note).font(.system(size: 13)).foregroundStyle(Hero.muted).fixedSize(horizontal: false, vertical: true)
                 if capture.kind == .screen {
                     VStack(alignment: .leading, spacing: 8) {
+                        Toggle("Record part of the screen", isOn: $capture.recordsArea)
                         Toggle("Show the pointer", isOn: $capture.showsCursor)
                         Toggle("Record system audio", isOn: $capture.recordsSystemAudio)
                         Toggle("Record the microphone", isOn: $capture.recordsMicrophone)
@@ -347,7 +350,9 @@ struct RecordingPanel: View {
         let text =
             switch capture.kind {
             case .voiceOver: "The project plays from \(at) while you speak. The take goes on an audio track at \(at)."
-            case .screen: "Choose a display or window next. The recording goes into the timeline at \(at)."
+            case .screen:
+                (capture.recordsArea ? "Drag across the screen to choose the area next" : "Choose a display or window next")
+                    + ". The recording goes into the timeline at \(at)."
             case .camera: "The clip goes into the timeline at \(at), as a round inset when there’s picture there."
             }
         return text + " Files are saved in Movies › Folio Recordings."

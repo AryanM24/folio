@@ -68,6 +68,17 @@ struct CaptureFilesTests {
         #expect(!FileManager.default.fileExists(atPath: list.path))
     }
 
+    @Test func anAreaIsMeasuredFromItsDisplaysTopLeft() {
+        // Main 1440×900 at the origin; a second 1920×1080 display to its right, bottoms aligned.
+        let second = CGRect(x: 1440, y: 0, width: 1920, height: 1080)
+        let drag = CGRect(x: 1540, y: 80, width: 800, height: 600)
+        #expect(ScreenArea.sourceRect(drag, screen: second) == CGRect(x: 100, y: 400, width: 800, height: 600))
+        #expect(ScreenArea.global(drag, mainHeight: 900) == CGRect(x: 1540, y: 220, width: 800, height: 600))
+        // Dragged past the edge: only the part on the display.
+        let past = CGRect(x: 1400, y: 980, width: 200, height: 200)
+        #expect(ScreenArea.sourceRect(past, screen: second) == CGRect(x: 0, y: 0, width: 160, height: 100))
+    }
+
     @Test func aChosenDeviceThatsGoneFallsBackToTheDefault() {
         #expect(CaptureDevices.resolve("usb-mic", among: ["built-in", "usb-mic"]) == "usb-mic")
         #expect(CaptureDevices.resolve("usb-mic", among: ["built-in"]) == nil)
