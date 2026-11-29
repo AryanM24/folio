@@ -140,7 +140,7 @@ For many files at once there's [batch rename](docs/WORKFLOWS.md) with a live pre
 
 ## Install
 
-Download `Folio-0.2.0.dmg` from the [latest release](https://github.com/AryanM24/folio/releases/latest), open it and drag Folio to Applications. It needs macOS 15 or later on Apple silicon.
+Download `Folio.dmg` from the [latest release](https://github.com/AryanM24/folio/releases/latest), open it and drag Folio to Applications. It needs macOS 15 or later on Apple silicon. After that Folio keeps itself up to date: it checks once a day and installs new versions when you quit.
 
 This build is signed with a Developer ID but isn't notarized yet, so the first time you open it macOS says it can't check it for malware. Open **System Settings › Privacy & Security**, scroll to the message about Folio and click **Open Anyway**. You only do this once. Or, in Terminal:
 

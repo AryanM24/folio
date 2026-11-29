@@ -21,6 +21,7 @@ private struct GeneralSettings: View {
     @AppStorage("general.showWelcome") private var showWorkspace = true
     @AppStorage(ViewMode.key) private var viewMode = ViewMode.grid.rawValue
     @State private var libraryPath = Library.url.path(percentEncoded: false)
+    @AppStorage(Updater.automaticKey) private var updateAutomatically = true
 
     var body: some View {
         Form {
@@ -50,6 +51,20 @@ private struct GeneralSettings: View {
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
+            Toggle(isOn: $updateAutomatically) {
+                Text("Update automatically")
+                Text(updateStatus)
+            }
+            .onChange(of: updateAutomatically) { Updater.shared.start() }
+        }
+    }
+
+    private var updateStatus: String {
+        switch Updater.shared.state {
+        case .ready(let version): "Folio \(version) installs when you quit."
+        case .downloading(let version): "Downloading Folio \(version)…"
+        case .failed(let reason): reason
+        default: "Folio \(Updater.shared.current) checks once a day and installs new versions when you quit."
         }
     }
 }

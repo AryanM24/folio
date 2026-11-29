@@ -4,6 +4,13 @@ import SwiftUI
 /// App-wide menu additions. Editor-specific menus live in each editor module.
 struct FolioCommands: Commands {
     var body: some Commands {
+        CommandGroup(after: .appInfo) {
+            if case .ready(let version) = Updater.shared.state {
+                Button("Restart to Update to \(version)") { Updater.shared.restart() }
+            } else {
+                Button("Check for Updates…") { Updater.shared.checkNow() }
+            }
+        }
         CommandGroup(after: .importExport) {
             Menu("Tools") {
                 ForEach(ToolCatalog.all) { tool in

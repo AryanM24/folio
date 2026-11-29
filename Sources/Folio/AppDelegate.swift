@@ -24,6 +24,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         // Smart names in batch rename, only where the on-device model can run.
         if SmartNames.isAvailable { RenameSheet.suggestNames = { try await SmartNames.suggestNames(for: $0) } }
         ShelfController.shared.update()
+        Updater.shared.start()
+    }
+
+    /// A downloaded update replaces this copy as Folio quits.
+    func applicationWillTerminate(_ notification: Notification) {
+        Updater.shared.installIfReady()
     }
 
     /// Files dropped on the Dock icon (or opened from Finder). Holding ⌥ converts instead.

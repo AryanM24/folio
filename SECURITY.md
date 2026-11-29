@@ -2,7 +2,8 @@
 
 ## What Folio does with your files
 
-- Folio makes **no network requests**. There is no analytics, telemetry, crash reporting, account or update check.
+- The only network request Folio makes is a once-a-day update check with GitHub (turn it off in Settings › General). There is no analytics, telemetry, crash reporting or account, and the check sends nothing about you or your files.
+- An update is installed only if its zip matches the release's `SHA256SUMS.txt` and the app inside is signed with Folio's Developer ID (team `4UMH3T5AWL`). Debug and ad hoc builds never update themselves.
 - On-device AI (summaries, smart names, translation, tables from scans, video upscaling) uses Apple's frameworks on your Mac. Apple may download a model the first time you use one of these (the Apple Intelligence model, a translation language, the document reader); Folio itself sends nothing.
 - Files are read and written only where you open or save them. Tools write new files next to the files you give them and never modify the originals.
 - Agents using Folio's command-line tool or MCP server can never make it read or write `~/Library` (except iCloud Drive), `~/.ssh`, `~/.aws`, `~/.gnupg`, `~/.config`, `~/.kube`, `~/.docker`, `~/.netrc`, `~/.git-credentials`, `~/.npmrc`, `~/.pypirc`, `~/.zsh_history`, `~/.bash_history`, keychains or system folders, whatever folders they're allowed. See [docs/AGENTS.md](docs/AGENTS.md#security-model).

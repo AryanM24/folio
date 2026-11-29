@@ -4,6 +4,13 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 
 ## [Unreleased]
 
+## [0.2.1] - 2026-11-29
+
+### Added
+- Automatic updates. Once a day Folio checks GitHub for a new release, downloads it, checks the checksum and the Developer ID signature, and installs it when you quit. **Folio › Check for Updates…** checks now, and **Restart to Update** installs right away. Turn it off in Settings › General.
+
+If you have 0.2.0, download 0.2.1 by hand once; after that Folio updates itself.
+
 ## [0.2.0] - 2026-11-29
 
 0.2.0 adds a video editor, a layered image editor, more PDF tools, conversions for 108 source formats, folder automation and on-device AI. Work that was planned as 0.3 ships here too, so there is no separate 0.3.
@@ -140,6 +147,7 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 ### Removed
 - The earlier browser-based editor. Folio is now a Mac app.
 
-[Unreleased]: https://github.com/AryanM24/folio/compare/v0.2.0...HEAD
+[Unreleased]: https://github.com/AryanM24/folio/compare/v0.2.1...HEAD
+[0.2.1]: https://github.com/AryanM24/folio/compare/v0.2.0...v0.2.1
 [0.2.0]: https://github.com/AryanM24/folio/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/AryanM24/folio/releases/tag/v0.1.0
