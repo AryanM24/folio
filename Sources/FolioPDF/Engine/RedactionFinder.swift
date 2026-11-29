@@ -133,11 +133,15 @@ nonisolated enum RedactionFinder {
         return pages
     }
 
-    /// Fails when any matched text can still be read from its page.
+    /// Fails when a match's text can still be read inside its redacted rectangles. Only the
+    /// characters there count, so the same text elsewhere on the page (a short match often
+    /// repeats) doesn't make the check fail.
     static func verify(_ document: PDFDocument, removed matches: [Match]) throws {
         for match in matches {
-            let text = document.page(at: match.page)?.string ?? ""
-            if normalized(text).contains(normalized(match.text)) {
+            guard let page = document.page(at: match.page) else { continue }
+            // PDFKit selects by area the same way it measured the match, so this is the text under the boxes.
+            let inside = match.rects.map { page.selection(for: $0)?.string ?? "" }.joined()
+            if normalized(inside).contains(normalized(match.text)) {
                 throw FolioError("Redacted text is still readable on page \(match.page + 1), so Folio didn't save the file.")
             }
         }

@@ -52,6 +52,16 @@ import Testing
         #expect(try PDFOperations.load(input).page(at: 0)?.string?.contains("alice@example.com") == true)
     }
 
+    @Test func verifyChecksTheRedactedAreaNotTheWholePage() throws {
+        let matches = try RedactionFinder.find(in: Self.sample, kinds: [.email])
+        // Unredacted, the text under the box is still there.
+        #expect(throws: FolioError.self) { try RedactionFinder.verify(Self.sample, removed: matches) }
+        // The same word elsewhere on the page doesn't count: only what's inside the box does.
+        let elsewhere = RedactionFinder.Match(
+            page: 0, kind: .custom, text: "Page", location: 0, length: 4, rects: [CGRect(x: 300, y: 100, width: 60, height: 20)])
+        try RedactionFinder.verify(Self.sample, removed: [elsewhere])
+    }
+
     @Test func toolRefusesWhenNothingMatches() async throws {
         let folder = try Fixtures.temporaryFolder()
         let input = try Fixtures.write(Fixtures.document(pages: 1), to: folder, name: "plain")
