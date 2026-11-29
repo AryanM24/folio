@@ -4,7 +4,19 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 
 ## [Unreleased]
 
+## [0.2.5] - 2026-11-29
+
 ### Added
+- **A pro video editor, built to match Palmier Pro:**
+  - **Timeline:** insert and overwrite edits, ripple delete over ranges, moving clips across tracks, snapshots with history, several timelines per project, layout presets (split, picture-in-picture, sidebar, grid), markers, and multicam synced by timecode or audio.
+  - **Clips:** speed ramps, keyframes with easing for volume, opacity, position, scale, rotation, crop and blur, blend modes, copy clip settings, and swapping a clip's media.
+  - **Color and effects:** wheels, curves, hue curves, LUTs, scopes, matching a shot to a reference, blur, sharpen, noise reduction, chroma and luma keys, stylized effects, and masks that follow a subject.
+  - **Text and audio:** styled text with animation, caption presets, and SRT, VTT and ASS import. Filler-word and silence removal, beat detection, on-device speech cleanup and text to speech.
+  - **Library:** search footage by what's on screen or what's said, a shared assets library, and saved edit recipes.
+  - **On-device AI:** reframe for vertical or square, upscaling and frame interpolation.
+  - **Cloud AI (opt-in, off by default, with your own API keys):** image, video and audio generation, lip sync, AI transitions and AI edits. Media is only sent off your Mac when you turn this on.
+  - **Export:** H.264, HEVC and ProRes, HDR, an export queue, Premiere XML, FCPXML for Final Cut Pro and DaVinci Resolve, and a self-contained project package.
+  - **Agents:** dozens of new `folio_video_*` tools.
 - **Agent chat in the video editor.** A side panel (toolbar sparkles button, ⌥⌘A) runs your own Claude Code or Codex command with Folio's tools, streams its messages and tool calls, resumes the session for follow-ups, and has a Stop button, @-mentions of media and clips, and "Add range to chat" for the ruler selection. The project is saved before each turn and reloaded after it (⌘Z undoes). Folio sends nothing itself; the command you chose does its own networking.
 - Batch video ops for agents: `add_clips`, `ripple_delete_ranges`, `split_clips`, `move_clips` and `sync_clips`; `folio_video_project` can `list` projects in a folder and `describe` a window of the timeline. docs/AGENTS.md maps every Palmier Pro tool to its Folio equivalent.
 - **A LaTeX editor.** Open or create `.tex` files (*New › LaTeX*, ⌘K) and write with the compiled PDF beside the source:
@@ -200,7 +212,8 @@ If you have 0.2.0, download 0.2.1 by hand once; after that Folio updates itself.
 ### Removed
 - The earlier browser-based editor. Folio is now a Mac app.
 
-[Unreleased]: https://github.com/AryanM24/folio/compare/v0.2.4...HEAD
+[Unreleased]: https://github.com/AryanM24/folio/compare/v0.2.5...HEAD
+[0.2.5]: https://github.com/AryanM24/folio/compare/v0.2.4...v0.2.5
 [0.2.4]: https://github.com/AryanM24/folio/compare/v0.2.3...v0.2.4
 [0.2.3]: https://github.com/AryanM24/folio/compare/v0.2.2...v0.2.3
 [0.2.2]: https://github.com/AryanM24/folio/compare/v0.2.1...v0.2.2
