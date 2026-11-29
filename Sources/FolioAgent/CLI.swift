@@ -286,6 +286,44 @@ public nonisolated enum CLI {
             return emit(output, json: inv.has("json"))
         },
         Command(
+            name: "video", summary: "Probe, analyse, edit, preview and render video projects",
+            help: """
+                Usage: folio video <probe|analyze|project|edit|preview|render> [ARGS.json | -] [--args JSON] [--out FILE.png] [--json]
+
+                Runs the matching folio_video_* MCP tool with ARGS, a JSON object read from a file,
+                from stdin (-) or from --args. The arguments and results are the same as the tool's;
+                see docs/AGENTS.md › Video editing for the ops and an example edit.
+
+                  folio video probe --args '{"paths":["clip.mov"]}'
+                  folio video analyze --args '{"path":"clip.mov","kinds":["scenes","silence","transcript"]}'
+                  folio video project --args '{"action":"create","project":"cut.folio-video","sources":["clip.mov"]}'
+                  folio video edit ops.json
+                  folio video preview --args '{"project":"cut.folio-video","times_s":[5,60,300]}' --out sheet.png
+                  folio video render --args '{"project":"cut.folio-video","preset":"youtube_4k","loudness_lufs":-14}'
+                """,
+            values: ["args", "out"],
+            flags: ["json"]
+        ) { inv in
+            guard let name = inv.positionals.first, let tool = VideoTools.all.first(where: { $0.name == "folio_video_" + name }) else {
+                throw UsageError("Say what to do: probe, analyze, project, edit, preview or render.")
+            }
+            var raw = inv.value("args").map { Data($0.utf8) }
+            if raw == nil, inv.positionals.count > 1 {
+                let source = inv.positionals[1]
+                raw = source == "-" ? FileHandle.standardInput.readDataToEndOfFile() : FileManager.default.contents(atPath: source)
+                guard raw != nil else { throw UsageError("Couldn't read \(source).") }
+            }
+            guard let raw, case .object(let values)? = try? JSONDecoder().decode(JSONValue.self, from: raw) else {
+                throw UsageError("Give the arguments as a JSON object: a file, - for stdin, or --args.")
+            }
+            let output = try await tool.call(Arguments(values), context(progress: !inv.has("json")))
+            if let png = output.image, let out = inv.value("out") {
+                let url = try ToolContext(policy: .standard()).policy.check(out, .write)
+                try png.write(to: url, options: .withoutOverwriting)
+            }
+            return emit(output, json: inv.has("json"))
+        },
+        Command(
             name: "connect", summary: "Set up Folio in Claude Code, Claude Desktop, Cursor or Codex",
             help: """
                 Usage: folio connect claude|claude-desktop|cursor|codex [--print]

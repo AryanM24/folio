@@ -354,6 +354,8 @@ nonisolated struct AudioSettings: Codable, Equatable, Sendable {
     var fadeOut = Time.zero
     /// Run the sound through Voice Isolation (rendered once, cached).
     var isolateVoice = false
+    /// Parametric EQ, rendered once into a cached copy of the sound. `nil` or empty is flat.
+    var eq: [EQBand]?
 
     /// Linear gain for decibels.
     static func gain(decibels: Double) -> Double { pow(10, decibels / 20) }

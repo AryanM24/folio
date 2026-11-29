@@ -170,6 +170,8 @@ nonisolated extension EffectKind {
         case .redact(let regions): "Blur Faces (\(regions.count))"
         case .stabilize: "Stabilize"
         case .denoise: "Denoise"
+        case .grade: "Grade"
+        case .letterbox(let aspect, _): "Letterbox \(String(format: "%.2f", aspect)):1"
         }
     }
 }

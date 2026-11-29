@@ -25,6 +25,8 @@ nonisolated struct MediaSource: Codable, Equatable, Sendable, Identifiable {
     var width: Int?
     var height: Int?
     var hasAudio = false
+    /// Footage shot in a log profile, and how to convert it. `nil` for ordinary video.
+    var log: LogInput?
 
     var url: URL { URL(filePath: path) }
 

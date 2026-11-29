@@ -19,6 +19,8 @@ nonisolated enum EffectKind: Codable, Equatable, Sendable {
     case look(Look, intensity: Double = 1)
     /// A `.cube` file, referenced like media (path + bookmark), never copied in.
     case lut(LUTReference)
+    /// Lift, gamma, gain, curves and hue secondaries, compiled to one LUT.
+    case grade(Grade)
     case vignette(intensity: Double = 1, radius: Double = 1)
     case sharpen(amount: Double = 0.4)
     /// Gaussian blur radius as a fraction of the frame height.
@@ -32,6 +34,8 @@ nonisolated enum EffectKind: Codable, Equatable, Sendable {
     /// 0…1. The analysis pass caches the smoothed camera path; this is how strongly to use it.
     case stabilize(strength: Double = 0.7)
     case denoise(strength: Double = 0.5)
+    /// Bars to a wider (or taller) shape, e.g. 2.39 for scope. Usually a project effect.
+    case letterbox(aspect: Double, color: RGBA = .black)
 }
 
 /// Neutral values leave the picture untouched. The render order is fixed:

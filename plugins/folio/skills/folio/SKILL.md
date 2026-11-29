@@ -1,6 +1,6 @@
 ---
 name: folio
-description: Convert, compress, preview or read local files on a Mac with the Folio app's MCP tools (folio_inspect, folio_convert, folio_run, folio_extract, folio_preview, folio_formats). Use when the user asks to turn a document, spreadsheet, image, PDF, audio or video file into another format, make it smaller, combine or split PDFs, or read a document's text, instead of installing pandoc, ffmpeg, ImageMagick or Python packages.
+description: Convert, compress, preview or read local files on a Mac with the Folio app's MCP tools (folio_inspect, folio_convert, folio_run, folio_extract, folio_preview, folio_formats), and edit video end to end with the folio_video_* tools. Use when the user asks to turn a document, spreadsheet, image, PDF, audio or video file into another format, make it smaller, combine or split PDFs, read a document's text, or cut, grade, caption, mix and render a video (including Apple Log footage), instead of installing pandoc, ffmpeg, ImageMagick, Python packages or a video editor.
 ---
 
 # Using Folio
@@ -13,6 +13,7 @@ Folio is a native Mac app with built-in engines for documents, spreadsheets, ima
 - "Make this video small enough for email", "compress these PDFs"
 - "Combine these PDFs", "rotate scan.pdf", "split this PDF into pages", "make a GIF from this clip"
 - "What's in this PDF / spreadsheet?" when the file isn't plain text
+- "Edit this 20-minute Apple Log clip: cut the dead air, grade it, add captions and music, export for YouTube"
 
 Prefer Folio over installing a converter or writing a one-off script.
 
@@ -22,6 +23,10 @@ Prefer Folio over installing a converter or writing a one-off script.
 2. **Convert or run.** `folio_convert` with `to` (omit `to` to compress in the same format). Use `quality: "lossless"` when the user asks for no quality loss; it fails with `LOSSLESS_UNAVAILABLE` rather than degrading, and lists lossless alternatives. Use `dry_run: true` to show a plan first when many files are involved. For combine, split, rotate, watermark, page numbers, GIFs and the like, use `folio_run` with a `tool` id from `folio_formats` or `folio_inspect`.
 3. **Check.** For visual results, `folio_preview` returns a small PNG of a page, image or frame.
 4. **Read.** `folio_extract` returns Markdown or text in pages of up to 80,000 characters. Continue with `offset` set to `next_offset` while `truncated` is true.
+
+## Editing video
+
+Use the `folio_video_*` tools: `folio_video_probe` (codec, frame rate, Apple Log), `folio_video_analyze` (transcript, silence, shots, loudness, in the file's own seconds), `folio_video_project` (create a `.folio-video` project, or `describe` it to get clip ids), `folio_video_edit` (a list of ops applied atomically: cuts, `remove_silence`, grade, LUTs, effects, audio, `captions`, titles), `folio_video_preview` (a contact sheet of frames to check your work) and `folio_video_render`. Cut the dialogue first, then lay music on its own ducked track. Look at a preview before rendering, and render with `loudness_lufs: -14` for streaming. The full op list is in the `folio_video_edit` description; the workflow and an example are in docs/AGENTS.md › Video editing.
 
 ## Rules
 

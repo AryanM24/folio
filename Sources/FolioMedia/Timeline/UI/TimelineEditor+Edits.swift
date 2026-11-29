@@ -359,9 +359,19 @@ nonisolated enum MediaImport {
             width = Int(abs(shown.width).rounded())
             height = Int(abs(shown.height).rounded())
         }
-        return try MediaSource(
+        var source = try MediaSource(
             url: url, kind: video == nil ? .audio : .video, duration: Time(duration), frameRate: rate, width: width, height: height,
             hasAudio: audio != nil)
+        if let video, try await isAppleLog(video) { source.log = LogInput() }
+        return source
+    }
+
+    /// Whether the track says it was shot in Apple Log (iPhone 15 Pro and later).
+    static func isAppleLog(_ track: AVAssetTrack) async throws -> Bool {
+        try await track.load(.formatDescriptions).contains { description in
+            let value = CMFormatDescriptionGetExtension(description, extensionKey: kCMFormatDescriptionExtension_LogTransferFunction)
+            return (value as? String) == (kCMFormatDescriptionLogTransferFunction_AppleLog as String)
+        }
     }
 
     /// The standard rate nearest a track’s nominal rate (29.97 reads as 29.969…).

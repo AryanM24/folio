@@ -45,12 +45,15 @@ nonisolated final class RenderScene: Sendable {
     /// Background-removal masks by `RenderScene.maskKey`.
     let masks: [String: any FrameMasks]
     let cameraPaths: [SourceID: any CameraPath]
+    /// `ProjectSettings.masterEffects`, over the composed picture.
+    let master: [Effect]
 
     init(
         canvas: CanvasSize, background: RGBA, colorSpace: ColorSpace, images: [SourceID: UncheckedSendable<CIImage>] = [:],
         luts: [String: CubeLUT] = [:], captions: [(style: CaptionStyle, cues: [ResolvedCue])] = [],
-        masks: [String: any FrameMasks] = [:], cameraPaths: [SourceID: any CameraPath] = [:]
+        masks: [String: any FrameMasks] = [:], cameraPaths: [SourceID: any CameraPath] = [:], master: [Effect] = []
     ) {
+        self.master = master
         self.canvas = canvas
         self.background = background
         self.colorSpace = colorSpace

@@ -42,6 +42,14 @@ The server speaks MCP `2025-11-25` (and accepts `2025-06-18` and `2025-03-26`) o
 | `folio_preview` | A PNG (≤ 768 px) of a PDF page, image, video frame or document | yes |
 | `folio_formats` | Every supported pair, the quality levels and the tool ids | yes |
 | `folio_rename` | Batch-rename files in place with tokens; a dry run unless `dry_run` is false | no |
+| `folio_video_probe` | Codec, size, frame rate, bit depth, colour (Apple Log, HDR) and sound of media files | yes |
+| `folio_video_analyze` | Shots, silences, loudness, an on-device transcript, beats and filler words of one file | yes |
+| `folio_video_project` | Create a `.folio-video` project, or read one with every clip's id and times | no |
+| `folio_video_edit` | Apply a batch of edit ops to a project, atomically: cuts, grade, effects, audio, captions, titles | no |
+| `folio_video_preview` | PNG frames of the edit as it will render, up to 12 as a contact sheet | yes |
+| `folio_video_render` | Render the project to a movie, with progress and cancel | no |
+
+The video tools are described in [Video editing](#video-editing).
 
 ### `folio_convert`
 
@@ -137,6 +145,132 @@ Arguments: `paths` (required), `template` (default `{name}`), `find`, `replace`,
 
 Each item's `status` is `planned`, `renamed`, `unchanged`, `conflict` (the name is taken, so the file is skipped), `invalid` (with a `reason`) or `failed`. The rename stays in the file's own folder, keeps the extension, never overwrites, and needs write access to that folder under the allowed-folder rules below.
 
+## Video editing
+
+An agent can edit video end to end with the `folio_video_*` tools: probe and analyse the footage, build a timeline in a `.folio-video` project, grade it, mix it, caption it, check frames, and render. The project is the same file Folio's video editor opens, so a person can pick up where the agent stopped (or the other way round). Everything runs on this Mac with Apple frameworks: AVFoundation, Core Image, Apple Speech and Vision.
+
+Code: `Sources/FolioMedia/Timeline/Agent/` (`VideoAgent`, the ops in `VideoOps.swift`, rendering in `VideoRender.swift`), `Sources/FolioAgent/VideoTools.swift` (the MCP tools). Colour: `Render/LogColor.swift` (Apple Log) and `Render/GradeCube.swift` (the grade). EQ: `Analysis/AudioEQ.swift`.
+
+### Workflow
+
+1. **Probe** the files (`folio_video_probe`). Apple Log footage reports `"log": "apple_log"`; it's converted automatically (below).
+2. **Analyse** the long takes (`folio_video_analyze` with `kinds: ["transcript", "silence", "scenes", "loudness"]`). Every time is in the file's own seconds. The kinds run at the same time, and results are cached by file fingerprint, so asking again is instant. Skip `scenes` for a single-take interview: it decodes every frame and is the slowest pass (see [Speed](#speed)).
+3. **Create** a project (`folio_video_project`, `action: "create"`). The canvas and frame rate follow the first video; set `width`, `height` and `fps` here if the delivery differs, because the frame rate can't change once clips are placed.
+4. **Cut**: `append` with `ranges` lays selects end to end from source times taken straight from the transcript; or keep the whole take and use `remove_silence`, `remove_fillers`, `delete_range` and `split` + `delete`. Ops ripple like a person's edit, keeping picture and sound in sync.
+5. **Read back** with `folio_video_project` (`action: "describe"`): every clip's id, timeline start and end, and source in and out. Later ops address clips by id, by `{"track": "V1", "index": 3}` or by `{"track": "V1", "at": 42.0}`.
+6. **Grade**: the Apple Log conversion, then `color`, `grade`, `lut` and `look` per clip, plus show-wide effects on `target: "master"` (a show LUT, grain, vignette, letterbox).
+7. **Effects and motion**: `punch_in`, `transform` keyframes, `speed` and `speed_ramp`, `transition`, `blur`, `stabilize`.
+8. **Sound**: `audio` (volume, fades, EQ, `isolate_voice` for noise reduction), a music track with `ducking`, SFX on more audio tracks, and `normalize_loudness` (or `loudness_lufs` at render).
+9. **Captions and titles**: `captions` transcribes on device and lays styled cues (burned in, or a subtitle track at render); `title` adds animated text.
+10. **Check** frames with `folio_video_preview` (the image comes back in the tool result), and fix what looks wrong.
+11. **Render** with `folio_video_render`. Progress arrives as `notifications/progress`, and cancelling stops at the next frame and leaves no file.
+
+`folio_video_edit` applies its whole `ops` list or nothing: if one op fails, nothing is saved and the error starts with `op N (name)`. Unknown keys are errors, so a typo isn't silently ignored. `dry_run: true` checks the ops without saving.
+
+### Example
+
+A 20-minute Apple Log talking-head take, cut to its best sentences, graded warm, with music under the voice, captions and a -14 LUFS master:
+
+```json
+{"paths": ["/Users/me/Footage/IMG_0420.MOV"]}
+```
+→ `folio_video_probe`: 3840×2160 HEVC 10-bit, 29.97 fps, `"log": "apple_log"`, 20:41.
+
+```json
+{"path": "/Users/me/Footage/IMG_0420.MOV", "kinds": ["transcript", "silence", "loudness"]}
+```
+→ `folio_video_analyze`: 214 sentences with `start_s`/`end_s`, 96 silences, -23.4 LUFS. The agent chooses its selects from the sentences.
+
+```json
+{"action": "create", "project": "/Users/me/Footage/Talk.folio-video", "sources": ["/Users/me/Footage/IMG_0420.MOV", "/Users/me/Music/bed.m4a"], "place_first": false}
+```
+→ `folio_video_project`.
+
+```json
+{"project": "/Users/me/Footage/Talk.folio-video", "ops": [
+  {"op": "append", "source": "IMG_0420.MOV", "ranges": [[12.4, 31.9], [45.0, 88.2], [130.5, 162.0], [301.7, 355.3]]},
+  {"op": "remove_fillers"},
+  {"op": "log_input", "source": "IMG_0420.MOV", "exposure": 0.3},
+  {"op": "effect", "clips": "all", "type": "color", "params": {"temperature": 6000, "contrast": 1.05}},
+  {"op": "effect", "clips": "all", "type": "grade", "params": {
+     "lift": [0.0, 0.01, 0.025], "gain": [1.04, 1.0, 0.95], "saturation": 1.08,
+     "curve": [[0.0, 0.03], [0.25, 0.22], [0.75, 0.8], [1.0, 0.97]],
+     "secondaries": [{"hue": 25, "width": 50, "saturation": 0.9, "luminance": 0.04}, {"hue": 210, "width": 70, "hue_shift": 10}]}},
+  {"op": "effect", "target": "master", "type": "grain", "params": {"amount": 0.12}},
+  {"op": "effect", "target": "master", "type": "vignette", "params": {"intensity": 0.5}},
+  {"op": "effect", "target": "master", "type": "letterbox", "params": {"aspect": 2.39}},
+  {"op": "transition", "clips": [{"track": "V1", "index": 1}, {"track": "V1", "index": 2}, {"track": "V1", "index": 3}], "kind": "dissolve", "duration": 0.4},
+  {"op": "punch_in", "clip": {"track": "V1", "index": 2}, "scale": 1.15, "at": 4, "duration": 0.6},
+  {"op": "audio", "track": "V1", "isolate_voice": true, "eq": [
+     {"kind": "high_pass", "frequency": 80}, {"kind": "peak", "frequency": 250, "gain_db": -2, "q": 1}, {"kind": "high_shelf", "frequency": 8000, "gain_db": 2}]},
+  {"op": "add_track", "kind": "audio", "name": "Music"},
+  {"op": "append", "source": "bed.m4a", "track": "Music"},
+  {"op": "trim", "clip": {"track": "Music", "index": 0}, "edge": "end", "to": "V1"},
+  {"op": "track", "track": "Music", "volume_db": -16, "ducking": {"amount_db": -10, "fade_s": 0.4}},
+  {"op": "audio", "track": "Music", "fade_in": 2, "fade_out": 4},
+  {"op": "captions", "language": "en-US", "style": {"size": 0.045, "weight": "semibold", "highlight": "#FFD60A", "box": false, "shadow": true}},
+  {"op": "title", "text": "THE TALK", "at": 0, "duration": 3, "style": {"size": 0.1, "weight": "heavy", "letter_spacing": 0.3}, "animation_in": "fade", "animation_out": "fade"},
+  {"op": "marker", "at": 0, "name": "Intro", "kind": "chapter"}
+]}
+```
+→ `folio_video_edit`: per-op results (new clip ids) and the project summary.
+
+```json
+{"project": "/Users/me/Footage/Talk.folio-video", "times_s": [2, 30, 75, 120]}
+```
+→ `folio_video_preview`: a 2×2 contact sheet. Too warm? Send another `grade` effect op; it replaces the first.
+
+```json
+{"project": "/Users/me/Footage/Talk.folio-video", "output": "/Users/me/Footage/Talk.mp4", "preset": "youtube_4k", "quality": "high", "loudness_lufs": -14}
+```
+→ `folio_video_render`: the probe of `Talk.mp4`, `render_s`, and warnings (for example a source that went missing).
+
+### Colour
+
+- **Apple Log** is detected on import from the track's `LogTransferFunction` tag and read without colour management, so the pixels are the camera's log code values. One generated 64³ LUT decodes Apple's log curve (from the Apple Log Profile white paper) to scene light, converts Rec.2020 to Rec.709 primaries, and rolls highlights off with a filmic (ACES-style) curve; 18 % grey lands near Rec.709's 0.44. `log_input.exposure` is applied in scene light before the roll-off. For HDR renders the LUT keeps highlights up to about 6× reference white instead. `conversion: "none"` passes the flat log picture through for a LUT made for Apple Log (for example Apple's own), added with the `lut` effect. Frames from log sources use half-float buffers end to end, so 10-bit footage doesn't band.
+- **`grade`** is a colourist's primary and secondary grade on display-encoded values: offset, lift, gamma and gain wheels (one number or `[r, g, b]`), contrast around a pivot, saturation, master and per-channel curves (monotone, no overshoot), and hue secondaries that leave greys alone. It compiles to one 33³ LUT per distinct grade, so it costs one lookup per pixel. Order in a clip's stack is the order of its effects; `effect` replaces an effect of the same type in place (LUTs are keyed by file).
+- **`color`** is the camera-style correction: exposure (stops), white balance (`temperature` is the Kelvin of the light the shot was lit by; lower warms), tint, highlights, shadows, contrast, saturation, vibrance.
+- **`lut`** takes `.cube` files (1D or 3D, any `DOMAIN`). The file is checked when the op runs.
+
+### Sound
+
+Track volume, clip volume (with keyframes), fades, pan, ducking and the master gain are mixed live. Put music on its own audio track with `ducking`: a source that only plays on ducked tracks counts as music, so `transcribe`, `captions` and `remove_silence` leave it alone, and ducking follows the dialogue. Cut the dialogue before laying music, since ripple edits move sync-locked tracks with it. EQ (RBJ biquads) and voice isolation (Apple's Voice Isolation unit, or a noise gate where it's missing) are rendered once into the analysis cache before playback or render. `normalize_loudness` renders the mix to samples, meters it with ITU-R BS.1770 and stores the gain on the project; the peak is held under `ceiling_dbfs` (sample peak, not true peak).
+
+### Render
+
+| Argument | Values |
+|---|---|
+| `preset` | `youtube_4k`, `youtube_1080p`, `vertical` (9:16), `square`, `portrait` (4:5), `x`, `prores_master`, `audio_only`, `gif` |
+| `codec`, `height` | `hevc`, `h264`, `prores_422`, `prores_4444`; output height (never upscaled) |
+| `quality` | `draft`, `standard`, `high`, `master`, or 0-1 (constant quality) |
+| `dynamic_range` | `sdr` (Rec.709), `hdr_hlg` or `hdr_pq` (10-bit HEVC, Rec.2020) |
+| `captions` | `burn_in`, `soft` (a subtitle track), `sidecar` (an `.srt` next to the movie), `none` |
+| `loudness_lufs` | Normalise the mix for this render only, e.g. -14 |
+| `range`, `fps`, `max_mb`, `chapters` | Part of the timeline; a frame-rate cap; a size budget; chapter markers |
+
+### Speed
+
+Measured on a base M4 Mac mini (16 GB) with a 20-minute 3840×2160 10-bit HEVC clip, log-encoded, with speech throughout, edited with the example ops above (55 silence cuts, 62 fillers removed, grade, LUT, grain, letterbox, EQ, ducked music, 626 caption cues, loudness), using the release build:
+
+| Stage | Time | Peak memory |
+|---|---|---|
+| `folio_video_probe` | 0.4 s | 24 MB |
+| `folio_video_analyze` transcript + silence + loudness | 15 s (they run at once) | 62 MB |
+| …plus `scenes` | 123 s | |
+| `folio_video_project` create | 0.1 s | 29 MB |
+| `folio_video_edit`, all 19 ops | 18 s | 84 MB |
+| `folio_video_preview`, 4 frames | 0.8 s | 140 MB |
+| `folio_video_render` 1080p | about 2.7 min for the 18-minute cut (6.8× real time, timed on a 60 s stretch) | |
+| `folio_video_render` 4K HEVC | 7.5 min for all 20 minutes at `high`; about 6 min for the 18-minute cut at `standard` (3.1× real time) | 250 MB |
+
+So a 1080p delivery of a 20-minute take, without scene detection, takes about 3.3 minutes of tool time, plus the agent's own thinking. A 4K delivery takes about 6.5 minutes. The bottlenecks are both hardware:
+- **The 4K render is bound by the media engine's HEVC encoder.** Two renders in parallel take exactly twice as long, H.264 is slower, and the grade, LUT, Log conversion, grain and captions add under 10 %. A Mac with two encode engines (M-series Pro, Max and Ultra) could render halves in parallel; this one can't.
+- **Scene detection is bound by the HEVC decoder** at about 290 frames per second for 4K 10-bit, even split across four parallel reads. Leave it out when the footage is one take.
+
+`quality` sets constant quality, so bitrate follows the picture. Grain is noise on every frame, which roughly doubles the bitrate: 4K `standard` measured 23 Mb/s without grain and 53 Mb/s with it, and `high` 125 Mb/s.
+
+Memory stays flat however long the timeline is: AVFoundation streams media frame by frame, analyses read scaled-down frames, and nothing is held whole. A render never replaces a file, and a cancelled or failed one leaves none.
+
 ## CLI
 
 Each command calls the same code as its MCP tool, and `--json` prints exactly that tool's `structuredContent`.
@@ -152,6 +286,7 @@ folio preview <file> [--page N] [--time S] [--max-dimension PX] [--out FILE.png]
 folio formats [--json]
 folio tools [--json]
 folio rename <files…> [--template T] [--find TEXT] [--replace TEXT] [--regex] [--start N] [--apply] [--json]
+folio video probe|analyze|project|edit|preview|render [ARGS.json | -] [--args JSON] [--out FILE.png] [--json]
 folio mcp
 folio connect claude|claude-desktop|cursor|codex [--print]
 folio install
@@ -171,7 +306,7 @@ Exit codes: `0` all done, `1` some items failed, `2` usage error, `3` nothing do
 
 Folio is built so that an agent that has been prompt-injected still can't use it to do harm.
 
-- **No destructive tools.** There is no delete, move, overwrite, shell, URL fetch or "open in app". Every write creates a new file with a free name; inputs are never modified. The one exception is `folio_rename`, which changes a file's name in its own folder: it's a dry run unless asked, refuses any name that's taken, and can't move a file elsewhere, so it can't destroy or replace anything.
+- **No destructive tools.** There is no delete, move, overwrite, shell, URL fetch or "open in app". Every write creates a new file with a free name; inputs are never modified. The two exceptions are `folio_rename`, which changes a file's name in its own folder (a dry run unless asked, refuses any name that's taken, can't move a file elsewhere), and `folio_video_edit`, which rewrites the `.folio-video` project it's given (only files with that extension, atomically, all ops or none). Neither can destroy or replace anything else.
 - **Allowed folders.** Every input and output folder is checked before use. If the client provides MCP roots, those are the allowed folders. Otherwise: the working folder, your home folder, `/Volumes` and `/tmp`, plus any folders in `FOLIO_ALLOWED_DIRS` (colon-separated).
 - **Always denied,** whatever the roots say: `~/Library` (except `~/Library/Mobile Documents`, which is iCloud Drive), `~/.ssh`, `~/.aws`, `~/.gnupg`, `~/.config` (including `~/.config/gh`), `~/.kube`, `~/.docker`, the credential files `~/.netrc`, `~/.git-credentials`, `~/.npmrc` and `~/.pypirc`, the shell histories `~/.zsh_history` and `~/.bash_history`, keychains, `/System`, `/usr`, `/etc`, `/bin` and `/sbin`. Writes inside any `.git` folder are denied too.
 - **No path tricks.** Paths are resolved with `realpath` (following every symlink, including in output folders that don't exist yet) before they're checked, and compared by path component, case-insensitively. A symlink pointing out of an allowed folder, `..`, and a sibling like `/Users/me/Docs-evil` next to an allowed `/Users/me/Docs` are all refused. The resolved path is what gets used, not the string that was checked.

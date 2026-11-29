@@ -46,6 +46,8 @@ nonisolated enum EffectGraph {
         case .lut(let reference):
             guard let lut = context.scene.luts[reference.path] else { return image }
             return mix(image, applyLUT(lut, to: image, colorSpace: context.scene.colorSpace.cgColorSpace), reference.intensity)
+        case .grade(let grade): return GradeCube.apply(grade, to: image, colorSpace: context.scene.colorSpace.cgColorSpace)
+        case .letterbox(let aspect, let color): return letterbox(image, aspect: aspect, color: color)
         case .vignette(let intensity, let radius):
             return image.applyingFilter("CIVignette", parameters: [kCIInputIntensityKey: intensity, kCIInputRadiusKey: radius])
         case .sharpen(let amount):
@@ -225,6 +227,21 @@ nonisolated enum EffectGraph {
             }
             return patch.cropped(to: rect).composited(over: image)
         }
+    }
+
+    /// Bars top and bottom (or at the sides, for an aspect narrower than the picture).
+    static func letterbox(_ image: CIImage, aspect: Double, color: RGBA) -> CIImage {
+        let e = image.extent
+        guard aspect > 0, e.width > 0, e.height > 0 else { return image }
+        let picture: CGRect
+        if aspect > e.width / e.height {
+            let h = e.width / aspect
+            picture = CGRect(x: e.minX, y: e.midY - h / 2, width: e.width, height: h).integral
+        } else {
+            let w = e.height * aspect
+            picture = CGRect(x: e.midX - w / 2, y: e.minY, width: w, height: e.height).integral
+        }
+        return image.cropped(to: picture).composited(over: CIImage(color: color.ciColor).cropped(to: e))
     }
 
     private static func stabilize(_ image: CIImage, _ full: CGAffineTransform, strength: Double) -> CIImage {

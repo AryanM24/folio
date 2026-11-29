@@ -15,6 +15,13 @@ nonisolated struct CubeLUT: Equatable, Sendable {
     /// RGBA float32, red fastest, alpha 1: `CIColorCube`'s `cubeData`.
     var cube: Data
 
+    /// A cube made in code (tests, generated looks).
+    init(size: Int, cube: Data, title: String? = nil) {
+        self.size = size
+        self.cube = cube
+        self.title = title
+    }
+
     /// Core Image's limit.
     static let maxSize = 128
 
