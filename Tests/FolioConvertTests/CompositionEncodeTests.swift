@@ -137,6 +137,21 @@ struct CompositionEncodeTests {
         } throws: { ($0 as? ConvertError)?.code == .unsupportedPair }
     }
 
+    @Test("HDR works with ProRes too: BT.2020 PQ in a ProRes 422 movie")
+    func proResHDR() async throws {
+        let dir = try Fixture.folder()
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let clip = dir.appending(path: "clip.mov")
+        try await Fixture.clip(clip, seconds: 1, width: 320, height: 180, audio: false)
+        let out = dir.appending(path: "hdr-prores.mov")
+        _ = try await Timeline(clip).encode(
+            EncodeSettings(video: .init(codec: .proRes422, tenBit: true, hdr: .pq), audio: .pcm, fileType: .mov), to: out)
+        let video = try #require(try await format(out, .video))
+        #expect(CMFormatDescriptionGetMediaSubType(video) == kCMVideoCodecType_AppleProRes422)
+        let transfer = CMFormatDescriptionGetExtension(video, extensionKey: kCMFormatDescriptionExtension_TransferFunction) as? String
+        #expect(transfer == (kCMFormatDescriptionTransferFunction_SMPTE_ST_2084_PQ as String))
+    }
+
     @Test("HEVC with alpha and ProRes masters")
     func alphaAndProRes() async throws {
         let dir = try Fixture.folder()

@@ -289,6 +289,8 @@ extension TimelineEditor {
     }
 
     /// Pictures go on V1, sound on the first audio track (made if there’s none).
+    static func laneID(for source: MediaSource, in p: inout Project) throws -> TrackID { lane(for: source, in: &p) }
+
     private static func lane(for source: MediaSource, in p: inout Project) -> TrackID {
         guard source.kind == .audio else { return p.tracks[0].id }
         return p.tracks.first { $0.kind == .audio }?.id ?? p.addTrack(.audio)

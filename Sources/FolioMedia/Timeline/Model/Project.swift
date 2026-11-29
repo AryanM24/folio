@@ -22,6 +22,18 @@ nonisolated struct Project: Codable, Equatable, Sendable {
     /// Word timings per source, in source time, so they survive every edit.
     var transcripts: [Transcript] = []
     var captions: [CaptionTrack] = []
+    /// Multicam groups of this timeline (`MulticamGroup`). `nil` when there are none.
+    var multicams: [MulticamGroup]?
+    /// The other timelines of the project: `tracks`, `markers` and `captions` above are the
+    /// active one's, and switching swaps them with one of these (`Timelines.swift`).
+    /// `nil` in a project with one timeline.
+    var otherTimelines: [SavedTimeline]?
+    /// Folders of the media bin (sources point at them); `nil` when there are none.
+    var mediaFolders: [MediaFolder]?
+    var timelineID: TimelineID?
+    var timelineName: String?
+    /// Where the active timeline sits among all of them (`nil` is first).
+    var timelineSlot: Int?
 
     init(settings: ProjectSettings = ProjectSettings(), tracks: [Track]? = nil) {
         self.settings = settings
@@ -236,4 +248,10 @@ nonisolated struct Marker: Codable, Equatable, Sendable, Identifiable {
     var kind = Kind.standard
     var isDone = false
     var note: String?
+    /// A range marker covers `time` to `time + duration`; `nil` marks one frame.
+    var duration: Time?
+    /// "#RRGGBB", for the ruler.
+    var color: String?
+
+    var range: TimeRange? { duration.map { TimeRange(start: time, duration: $0) } }
 }

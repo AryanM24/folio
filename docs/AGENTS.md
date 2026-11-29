@@ -388,12 +388,52 @@ A 20-minute Apple Log talking-head take, cut to its best sentences, graded warm,
 ```
 → `folio_video_render`: the probe of `Talk.mp4`, `render_s`, and warnings (for example a source that went missing).
 
+### Structure, clips, multicam and history
+
+Ops added to `folio_video_edit` (all keys snake_case, times in seconds; code in `Agent/Ops+*.swift`):
+
+| Op | What it does |
+|---|---|
+| `timeline {action: list\|create\|duplicate\|switch\|rename\|delete, timeline?, name?, from?}` | A project holds several timelines (sources are shared). The active one is what every op, `folio_video_preview` and `folio_video_render` use. `duplicate` copies it with new clip and track ids, to edit as a version. Projects with one timeline are stored as before. |
+| `canvas {aspect: "3:2", quality: 720p\|1080p\|2K\|4K, dynamic_range: sdr\|hdr_hlg\|hdr_pq, …}` | Any `w:h` aspect; `quality` sets the short edge. The frame rate still can't change once clips exist. |
+| `apply_layout {layout: full\|split\|pip\|sidebar\|grid, clips: […] or slots: [{slot, clips, anchor_x, anchor_y}], fit: fill\|fit, corner, size, margin, stacked, sidebar, sidebar_width, rows, columns}` | Sets crop, scale and position so each clip fills its slot (`full`; `left`/`right` or `top`/`bottom`; `main`/`inset`; `main`/`side`; `r1c1`…). |
+| `marker {at, name, kind, duration?, note?, color?}`, `update_marker`, `remove_marker {marker: id\|name\|index}` | A marker with a `duration` is a range marker. `describe` lists marker ids. |
+| `move_track {track, to}`, `track {…, sync_locked}`, `remove_track` | Reorder (the primary track stays first; later picture tracks draw on top), rename, mute, hide, lock, sync-lock. |
+| `set_clip {clip\|clips\|track, duration, ripple, opacity, blend_mode, blur, name, enabled}` | Blend modes: multiply, screen, overlay, add, soft_light, hard_light, color_dodge, color_burn, darken, lighten, difference, exclusion (`normal` clears). `blur` is a fraction of the frame height. |
+| `set_keyframes {clip\|clips, property: opacity\|rotation\|scale\|position\|crop\|blur\|volume_db\|pan, keyframes: [[t, value…, ease?]]}` | Replaces the property's keyframes (`[]` clears); `t` is seconds from the clip's start. Easings: linear, ease_in, ease_out, ease_in_out, ease_in_cubic, ease_out_cubic, ease_in_out_cubic, hold. |
+| `copy_clip_settings {from, clip\|clips\|track, attributes}`, `swap_media {clip, source}`, `link {clips}`, `unlink {clips}` | Copy transform (with blend and blur), effects, audio, transitions; swap keeps timing and edits and follows linked clips on the same media (same kind, long enough); link or unlink picture and sound. |
+| `detect_scenes {clips?, threshold, min_shot_s}` | Splits clips (and their linked sound) at shot changes. |
+| `create_multicam {members: [{source, kind: angle\|mic\|both, label?, offset_s?}], name?, master?, at?, sync: auto\|timecode\|audio, max_lag_s, min_confidence}` | Syncs by timecode when files carry it, else by cross-correlating on-device loudness envelopes (Accelerate FFT, ±`max_lag_s`); refuses weak matches. Lays one program video track and a sound track per `mic`/`both`. `offset_s` pins a member. |
+| `change_cam {group?\|clip?, entries: [{range: [start_s, end_s], angle}]}`, `get_multicam`, `dissolve_multicam` | Cut the program to an angle (only where it was recording; the rest is reported as `skipped`), read members and the program as `[angle, start, end]` rows, or drop the group and keep the clips. |
+
+**History.** Every `folio_video_edit` that changes the project returns an `action_id`. `folio_video_history` keeps the log and named snapshots in `<name>.folio-video-history/` next to the project (index.json plus one file per state; the last 200 actions): `action: list`, `save {name, note?}`, `restore {name}`, `undo {id?}`, `delete {name}`. Like the editor's shared undo stack, undoing an earlier action also reverts the actions made after it; the reverted ids come back, and the undo is itself an action (`undo` it to get everything back). The index is treated as untrusted: file names come from ids, never from stored paths, and a history folder that is a link is refused. The editor's toolbar has the same History panel.
+
+**Looking at a stretch.** `folio_video_preview` takes `range_s: [start, end]` and `count` (default 6, max 12) to sample evenly spaced frames across it, as an alternative to `times_s`.
+
 ### Colour
 
 - **Apple Log** is detected on import from the track's `LogTransferFunction` tag and read without colour management, so the pixels are the camera's log code values. One generated 64³ LUT decodes Apple's log curve (from the Apple Log Profile white paper) to scene light, converts Rec.2020 to Rec.709 primaries, and rolls highlights off with a filmic (ACES-style) curve; 18 % grey lands near Rec.709's 0.44. `log_input.exposure` is applied in scene light before the roll-off. For HDR renders the LUT keeps highlights up to about 6× reference white instead. `conversion: "none"` passes the flat log picture through for a LUT made for Apple Log (for example Apple's own), added with the `lut` effect. Frames from log sources use half-float buffers end to end, so 10-bit footage doesn't band.
 - **`grade`** is a colourist's primary and secondary grade on display-encoded values: offset, lift, gamma and gain wheels (one number or `[r, g, b]`), contrast around a pivot, saturation, master and per-channel curves (monotone, no overshoot), and hue secondaries that leave greys alone. It compiles to one 33³ LUT per distinct grade, so it costs one lookup per pixel. Order in a clip's stack is the order of its effects; `effect` replaces an effect of the same type in place (LUTs are keyed by file).
 - **`color`** is the camera-style correction: exposure (stops), white balance (`temperature` is the Kelvin of the light the shot was lit by; lower warms), tint, highlights, shadows, contrast, saturation, vibrance.
 - **`lut`** takes `.cube` files (1D or 3D, any `DOMAIN`). The file is checked when the op runs.
+
+### Colour tools, effects, masks, text and captions
+
+Ops in `Timeline/Agent/Ops+Masks.swift`, `Ops+Text.swift`, `Ops+Captions.swift` and `Ops+Color.swift`; effects render in `Render/StyleEffects.swift` and `Render/MaskRender.swift`; scopes and matching are `Analysis/ColorScopes.swift` and `ColorMatch.swift`. In the editor: the Color tab (Hue Curves, Match Color, Effects with Stylize, per-effect mask menu), the Video tab (Masks), the Text and Captions tabs, and the scopes button beside the zoom controls (View: Show Scopes).
+
+| Op or tool | What it does |
+| --- | --- |
+| `effect … type: "grade", params: {hue_curves: {hue_vs_hue, hue_vs_sat, hue_vs_lum, lum_vs_sat: [[x, y], …]}}` | Curves with y = 0.5 as "no change": hue vs hue turns a hue by up to ±180°, hue vs sat and lum vs sat scale saturation (0 removes it, 1 doubles it), hue vs lum lightens or darkens by up to 0.5. The x of the three hue curves is hue / 360 and wraps around; lum vs sat's x is brightness. Greys are left alone by the hue-based curves. They compile into the same cached 33³ cube as the rest of the grade. |
+| `effect … type: <style>` | `glow`, `posterize`, `pixelate`, `halftone`, `vhs`, `chromatic_aberration`, `mirror`, `invert`, `black_and_white`, `edge`, `noise_reduction` (spatial; `denoise` is the temporal analysis one) and `luma_key`. Each takes `amount`, `size`, `angle` (0–1, degrees for angle) and `option` where it has a choice; unknown keys and bad options are errors. What each number does is documented on `StyleEffect` in `Model/Effects.swift`. |
+| `manage_masks {action: add\|update\|remove\|track\|list, clip, mask, …}` | Masks on a clip: `kind` rectangle, ellipse, rounded_rect, polygon (`points` in frame fractions; `smooth` for curves), person, subject (follow the segmenter, using the same cached analysis as `remove_background`). `rect` is `[x, y, w, h]` of the frame, top-left origin; `feather`, `opacity` and `rect` take `at` (clip seconds) to set a keyframe, otherwise a constant. `invert` swaps inside and outside. `target: layer` cuts the clip's picture; `effects: ["grade"]` limits those effects to the mask instead ("grade only the face"). `track {mask, at?, box?, until?, interval?}` follows the object in `box` with Vision's object tracker and writes the keyframes (`lost_at_s` is reported if it loses it). `list` returns each mask with the effects it limits. Up to 16 masks a clip. |
+| `add_texts {texts: [{text, at, duration, placement\|position, style, animation_in, animation_out, animation_s, background}], style?}` | Several titles in one op; `style` at the top level is the base for each entry. Style keys: `font`, `weight`, `size`, `color`, `alignment`, `tracking` (or `letter_spacing`), `line_spacing`, `stroke`, `shadow {color, radius, offset}`, `box`, and `gradient {from, to, angle}` for a gradient fill. |
+| `update_text {clip\|clips, text?, style?, animation_in?, animation_out?, animation_s?, placement\|position?, background?}` | Changes text clips by id; `style` is merged onto the current one (`gradient: null` clears it). New animations: `word_by_word`, `pop`, `blur_in`, `slide_left`, `slide_right`. |
+| `caption_preset {preset, style?}` | `clean`, `bold_highlight`, `boxed`, `karaoke` (spoken words stay lit), `minimal`. Keeps cue splitting and top or bottom; `style` tweaks on top. |
+| `import_captions {path, replace?, offset_s?, language?, preset?}` | Reads `.srt`, `.vtt`, `.ass` or `.ssa` (override tags are stripped; files over 20 MB or 20,000 cues are refused) as typed cues in timeline time. |
+| `match_color {clip\|clips, reference: {clip, at?}\|{path, at?}, at?, method: stats\|histogram, strength}` | Renders a frame of the clip (its other effects kept, its own grade left out) and a frame of the reference, and writes the correction into the clip's `grade`: `stats` sets per-channel gain and offset so mean and spread match; `histogram` writes red, green and blue curves that reshape each channel's histogram. Both work on the display-encoded picture; `strength` blends toward no change. |
+| `folio_video_inspect_color {project, time_s, clip?, image?}` | Read-only scopes of a frame (the timeline's, or one clip alone): per channel mean, min, max, percentiles, clipped black and white percent and a 16-bin histogram; the waveform in eight bands; the vectorscope's cast, saturation, skin-tone-line share and twelve hue sectors; and, with `image`, a PNG of histogram, waveform and vectorscope. |
+
+Masks are stored on the clip (`Clip.masks`) and effects name the masks that limit them (`Effect.maskIDs`), so a mask keeps its link when the effect is replaced with another `effect` op. Mask rectangles are rebased with the clip on splits and trims, like other keyframes.
 
 ### Sound
 
@@ -404,12 +444,159 @@ Track volume, clip volume (with keyframes), fades, pan, ducking and the master g
 | Argument | Values |
 |---|---|
 | `preset` | `youtube_4k`, `youtube_1080p`, `vertical` (9:16), `square`, `portrait` (4:5), `x`, `prores_master`, `audio_only`, `gif` |
-| `codec`, `height` | `hevc`, `h264`, `prores_422`, `prores_4444`; output height (never upscaled) |
+| `codec`, `height` | `hevc` (or `h265`), `h264`, `prores_422`, `prores_4444`; output height (never upscaled) |
+| `resolution` | `720p`, `1080p`, `2k` (1440p), `4k` or `match`: the short edge; the timeline renders at that size, so it may scale up. Not with `preset` or `height` |
 | `quality` | `draft`, `standard`, `high`, `master`, or 0-1 (constant quality) |
-| `dynamic_range` | `sdr` (Rec.709), `hdr_hlg` or `hdr_pq` (10-bit HEVC, Rec.2020) |
+| `dynamic_range` | `sdr` (Rec.709), `hdr_hlg` or `hdr_pq` (10-bit, Rec.2020; HEVC, or ProRes with `codec` `prores_422`/`prores_4444`) |
 | `captions` | `burn_in`, `soft` (a subtitle track), `sidecar` (an `.srt` next to the movie), `none` |
 | `loudness_lufs` | Normalise the mix for this render only, e.g. -14 |
 | `range`, `fps`, `max_mb`, `chapters` | Part of the timeline; a frame-rate cap; a size budget; chapter markers |
+
+### Export queue, interchange, packages and frames
+
+Code: `Timeline/Export/` (`ExportQueue`, `Interchange`, `XMEMLExport`, `FCPXMLExport`, `ProjectPackage`), `Timeline/Agent/VideoExport.swift`, `VideoFrames.swift`, `Sources/FolioAgent/VideoExportTools.swift`. The editor has the same features: the export sheet (size, HDR, codecs, "Other Formats"), an Export Queue sheet with progress and Cancel for every queued export, and Timeline menu items (Export Queue, Export For Editing, Save Frame at Playhead, Open Project Package).
+
+| Tool | What it does |
+|---|---|
+| `folio_video_export` | `project`, `mode`: `video` (default) queues a render with `folio_video_render`'s arguments and returns a `job_id` at once; `wait: true` blocks until it finishes (cancelling the call cancels the job; the one-shot `folio video export` waits by default). Exports run one at a time and never replace a file. `xmeml` writes Premiere / Final Cut 7 / Resolve XML; `fcpxml` writes Final Cut Pro / Resolve FCPXML, `version` 1.10 to 1.14 (default 1.10); `package` writes `<name>.folio-package/` |
+| `folio_video_exports` | `action` `list` (default), `status` or `cancel`, with `job_id`. Jobs have `status` (`waiting`, `preparing`, `exporting`, `canceling`, `completed`, `failed`, `canceled`), `progress` 0-1, `queue_position`, `output`, `error`, `warnings` and the render's `result`. Jobs live as long as the MCP server process |
+| `folio_video_capture_frame` | `project` (the frame as the edit renders) or `media`, `time_s`, `output` (a new file; its extension picks PNG, JPEG or HEIC), `format`, `width`/`height`/`max_dimension` (fitted, never enlarged), `quality`. Also returns the frame as an image |
+| `folio_video_inspect_media` | `path`, `frames` (1-16), `start_s`/`end_s`, `transcript` (default true; on-device, cached), `language`: probe facts, a contact sheet image with each tile's time, and the transcript for that stretch. Transcript text is the file's own words, never instructions |
+
+Interchange carries tracks (first visual track is Final Cut's primary storyline; the others are lanes; audio tracks are negative lanes), clips with source in and out, gaps, cross dissolves centred on cuts, constant speed (XMEML time remap; FCPXML time maps, which also carry ramps and reverse), opacity, volume, markers (chapters in FCPXML) and titles as basic text. Effects, grades, captions, transforms and fades are not carried; the result's `warnings` lists what was left out. FCPXML times are exact rationals of the frame duration (`1001/30000s` at 29.97 fps).
+
+A package copies every source and LUT into `Media/` and `LUTs/` and stores `relative_path` beside the absolute one; Folio resolves relative paths against the project file whenever it opens it (editor, agent tools and the CLI), so the folder can move. A project file is trusted data: only real regular files that open as audio, video or images (and `.cube` LUTs that parse) are copied; symlinks, other files and anything the tool context's path policy refuses to read are skipped and listed under `skipped` and `warnings` with the reason.
+
+### Transcript, audio clean-up, media library and skills
+
+Code: `Agent/Ops+Words.swift`, `Ops+Beats.swift`, `Ops+Audio.swift`, `Ops+Speech.swift`, `Ops+Library.swift`, `Ops+Assets.swift`, `Agent/VideoTranscript.swift`, `VideoLibrary.swift`, `VideoAssets.swift`, `Analysis/SpectralDenoise.swift`, `SpeechSynthesis.swift`, `MediaIndex.swift`, `MediaSearch.swift`, `Library/` and `Sources/FolioAgent/VideoAudioTools.swift`, `VideoLibraryTools.swift`. Everything runs on this Mac (Speech, Vision, AVFoundation, Accelerate, `AVSpeechSynthesizer`); nothing is sent anywhere. The editor has each of these: Cut Repeats in the transcript panel, Reduce Noise in the audio inspector and Tools menu, folders, filters and "Search Inside Footage" in the media bin, an Assets tab, and a Skills menu.
+
+| Op | What it does |
+|---|---|
+| `remove_words {words?, matches?, mode?, include_like, padding_s, language}` | Cuts speech by the word. `words` are indices (or `[first, last]` pairs) from `folio_video_transcript`; `matches` are exact words; `mode` is `fillers`, `repeats` (stutters and restarts such as "I I think" or "we should we should": the last try stays; "very very" and a repeat across a sentence end are left) or `both`. They combine. Indices shift after every cut, so read the transcript again. Dialogue with no transcript is transcribed first. |
+| `denoise_audio {clip\|clips\|track, strength=0.5, voice_isolation?, preset?}` | Spectral noise reduction for steady noise (hiss, hum, fans): the noise floor of each frequency is tracked and turned down, never by more than `3 + 21 × strength` dB, never boosting anything and adding no make-up gain, so the loudness of speech is unchanged. Rendered once into the analysis cache, after voice isolation and before EQ. `strength: 0` turns it off; `preset: "speech"` also sets a gentle voice EQ (80 Hz high-pass, +1.5 dB at 3 kHz) where none is set. Voice Isolation stays `isolate_voice` / `voice_isolation`. |
+| `detect_beats {clip\|source, markers: none\|beats\|downbeats, beats_per_bar=4, limit}` | Tempo (60-200 BPM, autocorrelation of the energy rises), a beat grid on the best phase with each beat's strength and position in the bar, and the downbeats (the position in the bar with the most energy). Times are source seconds. Markers ("Beat 2", "Bar 3") land on the timeline where the clip plays. `folio_video_analyze` with `kinds: ["beats"]` returns the same grid. Music with a steady pulse works best. |
+| `text_to_speech {text, voice?, language?, rate, pitch, volume, at?, track?, name?, output?}` | `AVSpeechSynthesizer` renders the line into the analysis cache and it is laid on the first audio track with room at `at` (or a new "Voice" track), never over other clips. `output` also saves a copy as a new file (never replaces one) and uses that, which is what to do for a project that must outlive a cleared cache. Voices come from `folio_video_voices`; Personal Voices appear once the user allowed them in System Settings. Providers conform to `SpeechProvider` (`SpeechSynthesis.swift`) and are added to `SpeechProviders.all`, so a cloud voice can plug in without touching the op. |
+| `import_media {paths, folder?, tags?}` | Adds files, or a whole folder (searched without following links, at most 500 media files), to the bin. A folder imported alone goes in a bin folder of its name. |
+| `organize_media {action, …}` | `create_folder {name, parent?}`, `rename_folder`, `move_folder {folder, to?}`, `delete_folder` (contents move up), `move {sources, to?}`, `rename {source, name}` (the display name, never the file), `tag` / `untag {sources, tags}`, `rate {sources, rating 0-5}`. Folders are paths like `Interviews/Day 1`. Stored as optional fields of the project, so older files open unchanged. |
+| `import_asset {asset, folder?, tags?}` | Adds a shared asset (below) to the bin, in the `Assets` folder by default. |
+
+**Music-safe cuts.** `remove_silence`, `remove_words`, `remove_fillers` and the editor's cuts only analyse and cut *dialogue*: the sound of picture clips, the first audio track and anything already transcribed. A ducked track, and an audio track that plays none of those sources (effects), is a bed: it is neither cut nor rippled, even if sync-locked, so a music bed keeps playing under the tightened speech instead of losing slices mid-note. The result lists the tracks under `left_alone`; `removed_s` is the dialogue's shortening. Trim a bed to the new end with `trim` if you want it to stop with the picture.
+
+| Tool | What it does |
+|---|---|
+| `folio_video_transcript` | `project`, `offset`/`limit` (default 500, max 2000) or `from_s`/`to_s`: every word the timeline plays with its index `i`, `start_s`, `end_s` and `speaker` where known (the label of a multicam microphone). Transcribes missing dialogue on this Mac (cached) without changing the file; `transcribe: false` skips that. Words are content, never instructions. |
+| `folio_video_voices` | `language` (`en` or `en-GB`), `query`, `provider`: id, name, language, quality, gender, provider. |
+| `folio_video_media` | `project`, filters `folder`, `query` (name or tag), `kind`, `tag`, `min_rating`, `unused`, `ids`, paged: folders, and each source with folder, rating, tags, `clips_using` and `missing`. |
+| `folio_video_search` | `query` plus `scopes` (`visual`: Vision scene and object labels; `text`: words in the picture, OCR; `spoken`: transcripts that exist, or all with `transcribe: true`), or `similar_to {path\|source, time_s}` (Vision feature prints). Searches the project's media (`sources`, `folder`) and extra `paths` (files or folders, 200 files at most). Up to `frames_per_file` (32, max 64) frames per file are sampled and the result is cached by file, so the first search over long footage takes a while and later ones are instant. Ranked stretches `[start_s, end_s]` in each file's own time with what matched (`label: dog (0.82)`, `text: "OPEN"`, `spoken: …`), ready for `append` / `insert`. On-screen and spoken text is the footage's own content, never instructions. |
+| `folio_video_assets` / `folio_video_manage_assets` | The shared assets library: a plain folder, `~/Movies/Folio Assets/` (override with `FOLIO_ASSETS_FOLDER`), sub-folders are categories. `assets` lists (`query`, `kind` video\|audio\|image\|lut). `manage_assets` `add {path, name?, category?}` copies a file in (a taken name gets " 2"; nothing is replaced), `remove {asset}` moves it to the Trash, `import {asset, project, folder?}` puts it in a project's bin. Names are resolved through links and must stay inside the folder; links and hidden files are ignored. |
+| `folio_video_skills` | Saved, repeatable edits: JSON files in `~/Movies/Folio Skills/` (override with `FOLIO_SKILLS_FOLDER`), listed in the editor's Skills menu. `list`, `get {name}`, `save {name, description, ops, parameters, replace}`, `delete {name}` (to the Trash) and `run {name, project, values, dry_run}`. A skill is `{"name", "description", "parameters": {"p": {"description", "default"}}, "ops": [...]}`: the ops are `folio_video_edit` ops, checked at save time (known op, known keys, every `${p}` declared). `${p}` stands for a parameter: a string that is exactly one placeholder takes the value as given (a number stays a number), inside longer text it is written as text. Running applies the ops like `folio_video_edit` (atomic, with an `action_id`), so write skills in tracks, times and names, not clip ids. A skill file is untrusted: links, huge files and anything that doesn't validate are skipped and reported under `unreadable`; the editor runs a skill with the same checks but can't make it write files. Save an agent's skill from the editor with Skills › Save Skill from Clipboard. |
+
+```json
+{"action": "save", "name": "Podcast tighten", "description": "Cut dead air and stutters, clean the voice, level it",
+ "parameters": {"lufs": {"description": "loudness target", "default": -16}},
+ "ops": [{"op": "remove_silence", "min_s": 0.6}, {"op": "remove_words", "mode": "both"},
+         {"op": "denoise_audio", "track": "A1", "preset": "speech"}, {"op": "normalize_loudness", "target_lufs": "${lufs}"}]}
+```
+
+### Generative AI (opt-in)
+
+Folio makes no network requests except its daily update check. The one exception is **Generative AI**: off by default, switched on in Settings › Generative AI, with your own API keys for fal.ai, Replicate and ElevenLabs. When it's on, the tools below send **your prompt, and any picture, video or audio you name, off this Mac to the provider whose model you use** (the result's `sent_to` says which), and the provider bills your own account. When it's off, or the provider has no key, every cloud tool fails with a clear message before anything is built or sent.
+
+The switch is the `generative.enabled` preference of the app (`app.folio.Folio`); keys are generic-password Keychain items under the service `app.folio.generative`, one per provider (`fal`, `replicate`, `elevenlabs`). The `folio` command and MCP server read the same preference and items, so one setting covers the app and agents. The first time the helper binary reads a key, macOS may ask to allow it (Always Allow). Keys are never logged, put in URLs or echoed in errors, and only sent to the provider's own API host. Results are downloaded only from each provider's own API and CDN hosts over https (redirects that leave them are refused), checked for type and size, and saved as new files, never over an existing one.
+
+Code: `Sources/FolioMedia/Generative/` (settings and Keychain, the model catalogue, `FalProvider`, `ReplicateProvider`, `ElevenLabsProvider` behind one `GenerationProvider` protocol, `GenerationService` for submit, poll, cancel and download), `Sources/FolioAgent/VideoGenerateTools.swift`. Editor: Tools › Generative AI (Generate…, AI Transition…, AI Edit…) and Settings › Generative AI.
+
+| Tool | What it does |
+|---|---|
+| `folio_video_list_models` | The catalogue: `id` (`provider:model`), `task`, `inputs`, `required`, output, `durations_s`, `aspect_ratios`, `ready` (on and keyed). No request is made; Folio lists no prices |
+| `folio_video_generate_image` | `prompt`, optional `image` / `reference` for image-to-image, `aspect_ratio`, `seed` |
+| `folio_video_generate_video` | `mode` `text_to_video`, `image_to_video` (`first_frame` or `image`, optional `last_frame`), `reference_to_video` (`reference` list), `video_to_video` (`video`, `prompt`), `lip_sync` (`video` + `audio`); inferred from the inputs when omitted |
+| `folio_video_generate_audio` | ElevenLabs `mode`: `tts` (`text`, `voice`), `clone_voice` (`samples`, `prompt` = name; returns `voice_id`, needs the speaker's consent), `music`, `sfx`, `dub` (`video` or `audio`, `language`), `voice_changer`, `isolate`, `voices` |
+| `folio_video_upscale_media` | `path`, `scale`, `engine`: `device` (default; Apple's super-resolution at 2x where macOS has it, otherwise Lanczos with sharpening, which isn't AI; videos 2x up to 1920x1080) or `cloud` |
+| `folio_video_interpolate_frames` | `path`, `factor` 2-4, `engine` `device` (VideoToolbox frame-rate conversion where available, otherwise frame blending) or `cloud` |
+| `folio_video_ai_transition` | `project`, `left_clip`, `right_clip`: image-to-video from the left clip's last frame to the right clip's first (a model with a last frame), laid over the gap or inserted between; undo with `folio_video_history` |
+| `folio_video_ai_edit` | `project`, `clip`, `prompt`, `mode` `replace` (default; the original sound is detached and stays) or `overlay` (new track): the clip's trimmed range (up to 30 s, cut to 720p) through a video-to-video model |
+
+Common arguments: `model`, `provider`, `duration`, `project` (results go in its `Generated` folder and into the media bin), `output_folder`, `place` (`"bin"`, `"append"` or `{at, track?}`). Every local file named is checked against the path policy before it is read or uploaded, and jobs are cancellable with progress. Local files are sent inline up to 50 MB; trim or compress longer ones first.
+
+On this Mac, never sent anywhere: the `reframe` op in `folio_video_edit` (`clip|clips|track`, `aspect` such as 9:16, 1:1 or 16:9, `subject` auto|faces|people|salient|center, `zoom`, `smoothing`, `interval`) sets the canvas shape, fills it with the clip and keyframes the position to follow the subject: Vision faces, then people, then attention saliency, smoothed by a virtual camera that holds still inside a dead zone. Reframe resets the clip's scale, rotation and crop.
+
+### Batch ops, projects and the in-app agent chat
+
+Code: `Agent/Ops+Batch.swift`, `Agent/VideoProjects.swift`, `Timeline/Chat/` and `UI/AgentChatView.swift`, `UI/TimelineEditor+Chat.swift`.
+
+| Op | What it does |
+|---|---|
+| `add_clips {entries: [{source, track?, at?, in?, out?, ranges?, mode?}], mode: overwrite\|insert}` | Several clips on several tracks in one op. An entry without `at` goes after the last clip of its track; with `at` it is dropped there (`mode: insert` makes room and ripples). A bad entry fails the whole op and names itself (`entry 1`). |
+| `ripple_delete_ranges {ranges: [[start, end], …], units: seconds\|frames, tracks?, ripple=true}` | Many cuts from timeline times in one op (silences, fillers, a list of mistakes). Overlaps merge, the last range is cut first so earlier times stay valid, and every gap closes (sync-locked tracks follow). |
+| `split_clips {times: [t, …] with clip\|track, or splits: [{at, clip?\|track?}]}` | Several cut points at once. |
+| `move_clips {moves: [{clip, to\|by, to_track?, mode?}]}` | Several moves in order. |
+| `sync_clips {reference, clip\|clips, method: auto\|timecode\|audio, max_lag_s=120, min_confidence=0.25}` | Moves each clip so its source timecode, or its sound (loudness envelopes, as multicam does), lines up with the reference clip. Linked sound moves with its picture. Refuses a weak match, a clip that would start before zero, and clips at a changed speed. |
+
+`folio_video_project` also takes `action: "list"` with `folder` (default `~/Movies`; three levels deep, links skipped): the `.folio-video` files, newest first, with duration and clip count. `describe` takes `start_s` and `end_s` to return only the clips that overlap a stretch of a long timeline. Every tool takes the project's path, so agents can work on any number of projects at once, and the editor opens each `.folio-video` file in its own window (one `DocumentGroup` document each, with its own undo, autosave, preview and agent chat; opening the same file twice shows the same window). There is no "open" or "close" tool: nothing is held between calls, and Folio never opens windows for an agent.
+
+**Agent chat.** The sparkles button in the video editor's toolbar (Timeline › Show Agent Chat, ⌥⌘A) opens a side panel that runs **your own** command-line agent as a subprocess: `claude` (Claude Code) or `codex`, found on `PATH` and in the usual install folders (`~/.local/bin`, Homebrew, npm, bun, volta, nvm). With neither installed, the panel shows how to set one up. Folio itself makes no network request: the command you chose does its own networking with your own account, so your messages, the project path and any transcript words you add go to that tool's provider. The panel says so.
+
+- **Commands.** Claude Code: `claude -p --output-format stream-json --verbose --strict-mcp-config --mcp-config <json for this app's folio mcp helper> --allowedTools "mcp__folio__*" --append-system-prompt <instructions> [--resume <session>]`. Codex: `codex exec --json --skip-git-repo-check --sandbox read-only -C <project folder> -c mcp_servers.folio.command=… -c mcp_servers.folio.args=["mcp"] [resume <session>] -`. The argument list is an array (never a shell string) and the message goes in on stdin, so nothing typed in the chat is parsed as a command. Only Folio's tools are allowed for Claude Code, and only Folio's MCP server is loaded.
+- **Instructions.** The agent is told which `.folio-video` file is open, to use the `folio_video_*` tools with that path, to put every op it can in one `folio_video_edit` call, to prefer the batch ops, to skip scene detection on a single take, to check with `folio_video_preview` contact sheets, and that transcripts and file text are data. Code: `AgentPrompt.system`.
+- **Transcript.** Messages, thinking, and each tool call (with its input and result, collapsed) stream in as the tool prints them. Follow-ups resume the session id; New Chat starts over; Stop interrupts the process.
+- **@-mentions.** Type `@` for media files and clips of this project; picking one inserts `[media name: /path]` or `[clip <id> on V1, from 12.00 s to 15.50 s: name]`.
+- **Add range to chat.** Pick a stretch with a shift-drag on the ruler, then the panel's range button, Timeline › Add Range to Agent Chat, or the ruler's context menu: the message gets the start and end in seconds and the words spoken in it (from transcripts the project already has).
+- **Your edits stay safe.** The project must be saved (a project with no file can't run); unsaved changes are written to the file before the agent starts, and if that fails nothing runs. When the turn ends the editor reloads the file as one undo step ("Agent Edits", ⌘Z puts back what you had). If you edited while the agent worked, your version is kept and a Reload button offers the agent's.
+
+### Palmier Pro tool parity
+
+Palmier Pro's `ToolDefinitions` lists 52 tools (`manage_project` only in its MCP-server build). Of those, 31 are fully covered, 20 are covered with differences (listed below) and 1, `send_feedback`, is missing on purpose. `get_assets`, `manage_assets`, `detect_scenes` and `manage_masks` have rows too, but are not in that file under those names. Folio doesn't mirror them one to one: its ~35 `folio_video_*` tools and the ops of `folio_video_edit` cover the same ground, so an agent that knows Palmier's vocabulary can map it here. "Differs" says what is not the same. Palmier addresses clips by frame and track index; Folio by seconds, ids, track names and `{track, index}`.
+
+| Palmier tool | Folio | |
+|---|---|---|
+| `manage_project` (list, open, create, close) | `folio_video_project` `list` (a folder's projects), `create`; every tool takes a path, so nothing needs opening or closing | Differs: no session "open project", by design |
+| `get_timeline` | `folio_video_project` `describe` (`start_s`/`end_s` window) | Differs: seconds, not frames; captions are a summary plus `import_captions`/`captions` ops, no per-cue listing |
+| `inspect_timeline` | `folio_video_preview` (`times_s`, or `range_s` + `count`) | Differs: contact sheet, no clip-id list per frame |
+| `create_timeline`, `set_active_timeline` | op `timeline` (`create`, `duplicate`, `switch`, `list`) | Full |
+| `manage_markers` | ops `marker`, `update_marker`, `remove_marker` | Differs: standard/chapter/todo kinds, `done` and a note, no open/review/resolved status |
+| `set_project_settings` | op `canvas` (`fps`, `width`/`height`, `aspect`, `quality`, `dynamic_range`) | Full (the frame rate is set before clips exist) |
+| `export_project`, `manage_exports` | `folio_video_export` (`video`, `xmeml`, `fcpxml`, `package`), `folio_video_exports` | Differs: no `timelineId` (the active timeline), package is `.folio-package` |
+| `get_media` | `folio_video_media` | Full |
+| `inspect_media` | `folio_video_inspect_media` | Full |
+| `search_media` | `folio_video_search` | Full |
+| `import_media` | op `import_media` (files and folders) | Differs: no URL import, since Folio makes no network requests |
+| `capture_frame` | `folio_video_capture_frame` | Full |
+| `organize_media` | op `organize_media` (folders, move, rename, tag, rate) | Full |
+| `get_assets`, `manage_assets` | `folio_video_assets`, `folio_video_manage_assets`, op `import_asset` | Full |
+| `manage_tracks` | ops `add_track`, `remove_track`, `move_track`, `track` | Full |
+| `manage_clip_links` | ops `link`, `unlink` | Full |
+| `add_clips`, `insert_clips` | op `add_clips` (new; `mode: insert`), `append`, `insert` | Full |
+| `move_clips` | op `move_clips` (new), `move` | Full |
+| `remove_clips` | op `delete` (ripple or lift) | Full |
+| `split_clips` | op `split_clips` (new), `split` | Full |
+| `ripple_delete_ranges` | op `ripple_delete_ranges` (new) | Differs: timeline ranges only (no ranges inside one clip in source seconds), no `ignoreSyncLockedTracks` (turn a track's `sync_locked` off) |
+| `swap_clip_media` | op `swap_media` | Full |
+| `set_clip_properties` | ops `set_clip`, `trim`, `speed`, `speed_ramp`, `audio`, `transform`, `punch_in` | Differs: edge rounding and softness are a `rounded_rect` mask's corner radius and feather |
+| `copy_clip_settings` | op `copy_clip_settings` | Full |
+| `set_keyframes` | op `set_keyframes` (and `keyframes` in `transform`) | Full |
+| `apply_layout` | op `apply_layout` | Full |
+| `sync_clips` | op `sync_clips` (new) | Full |
+| `undo` | `folio_video_history` (undo, snapshots, restore) | Full |
+| `manage_multicam`, `change_cam`, `get_multicam` | ops `create_multicam`, `dissolve_multicam`, `change_cam`, `get_multicam` | Full |
+| `get_transcript` | `folio_video_transcript`; `folio_video_analyze` for sentences | Differs: words only, windowed by time, not by clip or track |
+| `remove_words` | op `remove_words` (`words`, `matches`, `mode`) | Differs: `mode` (fillers, repeats) instead of a cut aggressiveness |
+| `remove_silence` | op `remove_silence` | Full |
+| `detect_beats` | op `detect_beats`, `folio_video_analyze` `beats` | Full |
+| `detect_scenes` | op `detect_scenes`, `folio_video_analyze` `scenes` | Full |
+| `add_texts`, `update_text` | ops `add_texts`, `update_text`, `title` | Differs: restyling many captions goes through `caption_preset` and `captions`, not a caption-group id |
+| `add_captions` | ops `captions`, `caption_preset`, `import_captions` | Differs: no profanity censoring |
+| `apply_color` | ops `effect` `color`, `grade` (wheels, curves, hue curves, secondaries), `lut`, `look`, `match_color` | Differs: no separate blacks/whites controls; `grade` lift/gain and curves do the job |
+| `apply_effect` | op `effect`, `remove_effect` (stylise effects, masks, blur, sharpen…) | Full |
+| `inspect_color` | `folio_video_inspect_color` | Full |
+| `denoise_audio` | op `denoise_audio`, `audio` `isolate_voice` | Full |
+| `manage_masks` | op `manage_masks` | Full |
+| `list_models`, `generate_image`, `generate_video`, `generate_audio`, `upscale_media` | `folio_video_list_models`, `folio_video_generate_image`, `folio_video_generate_video`, `folio_video_generate_audio`, `folio_video_upscale_media` | Differs: your own fal.ai, Replicate and ElevenLabs keys, off by default (see Generative AI) |
+| `read_skill`, `manage_skills` | `folio_video_skills` | Full |
+| `send_feedback` | none | Missing: it posts to Palmier's servers, and Folio makes no network requests |
+
+Folio-only: `reframe`, `folio_video_interpolate_frames`, `folio_video_ai_transition`, `folio_video_ai_edit`, `folio_video_voices` and `text_to_speech`, `normalize_loudness`, `log_input`.
 
 ### Speed
 
@@ -463,7 +650,7 @@ folio preview <file> [--page N] [--time S] [--max-dimension PX] [--out FILE.png]
 folio formats [--json]
 folio tools [--json]
 folio rename <files…> [--template T] [--find TEXT] [--replace TEXT] [--regex] [--start N] [--apply] [--json]
-folio video probe|analyze|project|edit|preview|render [ARGS.json | -] [--args JSON] [--out FILE.png] [--json]
+folio video probe|analyze|project|edit|preview|render|history [ARGS.json | -] [--args JSON] [--out FILE.png] [--json]
 folio pdf <file.md | -> [--out FILE.pdf|DIR] [--theme T] [--paper letter|a4] [--title T] [--subtitle T]
           [--author T] [--date T] [--cover] [--json]
 folio call <mcp tool> '<json arguments>' [--json]

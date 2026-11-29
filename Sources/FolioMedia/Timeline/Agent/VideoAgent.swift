@@ -106,7 +106,9 @@ public nonisolated enum VideoAgent {
     /// (sentences, words on request), `beats` and `fillers`.
     public static func analyze(_ url: URL, request: Data, progress: Progress? = nil) async throws -> Data {
         let args = try AgentArgs.parse(request)
-        try args.only(["kinds", "language", "silence_threshold_db", "silence_min_s", "scene_threshold", "words", "offset", "limit"])
+        try args.only([
+            "kinds", "language", "silence_threshold_db", "silence_min_s", "scene_threshold", "words", "offset", "limit", "beats_per_bar",
+        ])
         let kinds = try (args.array("kinds") ?? ["scenes", "silence", "loudness"]).map {
             guard let s = $0 as? String, ["scenes", "silence", "loudness", "transcript", "beats", "fillers"].contains(s) else {
                 throw args.fail("“kinds” takes scenes, silence, loudness, transcript, beats, fillers.")
@@ -119,6 +121,7 @@ public nonisolated enum VideoAgent {
         if let t = try args.double("silence_threshold_db", in: -90...0) { silence.threshold = t }
         if let m = try args.double("silence_min_s", in: 0.05...60) { silence.minimumDuration = Time(seconds: m) }
         let (sceneParameters, silenceParameters) = (scene, silence)
+        let beatsPerBar = try args.int("beats_per_bar") ?? 4
         let locale = try args.string("language").map(Locale.init(identifier:)) ?? .current
         let transcriptArgs = UncheckedSendable(args)
         // Speech, sound and picture passes read the file independently, so they run at once:
@@ -168,7 +171,11 @@ public nonisolated enum VideoAgent {
                         if wantsTranscript { out["transcript"] = try transcriptJSON(transcript, args: transcriptArgs.value) }
                     default:
                         let onsets = try await BeatDetection.onsets(in: url, progress: step)
-                        out["beats"] = ["times_s": onsets.map(\.time.json), "count": onsets.count]
+                        var beats: [String: Any] = ["times_s": onsets.map(\.time.json), "count": onsets.count]
+                        if let grid = try await BeatDetection.grid(in: url, beatsPerBar: beatsPerBar) {
+                            beats.merge(beatsJSON(grid)) { $1 }
+                        }
+                        out["beats"] = beats
                     }
                     return UncheckedSendable(out)
                 }
@@ -177,6 +184,16 @@ public nonisolated enum VideoAgent {
         }
         progress?(1, "done")
         return try encode(result)
+    }
+
+    /// Tempo, the beat grid with its strengths and position in the bar, and the downbeats (bar starts), in source time.
+    static func beatsJSON(_ grid: BeatDetection.Grid, limit: Int = 5000) -> [String: Any] {
+        [
+            "tempo_bpm": (grid.tempo * 10).rounded() / 10, "tempo_confidence": round3(grid.confidence),
+            "beats_per_bar": grid.beatsPerBar,
+            "grid": grid.beats.prefix(limit).map { [$0.time.json, round3($0.strength), $0.inBar] as [Any] },
+            "downbeats_s": grid.downbeats.prefix(limit).map(\.json),
+        ]
     }
 
     /// Sentences (a pause of 0.7 s or 25 words also ends one), and words on request, paged.
@@ -233,8 +250,22 @@ public nonisolated enum VideoAgent {
         return try encode(describe(p, at: project))
     }
 
-    public static func describe(_ project: URL) throws -> Data {
-        try encode(describe(try load(project), at: project))
+    /// `from` and `to` (seconds) keep only the clips that overlap that stretch; each clip's `index` stays its place on the track.
+    public static func describe(_ project: URL, from: Double? = nil, to: Double? = nil) throws -> Data {
+        var out = describe(try load(project), at: project)
+        if from != nil || to != nil, var tracks = out["tracks"] as? [[String: Any]] {
+            for i in tracks.indices {
+                guard let clips = tracks[i]["clips"] as? [[String: Any]] else { continue }
+                let kept = clips.filter { c in
+                    (c["end_s"] as? Double ?? 0) > from ?? -.infinity && (c["start_s"] as? Double ?? 0) < to ?? .infinity
+                }
+                tracks[i]["clips"] = kept
+                if kept.count < clips.count { tracks[i]["clips_shown"] = kept.count }
+            }
+            out["tracks"] = tracks
+            out["window_s"] = [from ?? 0, to ?? (out["duration_s"] as? Double ?? 0)]
+        }
+        return try encode(out)
     }
 
     static func load(_ url: URL) throws -> Project {
@@ -244,7 +275,7 @@ public nonisolated enum VideoAgent {
         guard let data = FileManager.default.contents(atPath: url.path(percentEncoded: false)) else {
             throw FolioError("No project at \(url.path(percentEncoded: false)). Create one with folio_video_project.")
         }
-        return try ProjectFile.decode(data)
+        return try ProjectFile.decode(data).rebased(onto: url.deletingLastPathComponent())
     }
 
     /// Written to a temporary file and moved into place, so a failed write never leaves half a project.
@@ -263,38 +294,20 @@ public nonisolated enum VideoAgent {
         options.analysis = CachedAnalysis()
         let render = try await TimelineBuilder.build(p, options: options)
         let movie = TimelineMovie(render, project: p)
-        let columns = Int(Double(times.count).squareRoot().rounded(.up))
-        let rows = (times.count + columns - 1) / columns
-        let side = Double(min(max(maxDimension, 64), 1536))
-        let aspect = render.renderSize.width / max(1, render.renderSize.height)
-        let tileW = (aspect >= 1 ? side : side * aspect) / Double(columns)
-        let tileH = tileW / aspect
-        let width = Int(tileW * Double(columns)), height = Int(tileH * Double(rows))
-        guard
-            let context = CGContext(
-                data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpace(name: CGColorSpace.sRGB)!,
-                bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)
-        else { throw FolioError("Couldn't draw the preview.") }
-        context.interpolationQuality = .high
         let end = render.duration.seconds
-        for (i, t) in times.enumerated() {
+        var frames: [CGImage] = []
+        for t in times {
             let at = min(max(0, t), max(0, end - p.frameDuration.seconds))
-            let frame = try await TimelineExport.still(movie, at: Time(seconds: at).cmTime)
-            let x = Double(i % columns) * tileW, y = Double(rows - 1 - i / columns) * tileH
-            context.draw(frame, in: CGRect(x: x, y: y, width: tileW, height: tileH))
+            frames.append(try await TimelineExport.still(movie, at: Time(seconds: at).cmTime))
         }
-        guard let image = context.makeImage() else { throw FolioError("Couldn't draw the preview.") }
-        let data = NSMutableData()
-        guard let destination = CGImageDestinationCreateWithData(data, UTType.png.identifier as CFString, 1, nil) else {
-            throw FolioError("Couldn't encode the preview.")
-        }
-        CGImageDestinationAddImage(destination, image, nil)
-        guard CGImageDestinationFinalize(destination) else { throw FolioError("Couldn't encode the preview.") }
+        let sheet = try ContactSheet.make(
+            frames: frames, aspect: render.renderSize.width / max(1, render.renderSize.height), maxDimension: maxDimension)
         var info: [String: Any] = [
-            "project": project.path(percentEncoded: false), "times_s": times, "width": width, "height": height, "columns": columns,
+            "project": project.path(percentEncoded: false), "times_s": times, "width": sheet.width, "height": sheet.height,
+            "columns": sheet.columns,
         ]
         if !render.pending.isEmpty { info["pending_analysis"] = pendingNames(render.pending) }
-        return (data as Data, try encode(info))
+        return (sheet.png, try encode(info))
     }
 
     static func pendingNames(_ pending: Set<PendingAnalysis>) -> [String] {
@@ -303,6 +316,7 @@ public nonisolated enum VideoAgent {
                 switch p.kind {
                 case .reverse: "reverse"
                 case .voiceIsolation: "voice_isolation"
+                case .noiseReduction: "noise_reduction"
                 case .equalize: "eq"
                 case .denoise: "denoise"
                 case .stabilization: "stabilization"

@@ -81,7 +81,7 @@ extension InspectorTab {
 }
 
 /// A slider with an optional ◆ keyframe button beside its label.
-private struct InspectorSlider: View {
+struct InspectorSlider: View {
     let label: String
     @Binding var value: Double
     let range: ClosedRange<Double>
@@ -103,7 +103,7 @@ private struct InspectorSlider: View {
     }
 }
 
-private func note(_ text: String) -> some View {
+func note(_ text: String) -> some View {
     Text(text).font(.system(size: 12)).foregroundStyle(Hero.muted).fixedSize(horizontal: false, vertical: true)
 }
 
@@ -159,6 +159,9 @@ private struct ProjectInspector: View {
             HStack {
                 Button("Marker", systemImage: "flag") { editor.addMarker() }
                 Button("Chapter", systemImage: "bookmark") { editor.addMarker(kind: .chapter) }
+                Button("Range", systemImage: "rectangle.and.pencil.and.ellipsis") { editor.addRangeMarker() }
+                    .disabled(editor.rangeSelection == nil)
+                    .help("Shift-drag the ruler to pick a range first")
             }
             .buttonStyle(.hero(.tertiary, size: .sm))
         }
@@ -176,6 +179,17 @@ private struct MarkerRow: View {
                 .foregroundStyle(marker.kind == .chapter ? Hero.accent : Hero.muted)
             Button(Timecode.ruler(marker.time.seconds, step: 1)) { editor.seek(to: marker.time) }
                 .buttonStyle(.plain).monospacedDigit().foregroundStyle(Hero.accentSoftForeground)
+            if let duration = marker.duration {
+                Text("+\(String(format: "%.1f", duration.seconds)) s").monospacedDigit().foregroundStyle(Hero.muted)
+            }
+            Button {
+                editor.setMarkerDuration(marker.id, marker.duration == nil ? (editor.rangeSelection?.duration ?? Time(seconds: 1)) : nil)
+            } label: {
+                Image(systemName: marker.duration == nil ? "arrow.left.and.right" : "arrow.left.and.right.square.fill")
+            }
+            .buttonStyle(.plain).foregroundStyle(Hero.muted)
+            .help(marker.duration == nil ? "Make this a range marker" : "Make this a point marker")
+            .accessibilityLabel("Toggle range for marker \(marker.name)")
             TextField("Name", text: $name).textFieldStyle(.plain)
                 .onSubmit { editor.renameMarker(marker.id, to: name) }
             Button {
@@ -253,6 +267,26 @@ private struct VideoInspector: View {
                     format: { "\(Int(($0 * 100).rounded())) %" },
                     keyframe: (editor.hasKeyframe(\.transform.opacity), { editor.toggleKeyframe(\.transform.opacity) }),
                     onEditingChanged: editor.editing("Change Opacity"))
+                InspectorSlider(
+                    label: "Blur", value: editor.keyframed("Change Blur", \.transform.blurValue, default: 0), range: 0...0.1,
+                    format: { "\(Int(($0 * 1000).rounded()) / 10) %" },
+                    keyframe: (editor.hasKeyframe(\.transform.blurValue), { editor.toggleKeyframe(\.transform.blurValue) }),
+                    onEditingChanged: editor.editing("Change Blur"))
+                Picker(
+                    "Blend",
+                    selection: editor.binding(
+                        "Change Blend Mode", default: BlendMode?.none, get: { $0.transform.blendMode }, set: { $0.transform.blendMode = $1 }
+                    )
+                ) {
+                    Text("Normal").tag(BlendMode?.none)
+                    ForEach(BlendMode.allCases, id: \.self) { Text($0.title).tag(Optional($0)) }
+                }
+                Menu("Easing at playhead") {
+                    ForEach(Interpolation.allCases, id: \.self) { curve in
+                        Button(curve.title) { editor.setEasing(curve) }
+                    }
+                }
+                .disabled(!editor.hasAnyKeyframe)
                 HStack {
                     Toggle(
                         "Flip horizontal",
@@ -275,6 +309,8 @@ private struct VideoInspector: View {
                 crop("Left", \.left)
                 crop("Right", \.right)
             }
+            MasksSection(editor: editor, clip: clip)
+            ClipSection(editor: editor, clip: clip)
             TransitionSection(editor: editor, clip: clip)
         } else if editor.inspectedClip != nil {
             note("Sound clips have no picture. See the Audio tab.")
@@ -312,6 +348,62 @@ private struct VideoInspector: View {
         return InspectorSlider(
             label: label, value: value, range: 0...0.45, format: { "\(Int(($0 * 100).rounded())) %" },
             onEditingChanged: editor.editing("Crop"))
+    }
+}
+
+/// Length, link and media of the clip, and the multicam angles when it belongs to a group.
+private struct ClipSection: View {
+    let editor: TimelineEditor
+    let clip: Clip
+    @State private var seconds = 0.0
+
+    var body: some View {
+        InspectorSection("Clip") {
+            HStack {
+                Text("Duration").font(.system(size: 12)).foregroundStyle(Hero.muted)
+                TextField("Seconds", value: $seconds, format: .number.precision(.fractionLength(0...3))).textFieldStyle(.hero).frame(
+                    width: 80
+                )
+                .onSubmit { editor.perform("Change Duration") { try $0.setDuration(clip.id, to: Time(seconds: max(0.01, seconds))) } }
+                Text("s").foregroundStyle(Hero.muted)
+            }
+            HStack {
+                Button(clip.groupID == nil ? "Link" : "Unlink") { clip.groupID == nil ? editor.linkSelection() : editor.unlinkSelection() }
+                    .disabled(clip.groupID == nil && editor.selection.count < 2)
+                Button("Replace Media…") { editor.replaceMedia() }.disabled(clip.sourceID == nil)
+            }
+            .buttonStyle(.hero(.tertiary, size: .sm))
+            if let group = editor.project.multicam(of: clip.id) {
+                Text("\(group.name): angle \(clip.multicam?.angle ?? "")").font(.system(size: 12)).foregroundStyle(Hero.muted)
+                ForEach(group.members.filter(\.hasPicture), id: \.label) { member in
+                    Button(member.label) { editor.switchAngle(member.label) }
+                        .buttonStyle(.hero(clip.multicam?.angle == member.label ? .primary : .tertiary, size: .sm))
+                }
+                Text(
+                    editor.rangeSelection == nil
+                        ? "Switches this clip's stretch. Shift-drag the ruler to pick another." : "Switches the range picked on the ruler."
+                )
+                .font(.system(size: 12)).foregroundStyle(Hero.muted).fixedSize(horizontal: false, vertical: true)
+                Button("Dissolve Group") { editor.dissolveMulticam() }.buttonStyle(.hero(.ghost, size: .sm))
+            }
+        }
+        .onAppear { seconds = clip.duration.seconds }
+        .onChange(of: clip.duration) { seconds = clip.duration.seconds }
+    }
+}
+
+extension Interpolation {
+    var title: String {
+        switch self {
+        case .linear: "Linear"
+        case .easeIn: "Ease In"
+        case .easeOut: "Ease Out"
+        case .easeInOut: "Ease In and Out"
+        case .easeInCubic: "Ease In (strong)"
+        case .easeOutCubic: "Ease Out (strong)"
+        case .easeInOutCubic: "Ease In and Out (strong)"
+        case .hold: "Hold"
+        }
     }
 }
 
@@ -397,20 +489,11 @@ private struct ColorInspector: View {
                     .buttonStyle(.hero(.tertiary, size: .sm))
                 }
             }
+            HueCurveSection(editor: editor)
+            MatchColorSection(editor: editor)
             InspectorSection("Effects") {
                 ForEach(clip.effects) { effect in
-                    HStack {
-                        Toggle(effect.kind.title, isOn: Binding(get: { effect.isEnabled }, set: { editor.setEffectEnabled(effect.id, $0) }))
-                            .font(.system(size: 13))
-                        Spacer()
-                        Button {
-                            editor.removeEffect(effect.id)
-                        } label: {
-                            Image(systemName: "trash")
-                        }
-                        .buttonStyle(.plain).foregroundStyle(Hero.muted)
-                        .accessibilityLabel("Remove \(effect.kind.title)")
-                    }
+                    EffectRow(editor: editor, clip: clip, effect: effect)
                 }
                 Menu("Add Effect") {
                     Button("Vignette") { editor.addEffect(.vignette()) }
@@ -419,6 +502,13 @@ private struct ColorInspector: View {
                     Button("Film Grain") { editor.addEffect(.grain()) }
                     Button("Green Screen") { editor.addEffect(.chromaKey(ChromaKey())) }
                     Button("Denoise") { editor.addEffect(.denoise()) }
+                    Menu("Stylize") {
+                        ForEach(StyleEffect.Kind.allCases.filter { $0 != .lumaKey && $0 != .noiseReduction }, id: \.self) { kind in
+                            Button(kind.title) { editor.addEffect(.stylize(StyleEffect(kind))) }
+                        }
+                    }
+                    Button("Luma Key") { editor.addEffect(.stylize(StyleEffect(.lumaKey))) }
+                    Button("Noise Reduction") { editor.addEffect(.stylize(StyleEffect(.noiseReduction))) }
                     Divider()
                     Button("LUT…") { editor.chooseLUT() }
                 }
@@ -476,6 +566,20 @@ private struct AudioInspector: View {
                         })
                 )
                 .toggleStyle(.hero)
+                Toggle(
+                    "Reduce noise",
+                    isOn: Binding(get: { (clip.audio.noiseReduction ?? 0) > 0 }, set: { editor.reduceNoise($0 ? 0.5 : nil) })
+                )
+                .toggleStyle(.hero)
+                .help("Turns down steady background noise such as hiss, hum and fans, without boosting anything")
+                if let amount = clip.audio.noiseReduction, amount > 0 {
+                    HStack(spacing: 6) {
+                        ForEach([("Light", 0.3), ("Medium", 0.5), ("Strong", 0.8)], id: \.0) { name, value in
+                            Button(name) { editor.reduceNoise(value) }
+                                .buttonStyle(.hero(.tertiary, size: .sm, fullWidth: true, isSelected: abs(amount - value) < 0.05))
+                        }
+                    }
+                }
                 Toggle(
                     "Play sound",
                     isOn: editor.binding("Mute Clip", default: true, get: { $0.audio.isEnabled }, set: { $0.audio.isEnabled = $1 })
@@ -567,11 +671,55 @@ private struct TextInspector: View {
                 InspectorSlider(
                     label: "Size", value: titleBinding("Text Size", \.style.size, title), range: 0.02...0.3, step: 0.005,
                     format: { "\(Int(($0 * 100).rounded())) %" }, onEditingChanged: editor.editing("Text Size"))
+                Picker("Font", selection: titleBinding("Text Font", \.style.fontName, title)) {
+                    Text("System").tag(String?.none)
+                    ForEach(NSFontManager.shared.availableFontFamilies, id: \.self) { Text($0).tag(Optional($0)) }
+                }
                 Picker("Weight", selection: titleBinding("Text Weight", \.style.weight, title)) {
                     ForEach(TextStyle.Weight.allCases, id: \.self) { Text($0.rawValue.capitalized).tag($0) }
                 }
+                Picker("Align", selection: titleBinding("Text Alignment", \.style.alignment, title)) {
+                    Image(systemName: "text.alignleft").tag(TextStyle.Alignment.leading)
+                    Image(systemName: "text.aligncenter").tag(TextStyle.Alignment.center)
+                    Image(systemName: "text.alignright").tag(TextStyle.Alignment.trailing)
+                }
+                .pickerStyle(.segmented)
+                InspectorSlider(
+                    label: "Tracking", value: titleBinding("Text Tracking", \.style.letterSpacing, title), range: -0.1...0.5,
+                    format: { String(format: "%+.2f", $0) }, onEditingChanged: editor.editing("Text Tracking"))
+                InspectorSlider(
+                    label: "Line spacing", value: titleBinding("Text Line Spacing", \.style.lineSpacing, title), range: -0.2...1,
+                    format: { String(format: "%+.2f", $0) }, onEditingChanged: editor.editing("Text Line Spacing"))
                 ColorSwatches(
                     selection: Binding(get: { title.style.color.color }, set: { c in edit("Text Color") { $0.style.color = RGBA(c) } }))
+                Toggle(
+                    "Gradient fill",
+                    isOn: Binding(
+                        get: { title.style.gradient != nil },
+                        set: { on in
+                            edit("Text Gradient") { t in
+                                t.style.gradient = on ? TextGradient(from: t.style.color, to: TextGradient().to, angle: 90) : nil
+                            }
+                        })
+                )
+                .toggleStyle(.hero)
+                if let gradient = title.style.gradient {
+                    HStack {
+                        ColorPicker(
+                            "From",
+                            selection: Binding(
+                                get: { gradient.from.color }, set: { c in edit("Text Gradient") { $0.style.gradient?.from = RGBA(c) } }))
+                        ColorPicker(
+                            "To",
+                            selection: Binding(
+                                get: { gradient.to.color }, set: { c in edit("Text Gradient") { $0.style.gradient?.to = RGBA(c) } }))
+                    }
+                    .font(.system(size: 12))
+                    InspectorSlider(
+                        label: "Gradient angle",
+                        value: Binding(get: { gradient.angle }, set: { a in edit("Text Gradient") { $0.style.gradient?.angle = a } }),
+                        range: 0...360, step: 1, format: { "\(Int($0.rounded()))°" }, onEditingChanged: editor.editing("Text Gradient"))
+                }
                 Toggle(
                     "Background box",
                     isOn: Binding(get: { title.style.box != nil }, set: { on in edit("Text Box") { $0.style.box = on ? TextBox() : nil } })
@@ -599,6 +747,25 @@ private struct TextInspector: View {
                 Picker("Out", selection: titleBinding("Title Animation", \.animationOut, title)) {
                     ForEach(TitleAnimation.allCases, id: \.self) { Text($0.title).tag($0) }
                 }
+                InspectorSlider(
+                    label: "Length",
+                    value: Binding(
+                        get: { title.animationDuration.seconds },
+                        set: { v in edit("Animation Length") { $0.animationDuration = editor.rate.snap(Time(seconds: v)) } }),
+                    range: 0.1...2, step: 0.05, format: { String(format: "%.2f s", $0) },
+                    onEditingChanged: editor.editing("Animation Length"))
+            }
+            InspectorSection("Placement") {
+                HStack {
+                    ForEach(TextPlacement.allCases, id: \.self) { place in
+                        Button(place.title) {
+                            editor.updateClips("Place Text", [clip.id]) { c in
+                                c.transform.position.setConstant(Vec2(x: c.transform.position.value.x, y: place.offset))
+                            }
+                        }
+                    }
+                }
+                .buttonStyle(.hero(.tertiary, size: .sm))
             }
         } else {
             note("Select a title to style it, or add one at the playhead.")
@@ -639,6 +806,29 @@ private struct TitleField: View {
     }
 }
 
+/// Where a title sits vertically; the same offsets the `placement` op key uses.
+private enum TextPlacement: CaseIterable {
+    case top, upperThird, center, lowerThird, bottom
+    var title: String {
+        switch self {
+        case .top: "Top"
+        case .upperThird: "Upper"
+        case .center: "Middle"
+        case .lowerThird: "Lower"
+        case .bottom: "Bottom"
+        }
+    }
+    var offset: Double {
+        switch self {
+        case .top: -0.38
+        case .upperThird: -0.28
+        case .center: 0
+        case .lowerThird: 0.28
+        case .bottom: 0.38
+        }
+    }
+}
+
 extension TitleAnimation {
     var title: String {
         switch self {
@@ -648,6 +838,11 @@ extension TitleAnimation {
         case .slideDown: "Slide Down"
         case .scale: "Scale"
         case .typewriter: "Typewriter"
+        case .wordByWord: "Word by Word"
+        case .pop: "Pop"
+        case .blurIn: "Blur In"
+        case .slideLeft: "Slide Left"
+        case .slideRight: "Slide Right"
         }
     }
 }
@@ -667,6 +862,15 @@ private struct CaptionsInspector: View {
                     Text("Top").tag(CaptionStyle.Placement.top)
                 }
                 .pickerStyle(.segmented)
+                Picker(
+                    "Look",
+                    selection: Binding(
+                        get: { track.style.preset.flatMap(CaptionPreset.init(rawValue:)) },
+                        set: { preset in if let preset { editor.applyCaptionPreset(preset) } })
+                ) {
+                    if track.style.preset.flatMap(CaptionPreset.init(rawValue:)) == nil { Text("Custom").tag(CaptionPreset?.none) }
+                    ForEach(CaptionPreset.allCases, id: \.self) { Text($0.title).tag(Optional($0)) }
+                }
                 InspectorSlider(
                     label: "Size", value: editor.captionBinding("Caption Size", \.style.text.size, default: 0.05), range: 0.02...0.12,
                     step: 0.005,
@@ -682,9 +886,18 @@ private struct CaptionsInspector: View {
                         })
                 )
                 .toggleStyle(.hero)
+                Toggle(
+                    "Keep spoken words lit",
+                    isOn: Binding(
+                        get: { track.style.highlightSpoken == true },
+                        set: { on in editor.perform("Caption Highlight") { $0.captions[0].style.highlightSpoken = on ? true : nil } })
+                )
+                .toggleStyle(.hero)
+                .disabled(track.style.highlight == nil)
             }
             InspectorSection("Files") {
                 HStack {
+                    Button("Import…") { editor.importCaptions() }.help("Add cues from an SRT, VTT or ASS file")
                     Button("Save SRT…") { editor.saveCaptions(vtt: false) }
                     Button("Save VTT…") { editor.saveCaptions(vtt: true) }
                     Button("Redo") { editor.autoCaptions() }.help("Transcribe again and replace the automatic captions")
@@ -702,7 +915,7 @@ private struct CaptionsInspector: View {
             note("Folio listens to the timeline on this Mac and writes captions with word timings. Nothing leaves your Mac.")
             Button("Auto Captions", systemImage: "captions.bubble") { editor.autoCaptions() }
                 .buttonStyle(.hero(.primary, size: .sm))
-            Button("Import SRT or VTT…") { editor.importCaptions() }
+            Button("Import SRT, VTT or ASS…") { editor.importCaptions() }
                 .buttonStyle(.hero(.tertiary, size: .sm))
         }
     }

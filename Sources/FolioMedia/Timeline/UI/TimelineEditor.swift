@@ -33,7 +33,7 @@ enum InspectorTab: String, CaseIterable, Hashable {
 }
 
 enum BinTab: String, CaseIterable, Hashable {
-    case media, transcript
+    case media, assets, transcript
     var title: String { rawValue.capitalized }
 }
 
@@ -45,7 +45,9 @@ final class TimelineEditor {
     let store: ProjectStore
     let player = AVPlayer()
     /// The project file, once saved: where save panels start.
-    var fileURL: URL?
+    var fileURL: URL? {
+        didSet { if let folder = fileURL?.deletingLastPathComponent() { store.rebase(onto: folder) } }
+    }
     private(set) var playhead = Time.zero
     private(set) var isPlaying = false
     var selection: Set<ClipID> = []
@@ -54,9 +56,31 @@ final class TimelineEditor {
     var scale = TimelineScale()
     var inspectorTab = InspectorTab.video
     var binTab = BinTab.media
+    /// The media bin's filter: words in a name or tag (and what Search Footage looks for), and the open folder.
+    var binQuery = ""
+    var binFolder: FolderID?
+    /// What the last footage search found, and the shared assets folder's contents.
+    var footageHits: [FootageHit] = []
+    var assets: [AssetLibrary.Asset] = []
     var showsExport = false
-    /// The export in progress, shown in the export sheet.
-    var exporting: ExportProgress?
+    var showsGenerate = false
+    /// The AI transition or AI edit prompt sheet, when shown.
+    var aiPrompt: AIPromptSheet.Kind?
+    var showsHistory = false
+    var showsSettings = false
+    /// The scopes panel under the viewer.
+    var showsScopes = false
+    /// Counts player rebuilds, so the scopes redraw when the picture changes.
+    private(set) var previewRevision = 0
+    /// A stretch of the timeline picked on the ruler (shift-drag), for range markers and, later, an agent chat.
+    var rangeSelection: TimeRange?
+    /// Exports run one at a time through this queue; `exportJobs` mirrors it for the views.
+    @ObservationIgnored let exportQueue = ExportQueue()
+    var exportJobs: [ExportQueue.Job] = []
+    var showsExportQueue = false
+    /// The agent chat panel at the window's right edge, and its state.
+    var showsChat = false
+    @ObservationIgnored let chat = AgentChat()
     /// The last file exported, for the status bar link.
     var lastExport: URL?
     private(set) var activities: [EditorActivity] = []
@@ -77,6 +101,7 @@ final class TimelineEditor {
 
     /// The timeline’s visible width, for Zoom to Fit.
     @ObservationIgnored var visibleWidth: CGFloat = 900
+    @ObservationIgnored private var exportObserver: UUID?
     @ObservationIgnored private var rebuildTask: Task<Void, Never>?
     @ObservationIgnored private var timeObserver: Any?
     @ObservationIgnored private var loadedPreviews: Set<SourceID> = []
@@ -87,7 +112,11 @@ final class TimelineEditor {
         timeObserver = player.addPeriodicTimeObserver(forInterval: CMTime(value: 1, timescale: 30), queue: .main) { [weak self] time in
             MainActor.assumeIsolated { self?.playerMoved(to: time) }
         }
+        chat.editor = self
         observeProject()
+        exportObserver = exportQueue.observe { [weak self] in
+            Task { @MainActor in self?.exportQueueChanged() }
+        }
     }
 
     var project: Project { store.project }
@@ -164,6 +193,7 @@ final class TimelineEditor {
             missing = render.missing
             let resume = player.rate
             player.replaceCurrentItem(with: render.makePlayerItem())
+            previewRevision += 1
             await player.seek(to: playhead.cmTime, toleranceBefore: .zero, toleranceAfter: .zero)
             if resume != 0 { player.rate = resume }
         } catch {

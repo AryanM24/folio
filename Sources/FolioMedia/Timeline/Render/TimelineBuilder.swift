@@ -12,6 +12,8 @@ nonisolated protocol RenderAnalysis: Sendable {
     func reversedMedia(for source: MediaSource) -> URL?
     /// The source's sound through Voice Isolation, same duration.
     func voiceIsolatedAudio(for source: MediaSource) -> URL?
+    /// `audio` with its steady background noise reduced by `strength` (0…1), same duration.
+    func noiseReducedAudio(for audio: URL, strength: Double) -> URL?
     /// `audio` (a source, or its voice-isolated copy) through `eq`, same duration.
     func equalizedAudio(for audio: URL, eq: [EQBand]) -> URL?
     /// A temporally denoised copy, same duration.
@@ -25,6 +27,7 @@ nonisolated protocol RenderAnalysis: Sendable {
 nonisolated extension RenderAnalysis {
     func reversedMedia(for source: MediaSource) -> URL? { nil }
     func voiceIsolatedAudio(for source: MediaSource) -> URL? { nil }
+    func noiseReducedAudio(for audio: URL, strength: Double) -> URL? { nil }
     func equalizedAudio(for audio: URL, eq: [EQBand]) -> URL? { nil }
     func denoisedMedia(for source: MediaSource, strength: Double) -> URL? { nil }
     func proxy(for source: MediaSource) -> URL? { nil }
@@ -50,7 +53,7 @@ nonisolated struct RenderOptions: Sendable {
 /// Analysis a clip asked for that isn't ready, so it renders without it for now.
 nonisolated struct PendingAnalysis: Hashable, Sendable {
     enum Kind: Hashable, Sendable {
-        case reverse, voiceIsolation, equalize, denoise, stabilization
+        case reverse, voiceIsolation, noiseReduction, equalize, denoise, stabilization
         case backgroundRemoval(BackgroundSubject)
     }
     var source: SourceID
@@ -266,6 +269,17 @@ nonisolated final class TimelineBuilder: Sendable {
                             }
                         }
                     }
+                    if let source {
+                        for subject in (clip.masks ?? []).filter(\.isEnabled).compactMap(\.segmentationSubject) {
+                            let key = RenderScene.maskKey(source.id, subject)
+                            guard masks[key] == nil else { continue }
+                            if let found = analysis?.masks(for: source, subject: subject) {
+                                masks[key] = found
+                            } else {
+                                pending.insert(PendingAnalysis(source: source.id, kind: .backgroundRemoval(subject)))
+                            }
+                        }
+                    }
                     for case .lut(let reference) in clip.effects.filter(\.isEnabled).map(\.kind) where luts[reference.path] == nil {
                         do {
                             luts[reference.path] = try CubeLUT(contentsOf: URL(filePath: reference.path))
@@ -287,6 +301,13 @@ nonisolated final class TimelineBuilder: Sendable {
                         soundURL = isolated
                     } else {
                         pending.insert(PendingAnalysis(source: source.id, kind: .voiceIsolation))
+                    }
+                }
+                if let strength = clip.audio.noiseReduction, strength > 0 {
+                    if let cleaned = analysis?.noiseReducedAudio(for: soundURL, strength: strength) {
+                        soundURL = cleaned
+                    } else {
+                        pending.insert(PendingAnalysis(source: source.id, kind: .noiseReduction))
                     }
                 }
                 if let eq = clip.audio.eq, !eq.isEmpty {

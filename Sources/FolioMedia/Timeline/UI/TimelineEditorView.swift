@@ -25,6 +25,7 @@ public struct TimelineEditorView: View {
                 ViewerView(editor: editor)
                 InspectorView(editor: editor)
                     .frame(width: 296)
+                if editor.showsChat { AgentChatView(editor: editor) }
             }
             .frame(minHeight: 300)
             resizeHandle
@@ -38,6 +39,17 @@ public struct TimelineEditorView: View {
         .focusedSceneValue(\.timelineEditor, editor)
         .sheet(isPresented: Binding(get: { editor.showsExport }, set: { editor.showsExport = $0 })) {
             ExportSheet(editor: editor)
+        }
+        .sheet(isPresented: Binding(get: { editor.showsGenerate }, set: { editor.showsGenerate = $0 })) { GenerateSheet(editor: editor) }
+        .sheet(isPresented: Binding(get: { editor.aiPrompt != nil }, set: { if !$0 { editor.aiPrompt = nil } })) {
+            if let kind = editor.aiPrompt { AIPromptSheet(editor: editor, kind: kind) }
+        }
+        .sheet(isPresented: Binding(get: { editor.showsHistory }, set: { editor.showsHistory = $0 })) { HistoryView(editor: editor) }
+        .sheet(isPresented: Binding(get: { editor.showsSettings }, set: { editor.showsSettings = $0 })) {
+            ProjectSettingsSheet(editor: editor)
+        }
+        .sheet(isPresented: Binding(get: { editor.showsExportQueue }, set: { editor.showsExportQueue = $0 })) {
+            ExportQueueView(editor: editor)
         }
         .dropDestination(for: URL.self) { urls, _ in
             Task { await editor.importMedia(urls) }
@@ -104,6 +116,13 @@ struct EditorToolbar: View {
             }
             icon("scissors", "Split at playhead (⌘B)") { editor.splitAtPlayhead() }
             icon("flag", "Add marker (M)") { editor.addMarker() }
+            HeroToolbarDivider()
+            TimelinePicker(editor: editor)
+            icon("slider.horizontal.3", "Project settings") { editor.showsSettings = true }
+            icon("clock.arrow.circlepath", "History and snapshots") { editor.showsHistory = true }
+            icon("sparkles", editor.showsChat ? "Hide agent chat" : "Show agent chat", selected: editor.showsChat) {
+                editor.showsChat.toggle()
+            }
             HeroToolbarDivider()
             Menu {
                 ForEach(AspectPreset.allCases, id: \.self) { preset in
@@ -180,6 +199,17 @@ struct EditorStatusBar: View {
                     .foregroundStyle(Hero.muted)
                     .accessibilityLabel("Cancel \(activity.title)")
                 }
+            }
+            if let running = editor.exportJobs.first(where: { !$0.status.isFinished }) {
+                let waiting = editor.exportJobs.filter { !$0.status.isFinished }.count
+                Button {
+                    editor.showsExportQueue = true
+                } label: {
+                    HeroChip(
+                        "Exporting \(Int(running.progress * 100)) %" + (waiting > 1 ? " · \(waiting - 1) queued" : ""), tone: .accent)
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Show the export queue")
             }
             if let saved = editor.lastExport {
                 Button("Exported “\(saved.lastPathComponent)” · Show in Finder") {

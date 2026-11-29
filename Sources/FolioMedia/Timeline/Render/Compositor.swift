@@ -65,7 +65,13 @@ nonisolated class Compositor: NSObject, AVVideoCompositing, @unchecked Sendable 
         for item in instruction.items {
             switch item {
             case .layer(let layer):
-                if let drawn = draw(layer, at: time, size: size, scene: scene, frame: frame) { image = drawn.composited(over: image) }
+                if let drawn = draw(layer, at: time, size: size, scene: scene, frame: frame) {
+                    image =
+                        layer.clip.transform.blendMode.map {
+                            drawn.applyingFilter($0.filterName, parameters: [kCIInputBackgroundImageKey: image])
+                        }
+                        ?? drawn.composited(over: image)
+                }
             case .transition(let transition, let window, let a, let b):
                 let from = a.flatMap { draw($0, at: time, size: size, scene: scene, frame: frame) }?.composited(over: clear) ?? clear
                 let to = b.flatMap { draw($0, at: time, size: size, scene: scene, frame: frame) }?.composited(over: clear) ?? clear
@@ -104,6 +110,11 @@ nonisolated class Compositor: NSObject, AVVideoCompositing, @unchecked Sendable 
             let f = TextRenderer.title(t, offset: offset, duration: clip.duration, height: size.height)
             title = f
             image = f.image
+            if f.blur > 0, !image.extent.isEmpty {
+                let sigma = f.blur * size.height
+                image = image.clampedToExtent().applyingGaussianBlur(sigma: sigma).cropped(
+                    to: image.extent.insetBy(dx: -3 * sigma, dy: -3 * sigma))
+            }
         }
         guard !image.extent.isEmpty, !image.extent.isInfinite else { return nil }
 
@@ -117,8 +128,16 @@ nonisolated class Compositor: NSObject, AVVideoCompositing, @unchecked Sendable 
             image = image.cropped(to: rect)
         }
         let context = EffectGraph.Context(
-            offset: offset, time: time, sourceTime: clip.sourceTime(atOffset: offset), source: layer.source, scene: scene)
+            offset: offset, time: time, sourceTime: clip.sourceTime(atOffset: offset), source: layer.source, scene: scene,
+            masks: clip.masks ?? [])
         image = EffectGraph.apply(clip.effects, to: image, context)
+        if let cut = clip.masks?.filter({ $0.isEnabled && $0.target == .layer }), !cut.isEmpty {
+            let matte = MaskRender.matte(cut, in: image.extent, context)
+            image = image.applyingFilter(
+                "CIBlendWithMask", parameters: [kCIInputBackgroundImageKey: CIImage.empty(), kCIInputMaskImageKey: matte]
+            )
+            .cropped(to: image.extent)
+        }
         let e = image.extent
         image = image.transformed(by: CGAffineTransform(translationX: -e.minX, y: -e.minY))
 
@@ -148,6 +167,10 @@ nonisolated class Compositor: NSObject, AVVideoCompositing, @unchecked Sendable 
                 .concatenating(CGAffineTransform(scaleX: transform.flipHorizontal ? -1 : 1, y: transform.flipVertical ? -1 : 1))
                 .concatenating(CGAffineTransform(rotationAngle: radians))
                 .concatenating(CGAffineTransform(translationX: size.width * (0.5 + position.x), y: size.height * (0.5 - position.y))))
+
+        if let blur = transform.blur?.value(at: offset), blur > 0 {
+            image = image.applyingGaussianBlur(sigma: blur * size.height).cropped(to: canvas)
+        }
 
         switch transform.backdrop {
         case nil: break

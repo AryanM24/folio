@@ -12,6 +12,10 @@ nonisolated struct CachedAnalysis: RenderAnalysis {
 
     func voiceIsolatedAudio(for source: MediaSource) -> URL? { VoiceIsolation.cachedFile(for: source.url, cache: cache) }
 
+    func noiseReducedAudio(for audio: URL, strength: Double) -> URL? {
+        SpectralDenoise.cachedFile(for: audio, strength: strength, cache: cache)
+    }
+
     func equalizedAudio(for audio: URL, eq: [EQBand]) -> URL? { AudioEQ.cachedFile(for: audio, eq: eq, cache: cache) }
 
     func masks(for source: MediaSource, subject: BackgroundSubject) -> (any FrameMasks)? {

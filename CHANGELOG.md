@@ -4,6 +4,10 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 
 ## [Unreleased]
 
+### Added
+- **Agent chat in the video editor.** A side panel (toolbar sparkles button, ⌥⌘A) runs your own Claude Code or Codex command with Folio's tools, streams its messages and tool calls, resumes the session for follow-ups, and has a Stop button, @-mentions of media and clips, and "Add range to chat" for the ruler selection. The project is saved before each turn and reloaded after it (⌘Z undoes). Folio sends nothing itself; the command you chose does its own networking.
+- Batch video ops for agents: `add_clips`, `ripple_delete_ranges`, `split_clips`, `move_clips` and `sync_clips`; `folio_video_project` can `list` projects in a folder and `describe` a window of the timeline. docs/AGENTS.md maps every Palmier Pro tool to its Folio equivalent.
+
 ## [0.2.4] - 2026-11-29
 
 ### Added

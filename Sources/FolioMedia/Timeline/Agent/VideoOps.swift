@@ -6,7 +6,7 @@ import Foundation
 /// error names the op. Every op maps onto the editor's own `Project` edits, so an agent's
 /// edit and a person's edit obey the same rules (sync-locked ripples, frame-exact times).
 nonisolated enum VideoOps {
-    struct Context {
+    struct Context: Sendable {
         var check: VideoAgent.PathCheck
         var progress: VideoAgent.Progress?
     }
@@ -39,15 +39,15 @@ nonisolated enum VideoOps {
         "effect": ["clip", "clips", "track", "target", "type", "params", "enabled"],
         "remove_effect": ["clip", "clips", "track", "target", "type"],
         "log_input": ["source", "sources", "conversion", "exposure"],
-        "canvas": ["width", "height", "fps", "color_space", "background", "aspect"],
+        "canvas": ["width", "height", "fps", "color_space", "dynamic_range", "background", "aspect", "quality"],
         "audio": [
             "clip", "clips", "track", "volume_db", "fade_in", "fade_out", "pan", "isolate_voice", "eq", "enabled", "volume_keyframes",
         ],
-        "track": ["track", "volume_db", "muted", "hidden", "locked", "name", "ducking"],
+        "track": ["track", "volume_db", "muted", "hidden", "locked", "sync_locked", "name", "ducking"],
         "add_track": ["kind", "name"],
         "remove_track": ["track"],
         "title": ["text", "at", "duration", "track", "style", "animation_in", "animation_out", "animation_s", "position", "background"],
-        "marker": ["at", "name", "kind"],
+        "marker": ["at", "name", "kind", "duration", "note", "color"],
         "detach_audio": ["clip", "clips"],
         "normalize_loudness": ["target_lufs", "ceiling_dbfs"],
     ]
@@ -56,15 +56,21 @@ nonisolated enum VideoOps {
         var results: [[String: Any]] = []
         for (n, raw) in ops.enumerated() {
             guard let name = raw["op"] as? String else { throw FolioError("op \(n): every op needs an \"op\" name.") }
-            guard let keys = catalog[name] else {
-                throw FolioError("op \(n): unknown op “\(name)”. Ops: \(catalog.keys.sorted().joined(separator: ", ")).")
+            guard let keys = catalog[name] ?? extensions[name]?.keys else {
+                let all = Set(catalog.keys).union(extensions.keys).sorted()
+                throw FolioError("op \(n): unknown op “\(name)”. Ops: \(all.joined(separator: ", ")).")
             }
             var values = raw
             values["op"] = nil
             let args = AgentArgs(values, context: "op \(n) (\(name))")
             try args.only(keys)
             do {
-                var result = try await apply(name, args, to: &p, context: context)
+                var result: [String: Any]
+                if let handler = extensions[name] {
+                    result = try await handler.apply(args, &p, context)
+                } else {
+                    result = try await apply(name, args, to: &p, context: context)
+                }
                 result["op"] = name
                 results.append(result)
             } catch let error as FolioError where error.message.hasPrefix("op ") {
@@ -175,16 +181,21 @@ nonisolated enum VideoOps {
             if let m = try a.double("min_s", in: 0.05...60) { parameters.minimumDuration = Time(seconds: m) }
             if let pad = try a.double("padding_s", in: 0...2) { parameters.padding = Time(seconds: pad) }
             var ranges: [TimeRange] = []
-            let spoken = spokenSources(p)
+            // Dialogue only: music and effects beds are neither analysed nor cut.
+            let dialogue = p.dialogueSources
+            let spoken = spokenSources(p).filter { dialogue.contains($0.id) }
+            let beds = p.bedTracks
+            let before = p.duration(excluding: beds)
             for (n, source) in spoken.enumerated() {
                 let quiet = try await Silence.ranges(in: try readable(source), parameters: parameters) {
                     context.progress?((Double(n) + $0) / Double(max(1, spoken.count)), "finding silence")
                 }
                 ranges += quiet.flatMap { p.timelineRanges(forSource: source.id, range: $0) }
             }
-            let before = p.duration
-            if !ranges.isEmpty { try p.cut(wordRanges: ranges, padding: .zero) }
-            return ["removed_s": (before - p.duration).json, "cuts": merged(ranges).count]
+            if !ranges.isEmpty { try p.cut(wordRanges: ranges, padding: .zero, protecting: beds) }
+            var result: [String: Any] = ["removed_s": (before - p.duration(excluding: beds)).json, "cuts": merged(ranges).count]
+            if !beds.isEmpty { result["left_alone"] = p.tracks.filter { beds.contains($0.id) }.map(\.name) }
+            return result
 
         case "remove_fillers":
             let includeLike = try a.bool("include_like") ?? true
@@ -192,9 +203,10 @@ nonisolated enum VideoOps {
             let ranges = p.transcripts.flatMap { t in
                 FillerWords.find(in: t, includeLike: includeLike).flatMap { p.timelineRanges(forSource: t.sourceID, range: $0.range) }
             }
-            let before = p.duration
-            if !ranges.isEmpty { try p.cut(wordRanges: ranges) }
-            return ["removed": ranges.count, "removed_s": (before - p.duration).json]
+            let beds = p.bedTracks
+            let before = p.duration(excluding: beds)
+            if !ranges.isEmpty { try p.cut(wordRanges: ranges, protecting: beds) }
+            return ["removed": ranges.count, "removed_s": (before - p.duration(excluding: beds)).json]
 
         case "transcribe":
             let found = try await transcribe(p, language: try a.string("language"), context: context)
@@ -298,6 +310,7 @@ nonisolated enum VideoOps {
                 e.isEnabled = enabled
                 if let existing {
                     e.id = effects[existing].id
+                    e.maskIDs = effects[existing].maskIDs
                     effects[existing] = e
                 } else {
                     effects.append(e)
@@ -366,6 +379,7 @@ nonisolated enum VideoOps {
             if let b = try a.bool("muted") { p.tracks[t].isMuted = b }
             if let b = try a.bool("hidden") { p.tracks[t].isHidden = b }
             if let b = try a.bool("locked") { p.tracks[t].isLocked = b }
+            if let b = try a.bool("sync_locked") { p.tracks[t].isSyncLocked = b }
             if let name = try a.string("name") { p.tracks[t].name = name }
             if a.values["ducking"] is NSNull || (isBool(a.values["ducking"]) && a.values["ducking"] as? Bool == false) {
                 p.tracks[t].ducking = nil
@@ -395,6 +409,7 @@ nonisolated enum VideoOps {
             let id = p.addMarker(
                 at: p.snap(try a.requiredTime("at")), name: try a.string("name") ?? "",
                 kind: try a.choice("kind", Marker.Kind.self) ?? .standard)
+            try setMarkerDetails(a, id: id, in: &p)
             return ["marker": id.description]
 
         case "detach_audio":
@@ -418,8 +433,31 @@ nonisolated enum VideoOps {
     // MARK: Settings
 
     static func applySettings(_ a: AgentArgs, to p: inout Project) throws {
-        if let aspect = try a.choice("aspect", AspectPreset.self) {
-            p.settings.canvas = CanvasSize(aspect, shortEdge: min(p.settings.canvas.width, p.settings.canvas.height))
+        if (a.has("aspect") || a.has("quality")) && (a.has("width") || a.has("height")) {
+            throw a.fail("Give width and height, or aspect and quality, not both.")
+        }
+        if a.has("aspect") || a.has("quality") {
+            let current = p.settings.canvas
+            var ratio = Double(current.width) / Double(current.height)
+            if let text = try a.string("aspect") {
+                let parts = text.split(whereSeparator: { ":x/".contains($0) }).compactMap { Double($0) }
+                guard (1...2).contains(parts.count), parts.allSatisfy({ $0 > 0 }) else {
+                    throw a.fail("“aspect” is width:height, like 16:9, 3:2 or 2.39:1.")
+                }
+                let (w, h) = (parts[0], parts.count == 2 ? parts[1] : 1)
+                guard (0.2...5).contains(w / h) else { throw a.fail("“aspect” is width:height, like 16:9, 3:2 or 2.39:1.") }
+                ratio = w / h
+            }
+            var short = min(current.width, current.height)
+            if let quality = try a.string("quality") {
+                let edges = ["720p": 720, "1080p": 1080, "2k": 1440, "4k": 2160]
+                guard let edge = edges[quality.lowercased()] else { throw a.fail("“quality” is 720p, 1080p, 2K or 4K.") }
+                short = edge
+            }
+            p.settings.canvas =
+                ratio >= 1
+                ? CanvasSize(width: Int((Double(short) * ratio).rounded()), height: short)
+                : CanvasSize(width: short, height: Int((Double(short) / ratio).rounded()))
         }
         if a.has("width") || a.has("height") {
             let w = try a.int("width") ?? p.settings.canvas.width, h = try a.int("height") ?? p.settings.canvas.height
@@ -434,6 +472,14 @@ nonisolated enum VideoOps {
             p.settings.frameRate = rate
         }
         if let cs = try a.choice("color_space", ColorSpace.self) { p.settings.colorSpace = cs }
+        if let range = try a.string("dynamic_range") {
+            switch range.lowercased() {
+            case "sdr": p.settings.colorSpace = .rec709
+            case "hdr", "hdr_hlg": p.settings.colorSpace = .rec2020HLG
+            case "hdr_pq": p.settings.colorSpace = .rec2020PQ
+            default: throw a.fail("“dynamic_range” is sdr, hdr_hlg or hdr_pq.")
+            }
+        }
         if let bg = try a.color("background") { p.settings.background = bg }
     }
 
@@ -700,6 +746,7 @@ nonisolated enum VideoOps {
         case .stabilize: "stabilize"
         case .denoise: "denoise"
         case .letterbox: "letterbox"
+        case .stylize(let s): snake(s.kind.rawValue)
         }
     }
 
@@ -721,7 +768,7 @@ nonisolated enum VideoOps {
         case "grade":
             try a.only([
                 "offset", "lift", "gamma", "gain", "contrast", "pivot", "saturation", "curve", "red_curve", "green_curve", "blue_curve",
-                "secondaries",
+                "secondaries", "hue_curves",
             ])
             var g = Grade()
             if let v = try a.triple("offset") { g.offset = v }
@@ -746,6 +793,21 @@ nonisolated enum VideoOps {
                     hue: try s.requiredDouble("hue"), width: try s.double("width", in: 5...360) ?? 60,
                     hueShift: try s.double("hue_shift", in: -180...180) ?? 0,
                     saturation: try s.double("saturation", in: 0...4) ?? 1, luminance: try s.double("luminance", in: -1...1) ?? 0)
+            }
+            if let hc = try a.object("hue_curves") {
+                try hc.only(["hue_vs_hue", "hue_vs_sat", "hue_vs_lum", "lum_vs_sat"])
+                let curve = { (key: String) in
+                    try hc.pairs(key)?.map { CurvePoint(x: $0.0, y: $0.1) } ?? []
+                }
+                var curves = HueCurves()
+                curves.hueVsHue = try curve("hue_vs_hue")
+                curves.hueVsSat = try curve("hue_vs_sat")
+                curves.hueVsLum = try curve("hue_vs_lum")
+                curves.lumVsSat = try curve("lum_vs_sat")
+                guard [curves.hueVsHue, curves.hueVsSat, curves.hueVsLum, curves.lumVsSat].allSatisfy({ $0.count <= 64 }) else {
+                    throw hc.fail("A hue curve holds at most 64 points.")
+                }
+                g.hueCurves = curves.isNeutral ? nil : curves
             }
             return .grade(g)
         case "lut":
@@ -787,8 +849,22 @@ nonisolated enum VideoOps {
             try a.only(["subject"])
             return .removeBackground(try a.string("subject") == "subject" ? .subject : .people)
         default:
+            if let kind = StyleEffect.Kind.allCases.first(where: { snake($0.rawValue) == type }) {
+                try a.only(["amount", "size", "angle", "option"])
+                let option = try a.string("option")
+                if let option, !kind.options.contains(option) {
+                    throw a.fail("“option” for \(type) is one of: \(kind.options.joined(separator: ", ")).")
+                }
+                if option != nil, kind.options.isEmpty { throw a.fail("\(type) takes no “option”.") }
+                var style = StyleEffect(
+                    kind, amount: try a.double("amount", in: 0...1), size: try a.double("size", in: 0...1),
+                    angle: try a.double("angle", in: -360...360), option: option)
+                if kind == .lumaKey, option == "bright", !a.has("amount") { style.amount = 0.9 }
+                return .stylize(style)
+            }
             throw a.fail(
-                "Effect types: color, grade, lut, look, vignette, grain, blur, sharpen, denoise, stabilize, letterbox, remove_background.")
+                "Effect types: color, grade, lut, look, vignette, grain, blur, sharpen, denoise, stabilize, letterbox, remove_background, \(StyleEffect.Kind.allCases.map { snake($0.rawValue) }.joined(separator: ", "))."
+            )
         }
     }
 
@@ -805,7 +881,7 @@ nonisolated enum VideoOps {
 
     // MARK: Titles
 
-    private static func title(_ a: AgentArgs, _ p: inout Project) throws -> [String: Any] {
+    static func title(_ a: AgentArgs, _ p: inout Project) throws -> [String: Any] {
         var title = Title(text: try a.requiredString("text"))
         if let s = try a.object("style") { try textStyle(s, &title.style) }
         if let i = try a.choice("animation_in", TitleAnimation.self) { title.animationIn = i }
@@ -835,8 +911,18 @@ nonisolated enum VideoOps {
         if let size = try s.double("size", in: 0.005...0.5) { style.size = size }
         if let c = try s.color("color") { style.color = c }
         if let al = try s.choice("alignment", TextStyle.Alignment.self) { style.alignment = al }
-        if let ls = try s.double("letter_spacing", in: -0.5...2) { style.letterSpacing = ls }
+        if let ls = try s.double("letter_spacing", in: -0.5...2) ?? s.double("tracking", in: -0.5...2) { style.letterSpacing = ls }
         if let ls = try s.double("line_spacing", in: -0.5...2) { style.lineSpacing = ls }
+        if s.values["gradient"] is NSNull || (s.values["gradient"] as? Bool) == false {
+            style.gradient = nil
+        } else if let g = try s.object("gradient") {
+            try g.only(["from", "to", "angle"])
+            var gradient = style.gradient ?? TextGradient()
+            if let c = try g.color("from") { gradient.from = c }
+            if let c = try g.color("to") { gradient.to = c }
+            if let angle = try g.double("angle", in: -360...360) { gradient.angle = angle }
+            style.gradient = gradient
+        }
         if s.values["stroke"] is NSNull || (s.values["stroke"] as? Bool) == false {
             style.stroke = nil
         } else if let st = try s.object("stroke") {
@@ -850,6 +936,10 @@ nonisolated enum VideoOps {
             var shadow = TextShadow()
             if let c = try sh.color("color") { shadow.color = c }
             if let r = try sh.double("radius", in: 0...2) { shadow.radius = r }
+            if let o = try sh.numbers("offset") {
+                guard o.count == 2 else { throw sh.fail("“offset” is [x, y] as fractions of the font size.") }
+                shadow.offset = Vec2(x: o[0], y: o[1])
+            }
             style.shadow = shadow
         }
         if s.values["box"] is NSNull || (s.values["box"] as? Bool) == false {
@@ -868,4 +958,21 @@ nonisolated enum VideoOps {
 
 nonisolated extension Array {
     var nilIfEmpty: Self? { isEmpty ? nil : self }
+}
+
+nonisolated extension VideoOps {
+    /// `duration`, `note` and `color` of a marker; a duration of 0 makes it a one-frame marker again.
+    static func setMarkerDetails(_ a: AgentArgs, id: MarkerID, in p: inout Project) throws {
+        guard let i = p.markers.firstIndex(where: { $0.id == id }) else { throw FolioError("No such marker.") }
+        if a.has("duration") {
+            let d = p.snap(try a.requiredTime("duration"))
+            p.markers[i].duration = d > .zero ? d : nil
+        }
+        if let note = try a.string("note") { p.markers[i].note = note.isEmpty ? nil : note }
+        if a.has("color") {
+            guard let c = try a.color("color") else { return }
+            let byte = { (x: Double) in String(format: "%02X", Int((min(max(x, 0), 1) * 255).rounded())) }
+            p.markers[i].color = "#" + byte(c.red) + byte(c.green) + byte(c.blue)
+        }
+    }
 }

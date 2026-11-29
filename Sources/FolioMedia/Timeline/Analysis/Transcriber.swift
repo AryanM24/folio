@@ -43,6 +43,14 @@ nonisolated enum Transcriber {
         return Transcript(sourceID: source, locale: result.locale, words: result.words)
     }
 
+    /// The transcript already made for `url` in `locale`, if any: nothing is transcribed.
+    static func cached(_ url: URL, source: SourceID, locale: Locale = .current, cache: AnalysisCache = .shared) -> Transcript? {
+        guard let key = try? AnalysisCache.Key("transcript", media: url, parameters: [locale.identifier]),
+            let hit: Result = cache.cachedValue(key)
+        else { return nil }
+        return Transcript(sourceID: source, locale: hit.locale, words: hit.words)
+    }
+
     struct Result: Codable, Sendable {
         var locale: String
         var words: [Word]

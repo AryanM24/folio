@@ -25,11 +25,20 @@ nonisolated enum EffectGraph {
         var sourceTime: Time?
         var source: MediaSource?
         var scene: RenderScene
+        /// The clip's masks, for effects that name them.
+        var masks: [ClipMask] = []
     }
 
     static func apply(_ effects: [Effect], to image: CIImage, _ context: Context) -> CIImage {
         effects.reduce(image) { image, effect in
-            effect.isEnabled ? apply(effect.kind, to: image, context).cropped(to: image.extent) : image
+            guard effect.isEnabled else { return image }
+            let result = apply(effect.kind, to: image, context).cropped(to: image.extent)
+            // Limited to masks: the effect shows where they cover, the picture elsewhere.
+            let limits = context.masks.filter { effect.maskIDs?.contains($0.id) == true }
+            guard !limits.isEmpty else { return result }
+            let matte = MaskRender.matte(limits, in: image.extent, context)
+            return result.applyingFilter("CIBlendWithMask", parameters: [kCIInputBackgroundImageKey: image, kCIInputMaskImageKey: matte])
+                .cropped(to: image.extent)
         }
     }
 
@@ -55,6 +64,7 @@ nonisolated enum EffectGraph {
         case .blur(let radius):
             return image.clampedToExtent().applyingGaussianBlur(sigma: radius * extent.height)
         case .grain(let amount): return grain(image, amount: amount, time: context.time)
+        case .stylize(let style): return stylize(style, image, context)
         case .chromaKey(let key): return chromaKey(image, key)
         case .removeBackground(let subject):
             guard let source = context.source, let time = context.sourceTime,
@@ -130,7 +140,7 @@ nonisolated enum EffectGraph {
         return cube.outputImage ?? image
     }
 
-    private static func grain(_ image: CIImage, amount: Double, time: Time) -> CIImage {
+    static func grain(_ image: CIImage, amount: Double, time: Time) -> CIImage {
         guard amount > 0, let noise = CIFilter.randomGenerator().outputImage else { return image }
         // A different patch of noise every frame.
         let frame = Int((time.seconds * 60).rounded())

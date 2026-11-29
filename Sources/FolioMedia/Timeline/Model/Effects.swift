@@ -8,6 +8,9 @@ nonisolated struct Effect: Codable, Equatable, Sendable, Identifiable {
     var id = EffectID()
     var isEnabled = true
     var kind: EffectKind
+    /// Masks (of the clip, targeting effects) that limit this effect: it shows where they
+    /// cover, and the picture shows through elsewhere. `nil` applies it everywhere.
+    var maskIDs: [MaskID]?
 
     init(_ kind: EffectKind) { self.kind = kind }
 }
@@ -36,6 +39,73 @@ nonisolated enum EffectKind: Codable, Equatable, Sendable {
     case denoise(strength: Double = 0.5)
     /// Bars to a wider (or taller) shape, e.g. 2.39 for scope. Usually a project effect.
     case letterbox(aspect: Double, color: RGBA = .black)
+    /// Glow, posterize, pixelate, halftone, VHS, chromatic aberration, mirror, invert,
+    /// black and white, edges, noise reduction and the luma key.
+    case stylize(StyleEffect)
+}
+
+/// A stylised look or keyer with up to four numbers. What they mean per kind:
+///
+/// - `glow`: amount = strength, size = radius.
+/// - `posterize`: amount = 0 (32 levels) … 1 (2 levels).
+/// - `pixelate`: size = block size.
+/// - `halftone`: amount = sharpness, size = dot size, angle = screen angle.
+/// - `vhs`: amount = how worn (colour bleed, scanlines, noise), size = scanline density.
+/// - `chromaticAberration`: amount = fringe width, angle = direction of the split.
+/// - `mirror`: `option` horizontal | vertical | quad, amount = where the seam sits (0.5 is the middle).
+/// - `invert`: amount = mix with the original.
+/// - `blackAndWhite`: amount = mix, `option` = filter (none | red | yellow | green | blue).
+/// - `edge`: amount = strength, `option` = overlay to draw the lines over the picture.
+/// - `noiseReduction`: amount = noise level, size = sharpness kept.
+/// - `lumaKey`: amount = brightness cutoff, size = softness, `option` = dark (keys out darks, default) | bright.
+nonisolated struct StyleEffect: Codable, Equatable, Hashable, Sendable {
+    enum Kind: String, Codable, Sendable, CaseIterable {
+        case glow, posterize, pixelate, halftone, vhs, chromaticAberration, mirror, invert, blackAndWhite, edge, noiseReduction, lumaKey
+    }
+
+    var kind: Kind
+    var amount = 0.5
+    var size = 0.5
+    var angle = 0.0
+    var option: String?
+
+    init(_ kind: Kind, amount: Double? = nil, size: Double? = nil, angle: Double? = nil, option: String? = nil) {
+        self.kind = kind
+        self.amount = amount ?? kind.defaults.amount
+        self.size = size ?? kind.defaults.size
+        self.angle = angle ?? kind.defaults.angle
+        self.option = option
+    }
+}
+
+nonisolated extension StyleEffect.Kind {
+    /// The values `option` can take (none: the kind has no choice).
+    var options: [String] {
+        switch self {
+        case .mirror: ["horizontal", "vertical", "quad"]
+        case .blackAndWhite: ["none", "red", "yellow", "green", "blue"]
+        case .edge: ["lines", "overlay"]
+        case .lumaKey: ["dark", "bright"]
+        default: []
+        }
+    }
+
+    var defaults: (amount: Double, size: Double, angle: Double) {
+        switch self {
+        case .glow: (0.6, 0.4, 0)
+        case .posterize: (0.7, 0.5, 0)
+        case .pixelate: (0.5, 0.3, 0)
+        case .halftone: (0.7, 0.4, 45)
+        case .vhs: (0.5, 0.5, 0)
+        case .chromaticAberration: (0.4, 0.5, 0)
+        case .mirror: (0.5, 0.5, 0)
+        case .invert: (1, 0.5, 0)
+        case .blackAndWhite: (1, 0.5, 0)
+        case .edge: (0.5, 0.5, 0)
+        case .noiseReduction: (0.5, 0.4, 0)
+        case .lumaKey: (0.1, 0.1, 0)
+        }
+    }
 }
 
 /// Neutral values leave the picture untouched. The render order is fixed:
@@ -66,6 +136,8 @@ nonisolated struct LUTReference: Codable, Equatable, Sendable {
     var name: String
     var path: String
     var bookmark: Data?
+    /// Set in a project package; see `MediaSource.relativePath`.
+    var relativePath: String?
     /// Mix with the original, 0…1.
     var intensity = 1.0
 }
@@ -111,6 +183,12 @@ nonisolated struct Title: Codable, Equatable, Sendable {
 
 nonisolated enum TitleAnimation: String, Codable, Sendable, CaseIterable {
     case none, fade, slideUp, slideDown, scale, typewriter
+    /// Words appear one after another.
+    case wordByWord
+    /// Grows past full size and settles.
+    case pop
+    case blurIn
+    case slideLeft, slideRight
 }
 
 /// Text styling shared by titles and captions. Sizes are fractions of the canvas height,
@@ -130,6 +208,15 @@ nonisolated struct TextStyle: Codable, Equatable, Sendable {
     var stroke: TextStroke?
     var shadow: TextShadow?
     var box: TextBox?
+    /// Fills the letters with a gradient instead of `color` (stroke and shadow are unchanged).
+    var gradient: TextGradient?
+}
+
+nonisolated struct TextGradient: Codable, Equatable, Sendable {
+    var from = RGBA.white
+    var to = RGBA(red: 1, green: 0.8, blue: 0.2)
+    /// Degrees; 90 runs top to bottom, 0 left to right.
+    var angle = 90.0
 }
 
 nonisolated struct TextStroke: Codable, Equatable, Sendable {

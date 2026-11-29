@@ -90,7 +90,7 @@ extension TimelineEditor {
     func deleteWords(_ indices: Set<Int>) {
         let ranges = TranscriptEditing.ranges(of: project.timelineWords(), selected: indices)
         guard ranges.isEmpty == false else { return }
-        perform(indices.count == 1 ? "Delete Word" : "Delete Words") { try $0.cut(wordRanges: ranges) }
+        perform(indices.count == 1 ? "Delete Word" : "Delete Words") { try $0.cut(wordRanges: ranges, protecting: $0.bedTracks) }
     }
 
     func removeFillerWords() {
@@ -100,12 +100,23 @@ extension TimelineEditor {
         guard ranges.isEmpty == false else {
             return report(FolioError("The transcript has no “um”, “uh” or set-off “like”."), title: "No filler words found")
         }
-        perform("Remove Filler Words") { try $0.cut(wordRanges: ranges) }
+        perform("Remove Filler Words") { try $0.cut(wordRanges: ranges, protecting: $0.bedTracks) }
     }
 
-    /// Cuts the quiet stretches out of every clip with sound.
+    func removeRepeatedWords() {
+        let words = project.timelineWords()
+        let found = RepeatedWords.find(in: words)
+        guard found.isEmpty == false else {
+            return report(FolioError("No stutters or restarts were found in the transcript."), title: "No repeated words found")
+        }
+        let ranges = TranscriptEditing.ranges(of: words, selected: found)
+        perform("Remove Repeated Words") { try $0.cut(wordRanges: ranges, protecting: $0.bedTracks) }
+    }
+
+    /// Cuts the quiet stretches out of the dialogue; music and effects tracks play on untouched.
     func removeSilences() {
-        let sources = spokenFiles
+        let dialogue = project.dialogueSources
+        let sources = spokenFiles.filter { dialogue.contains($0.0.id) }
         guard sources.isEmpty == false else { return NSSound.beep() }
         runActivity("Finding silences") { progress in
             var ranges: [TimeRange] = []
@@ -116,7 +127,7 @@ extension TimelineEditor {
             }
             guard ranges.isEmpty == false else { return }
             // Silence ranges already keep their own padding.
-            self.perform("Remove Silences") { try $0.cut(wordRanges: ranges, padding: .zero) }
+            self.perform("Remove Silences") { try $0.cut(wordRanges: ranges, padding: .zero, protecting: $0.bedTracks) }
         }
     }
 
@@ -217,6 +228,23 @@ extension TimelineEditor {
             let count = Double(files.count)
             for (n, url) in files.enumerated() {
                 _ = try await VoiceIsolation.isolate(url) { progress((Double(n) + $0) / count) }
+            }
+        }
+    }
+
+    /// Reduces steady background noise (hiss, hum, fans) in the selected clips by `strength`
+    /// (0…1); `nil` or 0 turns it off. The cleaned sound is rendered once and cached.
+    func reduceNoise(_ strength: Double?) {
+        let work = toolFiles(video: false)
+        guard work.isEmpty == false else { return NSSound.beep() }
+        let on = (strength ?? 0) > 0
+        updateClips(on ? "Reduce Noise" : "Stop Reducing Noise", Set(work.map(\.clip.id))) { $0.audio.noiseReduction = on ? strength : nil }
+        guard let strength, on else { return }
+        let inputs = Array(Set(work.map { c in c.clip.audio.isolateVoice ? (VoiceIsolation.cachedFile(for: c.url) ?? c.url) : c.url }))
+        runActivity("Reducing noise") { progress in
+            let count = Double(inputs.count)
+            for (n, url) in inputs.enumerated() {
+                _ = try await SpectralDenoise.render(url, strength: strength) { progress((Double(n) + $0) / count) }
             }
         }
     }

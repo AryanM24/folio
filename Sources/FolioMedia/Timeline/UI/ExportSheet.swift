@@ -2,8 +2,9 @@ import FolioConvert
 import FolioKit
 import SwiftUI
 
-/// Export: a delivery preset or custom settings, compress to size, captions and chapters,
-/// then progress with Cancel.
+/// Export: a delivery preset or custom settings, compress to size, captions and chapters.
+/// Export queues the job (see `ExportQueueView` for progress and Cancel); the menu beside it
+/// writes Final Cut Pro or Premiere XML, or a self-contained project package.
 struct ExportSheet: View {
     let editor: TimelineEditor
     @State private var options = ExportOptions()
@@ -12,11 +13,7 @@ struct ExportSheet: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 20) {
             Text("Export").font(.system(size: 17, weight: .semibold)).foregroundStyle(Hero.foreground)
-            if let progress = editor.exporting {
-                running(progress)
-            } else {
-                form
-            }
+            form
         }
         .padding(24)
         .frame(width: 520)
@@ -70,12 +67,28 @@ struct ExportSheet: View {
         HStack {
             Text(summary).font(.system(size: 12)).monospacedDigit().foregroundStyle(Hero.muted)
             Spacer()
+            Menu("Other Formats") {
+                Button("Final Cut Pro XML (FCPXML 1.10)…") { editor.exportInterchange(.fcpxml(version: "1.10")) }
+                Menu("FCPXML Version") {
+                    ForEach(InterchangeFormat.fcpxmlVersions.dropFirst(), id: \.self) { version in
+                        Button("FCPXML \(version)…") { editor.exportInterchange(.fcpxml(version: version)) }
+                    }
+                }
+                Button("Premiere Pro / Final Cut 7 XML…") { editor.exportInterchange(.xmeml) }
+                Divider()
+                Button("Project Package (with media)…") { editor.exportPackage() }
+            }
+            .menuStyle(.borderlessButton)
+            .fixedSize()
             Button("Cancel") { dismiss() }
                 .buttonStyle(.hero(.tertiary))
                 .keyboardShortcut(.cancelAction)
             Button("Export…") {
                 Task {
-                    if await editor.beginExport(options) == nil { return }
+                    if await editor.beginExport(options) != nil {
+                        dismiss()
+                        editor.showsExportQueue = true
+                    }
                 }
             }
             .buttonStyle(.hero(.primary))
@@ -107,10 +120,16 @@ struct ExportSheet: View {
         Picker("Codec", selection: $options.codec) {
             ForEach(EncodeSettings.Codec.allCases, id: \.self) { Text($0.title).tag($0) }
         }
-        Picker("Size", selection: $options.height) {
-            Text("Canvas (\(editor.project.settings.canvas.height)p)").tag(Int?.none)
-            ForEach(ExportOptions.heights.filter { $0 < editor.project.settings.canvas.height }, id: \.self) {
-                Text("\($0)p").tag(Optional($0))
+        Picker("Size", selection: $options.resolution) {
+            ForEach(ExportResolution.allCases) {
+                Text($0 == .match ? "Timeline (\(editor.project.settings.canvas.height)p)" : $0.title).tag($0)
+            }
+        }
+        if options.codec == .hevc || options.codec.isMaster {
+            Picker("Dynamic range", selection: $options.hdr) {
+                Text("SDR").tag(EncodeSettings.HDR?.none)
+                Text("HDR (HLG)").tag(Optional(EncodeSettings.HDR.hlg))
+                Text("HDR (PQ)").tag(Optional(EncodeSettings.HDR.pq))
             }
         }
         Picker("Frame rate", selection: $options.maxFrameRate) {
@@ -133,26 +152,5 @@ struct ExportSheet: View {
         case .gif: return "GIF · \(length)"
         case .still: return "Still"
         }
-    }
-
-    // MARK: Running
-
-    private func running(_ progress: ExportProgress) -> some View {
-        VStack(alignment: .leading, spacing: 12) {
-            Text("Exporting “\(progress.destination.lastPathComponent)”")
-                .font(.system(size: 13, weight: .medium)).lineLimit(1).truncationMode(.middle)
-            ProgressView(value: progress.fraction).tint(Hero.accent)
-            HStack {
-                Text("\(Int(progress.fraction * 100)) %").font(.system(size: 12)).monospacedDigit().foregroundStyle(Hero.muted)
-                Spacer()
-                Button("Cancel Export") { progress.task?.cancel() }
-                    .buttonStyle(.hero(.tertiary, size: .sm))
-                    .keyboardShortcut(.cancelAction)
-            }
-        }
-        .onDisappear { if editor.exporting == nil { dismiss() } }
-        .onChange(of: editor.exporting == nil) { if editor.exporting == nil { dismiss() } }
-        .accessibilityElement(children: .contain)
-        .accessibilityValue("\(Int(progress.fraction * 100)) percent")
     }
 }

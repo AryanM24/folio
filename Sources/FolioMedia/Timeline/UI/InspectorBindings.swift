@@ -1,5 +1,6 @@
 import AppKit
 import SwiftUI
+import UniformTypeIdentifiers
 
 // Bindings from inspector controls to the inspected clip. Every write goes through
 // `updateClips`, so it’s undoable; sliders wrap their drag in a gesture (one undo step).
@@ -139,9 +140,15 @@ extension TimelineEditor {
         }
     }
 
+    func applyCaptionPreset(_ preset: CaptionPreset) {
+        perform("Caption Look") { p in
+            if p.captions.isEmpty == false { preset.apply(to: &p.captions[0].style) }
+        }
+    }
+
     func importCaptions() {
         let panel = NSOpenPanel()
-        panel.allowedContentTypes = [.init(filenameExtension: "srt"), .init(filenameExtension: "vtt")].compactMap { $0 }
+        panel.allowedContentTypes = ["srt", "vtt", "ass", "ssa"].compactMap { UTType(filenameExtension: $0) }
         guard panel.runModal() == .OK, let url = panel.url else { return }
         do {
             let cues = try CaptionFiles.parse(String(contentsOf: url, encoding: .utf8))
@@ -172,6 +179,7 @@ nonisolated extension EffectKind {
         case .denoise: "Denoise"
         case .grade: "Grade"
         case .letterbox(let aspect, _): "Letterbox \(String(format: "%.2f", aspect)):1"
+        case .stylize(let s): s.kind.title
         }
     }
 }
@@ -183,4 +191,23 @@ extension RGBA {
     }
 
     var color: Color { Color(.sRGB, red: red, green: green, blue: blue, opacity: alpha) }
+}
+
+nonisolated extension StyleEffect.Kind {
+    var title: String {
+        switch self {
+        case .glow: "Glow"
+        case .posterize: "Posterize"
+        case .pixelate: "Pixelate"
+        case .halftone: "Halftone"
+        case .vhs: "VHS"
+        case .chromaticAberration: "Chromatic Aberration"
+        case .mirror: "Mirror"
+        case .invert: "Invert"
+        case .blackAndWhite: "Black & White"
+        case .edge: "Edges"
+        case .noiseReduction: "Noise Reduction"
+        case .lumaKey: "Luma Key"
+        }
+    }
 }

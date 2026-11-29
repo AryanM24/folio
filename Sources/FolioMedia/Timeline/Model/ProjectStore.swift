@@ -64,6 +64,13 @@ final class ProjectStore: Observable {
         set(gesture.before)
     }
 
+    /// Points package-relative files at where the project file is now. Not an edit: no undo
+    /// step, and the document isn't marked as changed.
+    func rebase(onto folder: URL) {
+        let rebased = storage.rebased(onto: folder)
+        if rebased != storage { set(rebased) }
+    }
+
     private func set(_ value: Project) {
         registrar.withMutation(of: self, keyPath: \.project) { storage = value }
     }

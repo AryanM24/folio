@@ -3,6 +3,7 @@ import FolioConvert
 import Testing
 
 @testable import FolioAgent
+@testable import FolioMedia
 
 @Suite("MCP server", .timeLimit(.minutes(1)))
 struct MCPTests {
@@ -34,7 +35,12 @@ struct MCPTests {
                 "folio_inspect", "folio_convert", "folio_run", "folio_extract", "folio_preview", "folio_formats", "folio_rename",
                 "folio_make_pdf", "folio_sheet", "folio_find", "folio_pdf_form", "folio_docx_fill", "folio_diff",
                 "folio_video_probe", "folio_video_analyze", "folio_video_project", "folio_video_edit", "folio_video_preview",
-                "folio_video_render", "folio_batch", "folio_script",
+                "folio_video_render", "folio_video_history", "folio_video_inspect_color", "folio_video_export",
+                "folio_video_exports", "folio_video_capture_frame", "folio_video_inspect_media", "folio_video_transcript",
+                "folio_video_voices", "folio_video_media", "folio_video_search", "folio_video_assets", "folio_video_manage_assets",
+                "folio_video_skills", "folio_video_list_models", "folio_video_generate_image", "folio_video_generate_video",
+                "folio_video_generate_audio", "folio_video_upscale_media", "folio_video_interpolate_frames", "folio_video_ai_transition",
+                "folio_video_ai_edit", "folio_batch", "folio_script",
             ])
         for tool in tools {
             #expect(tool["inputSchema"]?["type"] == "object")
@@ -152,5 +158,87 @@ struct MCPTests {
         let result = MCPServer.result(output, tool: "folio_formats")
         #expect(result["structuredContent"] == output.structured)
         #expect(result["content"]?.array?.first?["text"]?.string?.contains(output.structured.encoded) == true)
+    }
+}
+
+@Suite("Video export tools")
+struct VideoExportToolTests {
+    @Test("exports lists nothing at first, rejects unknown jobs, and capture_frame needs a source")
+    func basics() async throws {
+        let folder = try makeTempFolder()
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let context = ToolContext(policy: PathPolicy(roots: [folder]))
+        let list = try await VideoExportTools.exports.call(Arguments([:]), context)
+        #expect(!list.isError && list.structured["jobs"]?.array != nil)
+        let missing = try await VideoExportTools.exports.call(Arguments(["action": "cancel", "job_id": "exp-nope"]), context)
+        #expect(missing.isError)
+        let frame = try await VideoExportTools.captureFrame.call(Arguments([:]), context)
+        #expect(frame.isError)
+        let denied = try await VideoExportTools.inspectMedia.call(Arguments(["path": "/etc/hosts"]), context)
+        #expect(denied.isError)
+    }
+}
+
+@Suite("Video library tools", .serialized)
+struct VideoLibraryToolTests {
+    @Test("Assets and skills live in their own folders; paths and arguments are checked")
+    func assetsAndSkills() async throws {
+        let folder = try makeTempFolder()
+        defer { try? FileManager.default.removeItem(at: folder) }
+        setenv("FOLIO_ASSETS_FOLDER", folder.appending(path: "assets").path, 1)
+        setenv("FOLIO_SKILLS_FOLDER", folder.appending(path: "skills").path, 1)
+        defer {
+            unsetenv("FOLIO_ASSETS_FOLDER")
+            unsetenv("FOLIO_SKILLS_FOLDER")
+        }
+        let context = ToolContext(policy: PathPolicy(roots: [folder]))
+
+        let none = try await VideoLibraryTools.assets.call(Arguments([:]), context)
+        #expect(!none.isError && none.structured["count"] == 0)
+        let missing = try await VideoLibraryTools.manageAssets.call(
+            Arguments(["action": "add", "path": .string(folder.appending(path: "no.wav").path)]), context)
+        #expect(missing.isError)
+        let outside = try await VideoLibraryTools.manageAssets.call(Arguments(["action": "add", "path": "/etc/hosts"]), context)
+        #expect(outside.isError)
+
+        let empty = try await VideoLibraryTools.skills.call(Arguments([:]), context)
+        #expect(!empty.isError && empty.structured["skills"]?.array?.isEmpty == true)
+        let bad = try await VideoLibraryTools.skills.call(
+            Arguments(["action": "save", "name": "Bad", "ops": [["op": "no_such_op"]]]), context)
+        #expect(bad.isError)
+        let saved = try await VideoLibraryTools.skills.call(
+            Arguments(["action": "save", "name": "Mark", "ops": [["op": "marker", "at": 0, "name": "Go"]]]), context)
+        #expect(!saved.isError)
+        let run = try await VideoLibraryTools.skills.call(Arguments(["action": "run", "name": "Mark"]), context)
+        #expect(run.isError)  // needs a project
+
+        // Outside the allowed roots the folders can't be written.
+        let narrow = ToolContext(policy: PathPolicy(roots: [folder.appending(path: "elsewhere")]))
+        let refused = try await VideoLibraryTools.skills.call(
+            Arguments(["action": "save", "name": "Nope", "ops": [["op": "marker", "at": 0]]]), narrow)
+        #expect(refused.isError)
+    }
+
+    @Test("Reading tools need a project that exists")
+    func reading() async throws {
+        let folder = try makeTempFolder()
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let context = ToolContext(policy: PathPolicy(roots: [folder]))
+        for tool in [VideoAudioTools.transcript, VideoLibraryTools.media] {
+            let r = try await tool.call(Arguments(["project": .string(folder.appending(path: "none.folio-video").path)]), context)
+            #expect(r.isError)
+        }
+        let search = try await VideoLibraryTools.search.call(Arguments(["query": "dog"]), context)
+        #expect(search.isError)
+        let voices = try await VideoAudioTools.voices.call(Arguments(["query": "zzzz-no-such-voice"]), context)
+        #expect(!voices.isError && voices.structured["count"] == 0)
+    }
+}
+
+@Suite("Agent chat tool list")
+struct AgentChatToolListTests {
+    @Test("The chat panel allows exactly the video tools")
+    func matchesVideoTools() {
+        #expect(Set(AgentCommand.videoTools) == Set(VideoTools.all.map(\.name)))
     }
 }

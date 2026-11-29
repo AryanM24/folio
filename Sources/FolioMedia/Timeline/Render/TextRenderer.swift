@@ -16,6 +16,8 @@ nonisolated enum TextRenderer {
         /// Added to the clip's position, in canvas fractions (y down).
         var shift = Vec2.zero
         var scale = 1.0
+        /// Gaussian blur radius as a fraction of the frame height.
+        var blur = 0.0
     }
 
     private static let cache = Mutex<[String: UncheckedSendable<CIImage>]>([:])
@@ -37,6 +39,41 @@ nonisolated enum TextRenderer {
     }
 
     private static func draw(
+        _ text: String, style: TextStyle, height: Double, visibleCount: Int?, highlight: (range: NSRange, color: RGBA)?
+    ) -> CIImage {
+        guard let gradient = style.gradient else {
+            return drawSolid(text, style: style, height: height, visibleCount: visibleCount, highlight: highlight)
+        }
+        // The letters as a stencil (same layout, white, no shadow or box), filled with the gradient and laid over the usual drawing.
+        var plain = style
+        plain.gradient = nil
+        plain.color = gradient.from
+        let base = drawSolid(text, style: plain, height: height, visibleCount: visibleCount, highlight: highlight)
+        var stencilStyle = plain
+        stencilStyle.color = .white
+        stencilStyle.shadow = nil
+        stencilStyle.box = nil
+        stencilStyle.stroke = nil
+        let stencil = drawSolid(text, style: stencilStyle, height: height, visibleCount: visibleCount, highlight: nil)
+        let e = stencil.extent
+        guard !e.isEmpty, !base.extent.isEmpty else { return base }
+        // Where the letters sit inside the base drawing (a box or shadow grows it).
+        let inset = CGPoint(x: (base.extent.width - e.width) / 2, y: (base.extent.height - e.height) / 2)
+        let angle: Double = gradient.angle * .pi / 180
+        let dx: Double = cos(angle), dy: Double = -sin(angle)
+        let reachX: Double = abs(e.width * cos(angle)), reachY: Double = abs(e.height * sin(angle))
+        let half: Double = (reachX + reachY) / 2
+        let g = CIFilter.linearGradient()
+        g.point0 = CGPoint(x: e.midX - dx * half, y: e.midY - dy * half)
+        g.point1 = CGPoint(x: e.midX + dx * half, y: e.midY + dy * half)
+        g.color0 = gradient.from.ciColor
+        g.color1 = gradient.to.ciColor
+        guard let ramp = g.outputImage else { return base }
+        let filled = ramp.cropped(to: e).applyingFilter("CISourceInCompositing", parameters: [kCIInputBackgroundImageKey: stencil])
+        return filled.transformed(by: CGAffineTransform(translationX: inset.x - e.minX, y: inset.y - e.minY)).composited(over: base)
+    }
+
+    private static func drawSolid(
         _ text: String, style: TextStyle, height: Double, visibleCount: Int?, highlight: (range: NSRange, color: RGBA)?
     ) -> CIImage {
         let size = max(1, style.size * height)
@@ -132,10 +169,45 @@ nonisolated enum TextRenderer {
                 frame.scale *= 0.6 + 0.4 * p
                 frame.opacity *= p
             case .typewriter: visible = min(visible ?? count, Int((Double(count) * p).rounded()))
+            case .wordByWord:
+                visible = min(visible ?? count, wordEnd(title.text, shown: Int((Double(wordCount(title.text)) * p).rounded(.up))))
+            case .pop:
+                // Overshoots by about 12 % on the way in, then settles.
+                frame.scale *= 0.5 + 0.5 * p + 0.12 * sin(.pi * p)
+                frame.opacity *= min(1, p * 3)
+            case .blurIn:
+                frame.blur += (1 - p) * 0.03
+                frame.opacity *= p
+            case .slideLeft:
+                frame.shift.x += (1 - p) * 0.1
+                frame.opacity *= p
+            case .slideRight:
+                frame.shift.x -= (1 - p) * 0.1
+                frame.opacity *= p
             }
         }
         frame.image = image(title.text, style: title.style, height: height, visibleCount: visible)
         return frame
+    }
+
+    private static func wordCount(_ text: String) -> Int { text.split(whereSeparator: \.isWhitespace).count }
+
+    /// The character count that shows the first `shown` words.
+    static func wordEnd(_ text: String, shown: Int) -> Int {
+        guard shown > 0 else { return 0 }
+        var words = 0, inWord = false
+        for (i, c) in text.enumerated() {
+            if c.isWhitespace {
+                if inWord {
+                    words += 1
+                    inWord = false
+                    if words == shown { return i }
+                }
+            } else {
+                inWord = true
+            }
+        }
+        return text.count
     }
 
     // MARK: Captions
@@ -147,7 +219,10 @@ nonisolated enum TextRenderer {
             guard let cue = cues.first(where: { $0.range.contains(time) }) else { continue }
             var highlight: (NSRange, RGBA)?
             if let color = style.highlight, let i = cue.words.firstIndex(where: { $0.range.contains(time) }) {
-                highlight = wordRange(cue, index: i).map { ($0, color) }
+                highlight = wordRange(cue, index: i).map {
+                    // Karaoke keeps the words already spoken lit.
+                    (style.highlightSpoken == true ? NSRange(location: 0, length: NSMaxRange($0)) : $0, color)
+                }
             }
             let text = image(cue.text, style: style.text, height: size.height, highlight: highlight)
             let margin = style.margin * size.height
