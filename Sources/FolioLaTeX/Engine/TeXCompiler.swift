@@ -150,7 +150,10 @@ public nonisolated enum TeXCompiler {
     static func engineFlag(for root: URL) -> String {
         let text = (try? String(contentsOf: root, encoding: .utf8)) ?? ""
         let packages = Set(TeXStructure.parse(text).packages)
-        if packages.contains("luacode") || packages.contains("luatexja") || text.contains("% !TEX program = lualatex") { return "-lualatex" }
+        // --safer: Lua in a document can't run programs or write outside the build, even with shell escape off.
+        if packages.contains("luacode") || packages.contains("luatexja") || text.contains("% !TEX program = lualatex") {
+            return "-lualatex=lualatex --safer --nosocket %O %S"
+        }
         if packages.contains("fontspec") || packages.contains("unicode-math") || packages.contains("polyglossia")
             || text.contains("% !TEX program = xelatex")
         {

@@ -91,6 +91,8 @@ public nonisolated enum FileKind: String, CaseIterable, Identifiable, Sendable {
             let type = (try? url.resourceValues(forKeys: [.contentTypeKey]))?.contentType
                 ?? UTType(filenameExtension: url.pathExtension)
         else { return nil }
+        // macOS doesn't declare .tex; only Folio's Info.plist does, so the CLI and tests see a dynamic type.
+        if type.isDynamic, ["tex", "ltx", "latex"].contains(url.pathExtension.lowercased()) { return .latex }
         return kind(for: type)
     }
 

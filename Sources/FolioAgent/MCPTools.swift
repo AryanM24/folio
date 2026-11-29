@@ -84,7 +84,7 @@ public nonisolated enum MCPTools {
 
     /// Every tool a batch or script may call: all of them except `folio_batch` and `folio_script`.
     static let callable: [MCPTool] =
-        [inspect, convert, run, extract, preview, formats, rename, makePDF, sheet, find, pdfForm, docxFill, diff] + VideoTools.all
+        [inspect, convert, run, extract, preview, formats, rename, makePDF, sheet, find, pdfForm, docxFill, diff] + VideoTools.all + [latex]
 
     // MARK: folio_rename
 
