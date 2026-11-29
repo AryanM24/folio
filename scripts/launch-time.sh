@@ -5,8 +5,13 @@ set -euo pipefail
 APP="$(cd "$(dirname "$0")/.." && pwd)/build/Folio.app"
 now() { python3 -c 'import time; print(int(time.time()*1000))'; }
 windows() { osascript -e 'tell application "System Events" to count windows of process "Folio"' 2>/dev/null || echo 0; }
+quit_and_wait() { osascript -e 'quit app "Folio"' 2>/dev/null || true; while pgrep -x Folio >/dev/null; do sleep 0.02; done; }
 
-osascript -e 'quit app "Folio"' 2>/dev/null || true
+quit_and_wait
+# Warm-up: macOS scans a freshly built bundle on its first launch, which installed copies never pay.
+open "$APP"
+until [[ "$(windows)" -gt 0 ]]; do sleep 0.1; done
+quit_and_wait
 sleep 1
 start=$(now)
 open "$APP"
