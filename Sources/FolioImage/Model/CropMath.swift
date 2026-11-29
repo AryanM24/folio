@@ -66,18 +66,22 @@ nonisolated enum CropMath {
     }
 
     /// The crop after dragging `handle` by `delta` (unit coordinates) from `start`.
-    /// Keeps `ratio` when given, stays inside the canvas and above the minimum size.
-    static func drag(_ handle: Handle, from start: CGRect, by delta: CGSize, ratio: Double?, canvas: CGSize) -> CGRect {
+    /// Keeps `ratio` when given, stays inside `bounds` (the canvas by default) and above
+    /// the minimum size.
+    static func drag(
+        _ handle: Handle, from start: CGRect, by delta: CGSize, ratio: Double?, canvas: CGSize, bounds: CGRect = EditRecipe.fullCrop
+    ) -> CGRect {
+        let (lo, hiX, loY, hiY) = (bounds.minX, bounds.maxX, bounds.minY, bounds.maxY)
         if handle == .move {
-            let x = min(max(0, start.minX + delta.width), 1 - start.width)
-            let y = min(max(0, start.minY + delta.height), 1 - start.height)
+            let x = min(max(lo, start.minX + delta.width), hiX - start.width)
+            let y = min(max(loY, start.minY + delta.height), hiY - start.height)
             return CGRect(x: x, y: y, width: start.width, height: start.height)
         }
         var minX = start.minX, maxX = start.maxX, minY = start.minY, maxY = start.maxY
-        if handle.movesLeft { minX = min(max(0, minX + delta.width), maxX - minimumSide) }
-        if handle.movesRight { maxX = max(min(1, maxX + delta.width), minX + minimumSide) }
-        if handle.movesTop { minY = min(max(0, minY + delta.height), maxY - minimumSide) }
-        if handle.movesBottom { maxY = max(min(1, maxY + delta.height), minY + minimumSide) }
+        if handle.movesLeft { minX = min(max(lo, minX + delta.width), maxX - minimumSide) }
+        if handle.movesRight { maxX = max(min(hiX, maxX + delta.width), minX + minimumSide) }
+        if handle.movesTop { minY = min(max(loY, minY + delta.height), maxY - minimumSide) }
+        if handle.movesBottom { maxY = max(min(hiY, maxY + delta.height), minY + minimumSide) }
         var rect = CGRect(x: minX, y: minY, width: maxX - minX, height: maxY - minY)
         guard let ratio, canvas.width > 0, canvas.height > 0 else { return rect }
 
@@ -96,8 +100,10 @@ nonisolated enum CropMath {
         // Room available from the fixed anchor, so the box never leaves the canvas.
         let anchorX: Double = handle.movesLeft ? start.maxX : handle.movesRight ? start.minX : start.midX
         let anchorY: Double = handle.movesTop ? start.maxY : handle.movesBottom ? start.minY : start.midY
-        let roomW: Double = handle.movesLeft ? anchorX : handle.movesRight ? 1 - anchorX : 2 * min(anchorX, 1 - anchorX)
-        let roomH: Double = handle.movesTop ? anchorY : handle.movesBottom ? 1 - anchorY : 2 * min(anchorY, 1 - anchorY)
+        let roomW: Double =
+            handle.movesLeft ? anchorX - lo : handle.movesRight ? hiX - anchorX : 2 * min(anchorX - lo, hiX - anchorX)
+        let roomH: Double =
+            handle.movesTop ? anchorY - loY : handle.movesBottom ? hiY - anchorY : 2 * min(anchorY - loY, hiY - anchorY)
         let shrink = min(1, roomW / w, roomH / h)
         w *= shrink
         h *= shrink
@@ -112,6 +118,39 @@ nonisolated enum CropMath {
         let y: Double = handle.movesTop ? anchorY - h : handle.movesBottom ? anchorY : anchorY - h / 2
         rect = CGRect(x: x, y: y, width: w, height: h)
         return rect
+    }
+
+    // MARK: Cropping into canvas margins
+
+    /// How far past the picture the Crop tool can reach, in canvas widths and heights.
+    static let marginBounds = CGRect(x: -1, y: -1, width: 3, height: 3)
+
+    /// The crop box including Canvas Size margins, in unit coordinates of the canvas
+    /// (`canvas` in pixels); it reaches outside 0…1 where there are margins.
+    static func extended(_ crop: CGRect, margins: CanvasMargins?, canvas: CGSize) -> CGRect {
+        guard let m = margins, canvas.width > 0, canvas.height > 0 else { return crop }
+        let (w, h) = (canvas.width, canvas.height)
+        return CGRect(
+            x: crop.minX - m.left / w, y: crop.minY - m.top / h, width: crop.width + (m.left + m.right) / w,
+            height: crop.height + (m.top + m.bottom) / h)
+    }
+
+    /// The inverse of ``extended(_:margins:canvas:)``: the part over the picture becomes
+    /// the crop and the rest whole-pixel margins. Overshooting an edge by under 1 % snaps
+    /// to it, and the box always keeps some of the picture.
+    static func split(_ box: CGRect, canvas: CGSize) -> (crop: CGRect, margins: CanvasMargins?) {
+        let snap = 0.01
+        func low(_ v: Double) -> Double { v < 0 && v > -snap ? 0 : v }
+        func high(_ v: Double) -> Double { v > 1 && v < 1 + snap ? 1 : v }
+        var b = box
+        b.origin.x = min(max(b.minX, minimumSide - b.width), 1 - minimumSide)
+        b.origin.y = min(max(b.minY, minimumSide - b.height), 1 - minimumSide)
+        let (minX, minY, maxX, maxY) = (low(b.minX), low(b.minY), high(b.maxX), high(b.maxY))
+        let crop = CGRect(x: max(0, minX), y: max(0, minY), width: min(1, maxX) - max(0, minX), height: min(1, maxY) - max(0, minY))
+        let m = CanvasMargins(
+            top: (max(0, -minY) * canvas.height).rounded(), left: (max(0, -minX) * canvas.width).rounded(),
+            bottom: (max(0, maxY - 1) * canvas.height).rounded(), right: (max(0, maxX - 1) * canvas.width).rounded())
+        return (crop, m.isZero ? nil : m)
     }
 
     /// Unit crop expressed after one clockwise quarter turn, so a crop survives rotating.

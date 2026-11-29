@@ -212,6 +212,22 @@ private func close(_ a: CGRect, _ b: CGRect, _ tolerance: Double = 0.0001) -> Bo
         let r = CropMath.drag(.move, from: start, by: CGSize(width: 1, height: -1), ratio: nil, canvas: canvas)
         #expect(close(r, CGRect(x: 0.5, y: 0, width: 0.5, height: 0.5)))
     }
+
+    @Test func draggingPastTheEdgeAddsMargins() {
+        // Right edge 10 % past the picture: 400 px of margin, crop unchanged.
+        let box = CropMath.drag(
+            .right, from: full, by: CGSize(width: 0.1, height: 0), ratio: nil, canvas: canvas, bounds: CropMath.marginBounds)
+        let (crop, margins) = CropMath.split(box, canvas: canvas)
+        #expect(close(crop, full) && margins == CanvasMargins(right: 400))
+        #expect(close(CropMath.extended(crop, margins: margins, canvas: canvas), box), "round trip")
+        // Overshooting by under 1 % snaps back; inside the picture nothing changes.
+        #expect(CropMath.split(CGRect(x: -0.005, y: 0, width: 1.005, height: 1), canvas: canvas).margins == nil)
+        let inside = CGRect(x: 0.2, y: 0.3, width: 0.5, height: 0.4)
+        #expect(close(CropMath.split(inside, canvas: canvas).crop, inside) && CropMath.split(inside, canvas: canvas).margins == nil)
+        // A box mostly off the picture keeps a sliver of it.
+        let off = CropMath.split(CGRect(x: 1.5, y: 0, width: 0.5, height: 1), canvas: canvas)
+        #expect(off.crop.width >= CropMath.minimumSide - 0.0001)
+    }
 }
 
 @Suite struct MarkupTests {
