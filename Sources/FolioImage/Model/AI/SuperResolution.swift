@@ -40,8 +40,10 @@ public nonisolated enum SuperResolution {
     public static func upscaled(_ input: CIImage, factor: Double) async throws -> CIImage {
         var output = standard(input, factor: factor)
         if factor == 2, isAvailable, #available(macOS 26, *) {
-            let learned = try await tiled(input, factor: 2) { try await VTScaler.shared.process($0) }
-            output = detail(from: learned, onto: output)
+            // The scaler can fail where it's listed (virtual Macs, a busy media engine): keep the standard result.
+            if let learned = try? await tiled(input, factor: 2, process: { try await VTScaler.shared.process($0) }) {
+                output = detail(from: learned, onto: output)
+            }
         }
         return output
     }

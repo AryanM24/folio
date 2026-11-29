@@ -141,7 +141,7 @@ nonisolated enum BlendKernels {
                 case 15: return s <= 0.5 ? burn(b, 2 * s) : dodge(b, 2 * s - 1);
                 case 16: return b + 2 * s - 1;
                 case 17: return s <= 0.5 ? min(b, 2 * s) : max(b, 2 * s - 1);
-                case 18: return b + s >= 1 ? 1 : 0;
+                case 18: return b + s >= 1 - 0.5 / 255 ? 1 : 0;  // half an 8-bit step: colour conversion rounds 1.0 below on some GPUs
                 case 19: return abs(b - s);
                 case 20: return b + s - 2 * b * s;
                 case 21: return b - s;
