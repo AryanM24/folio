@@ -26,8 +26,13 @@ extension Agent {
             switch request.action {
             case .engines:
                 let engines = TeXEngine.detect()
-                let list: [JSONValue] = engines.map { ["kind": .string($0.kind.rawValue), "name": .string($0.name), "path": .string($0.executable.path)] }
-                let text = engines.isEmpty ? "No TeX engine found. Install MacTeX, or set up Tectonic in Folio’s LaTeX editor." : engines.map { "\($0.name)  \($0.executable.path)" }.joined(separator: "\n")
+                let list: [JSONValue] = engines.map {
+                    ["kind": .string($0.kind.rawValue), "name": .string($0.name), "path": .string($0.executable.path)]
+                }
+                let text =
+                    engines.isEmpty
+                    ? "No TeX engine found. Install MacTeX, or set up Tectonic in Folio’s LaTeX editor."
+                    : engines.map { "\($0.name)  \($0.executable.path)" }.joined(separator: "\n")
                 return ToolOutput(structured: ["engines": .array(list)], text: text, image: nil, isError: false, ok: 1, failed: 0)
             case .check:
                 let url = try source(request.path, policy: context.policy)
@@ -52,7 +57,9 @@ extension Agent {
         return url
     }
 
-    private static func compile(_ url: URL, request: LaTeXOptions, context: ToolContext, start: ContinuousClock.Instant) async throws -> ToolOutput {
+    private static func compile(
+        _ url: URL, request: LaTeXOptions, context: ToolContext, start: ContinuousClock.Instant
+    ) async throws -> ToolOutput {
         guard let engine = TeXEngine.detect().first else {
             throw ConvertError(
                 .unavailable, "No TeX engine is installed.",
@@ -101,11 +108,17 @@ extension Agent {
         var summary = result.pdf != nil ? "\(pdfPath?.lastPathComponent ?? "PDF")  \(ms) ms" : "No PDF  \(ms) ms"
         summary += errors.isEmpty ? (result.pdf != nil ? " ✓" : "") : "  \(errors.count) error\(errors.count == 1 ? "" : "s")"
         for d in shown.prefix(30) {
-            let location = [d.file.map { ($0 as NSString).lastPathComponent }, d.line.map(String.init)].compactMap { $0 }.joined(separator: ":")
-            summary += "\n\(d.severity.rawValue): \(location.isEmpty ? "" : location + ": ")\(d.message)\(d.fix.map { " [fix: \($0.title)]" } ?? "")"
+            let location = [d.file.map { ($0 as NSString).lastPathComponent }, d.line.map(String.init)].compactMap { $0 }.joined(
+                separator: ":")
+            summary +=
+                "\n\(d.severity.rawValue): \(location.isEmpty ? "" : location + ": ")\(d.message)\(d.fix.map { " [fix: \($0.title)]" } ?? "")"
         }
-        if result.needsDownloads { summary += "\nTectonic needs to download packages: call again with allow_downloads true (ask the user first)." }
-        return ToolOutput(structured: .object(structured), text: summary, image: nil, isError: false, ok: result.succeeded ? 1 : 0, failed: result.succeeded ? 0 : 1)
+        if result.needsDownloads {
+            summary += "\nTectonic needs to download packages: call again with allow_downloads true (ask the user first)."
+        }
+        return ToolOutput(
+            structured: .object(structured), text: summary, image: nil, isError: false, ok: result.succeeded ? 1 : 0,
+            failed: result.succeeded ? 0 : 1)
     }
 
     /// Problems you can find without compiling: undefined references and citations,
@@ -122,7 +135,9 @@ extension Agent {
             problems.append(["line": .int(Int64(line + 1)), "message": .string(message), "severity": "warning"])
         }
         for ref in structure.references {
-            for key in ref.keys where !labels.contains(key) { problem(ref.line, "\\\(ref.command){\(key)} points to a label that doesn’t exist") }
+            for key in ref.keys where !labels.contains(key) {
+                problem(ref.line, "\\\(ref.command){\(key)} points to a label that doesn’t exist")
+            }
         }
         if !keys.isEmpty {
             for cite in structure.citations {
@@ -130,12 +145,16 @@ extension Agent {
             }
         }
         for open in structure.unmatched {
-            problem(open.line, open.isBegin ? "\\begin{\(open.name)} has no \\end{\(open.name)}" : "\\end{\(open.name)} has no \\begin{\(open.name)}")
+            problem(
+                open.line,
+                open.isBegin ? "\\begin{\(open.name)} has no \\end{\(open.name)}" : "\\end{\(open.name)} has no \\begin{\(open.name)}")
         }
         for include in structure.includes where include.command == "input" || include.command == "include" {
             var target = project.folder.appending(path: include.path)
             if target.pathExtension.isEmpty { target.appendPathExtension("tex") }
-            if !FileManager.default.fileExists(atPath: target.path) { problem(include.line, "\\\(include.command){\(include.path)}: the file doesn’t exist") }
+            if !FileManager.default.fileExists(atPath: target.path) {
+                problem(include.line, "\\\(include.command){\(include.path)}: the file doesn’t exist")
+            }
         }
         let outline: [JSONValue] = structure.sections.map {
             ["level": .int(Int64($0.level)), "title": .string($0.title), "line": .int(Int64($0.line + 1)), "command": .string($0.command)]
@@ -146,7 +165,8 @@ extension Agent {
             "citations": .int(Int64(keys.count)), "problems": .array(problems), "words": .int(Int64(words)),
             "files": .array(project.sources.map { .string($0.path) }), "duration_ms": .int(Int64(milliseconds(since: start))),
         ]
-        var summary = "\(url.lastPathComponent): \(words) words, \(structure.sections.count) sections, \(problems.count) problem\(problems.count == 1 ? "" : "s")"
+        var summary =
+            "\(url.lastPathComponent): \(words) words, \(structure.sections.count) sections, \(problems.count) problem\(problems.count == 1 ? "" : "s")"
         for p in problems.prefix(30) { summary += "\nwarning: \(p["line"]?.int ?? 0): \(p["message"]?.string ?? "")" }
         return ToolOutput(structured: .object(structured), text: summary, image: nil, isError: false, ok: 1, failed: 0)
     }

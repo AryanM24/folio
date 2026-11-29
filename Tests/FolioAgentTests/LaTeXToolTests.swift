@@ -10,16 +10,16 @@ struct LaTeXToolTests {
     func project() throws -> URL {
         let dir = try makeTempFolder()
         try #"""
-            \documentclass{article}
-            \begin{document}
-            \section{Intro}\label{sec:intro}
-            See \ref{sec:intro}, \ref{sec:gone} and \cite{knuth84}.
-            \input{chapters/one}
-            \input{missing}
-            \begin{itemize}
-            \item One
-            \end{document}
-            """#.write(to: dir.appending(path: "main.tex"), atomically: true, encoding: .utf8)
+        \documentclass{article}
+        \begin{document}
+        \section{Intro}\label{sec:intro}
+        See \ref{sec:intro}, \ref{sec:gone} and \cite{knuth84}.
+        \input{chapters/one}
+        \input{missing}
+        \begin{itemize}
+        \item One
+        \end{document}
+        """#.write(to: dir.appending(path: "main.tex"), atomically: true, encoding: .utf8)
         try FileManager.default.createDirectory(at: dir.appending(path: "chapters"), withIntermediateDirectories: true)
         try #"\subsection{Detail}\label{sec:detail} Words in the chapter."#.write(
             to: dir.appending(path: "chapters/one.tex"), atomically: true, encoding: .utf8)
@@ -90,13 +90,13 @@ struct LaTeXToolTests {
         let dir = try makeTempFolder()
         defer { try? FileManager.default.removeItem(at: dir) }
         try #"""
-            \documentclass{article}
-            \begin{document}
-            \section{Intro}
-            Hello.
-            \sectoin{Typo}
-            \end{document}
-            """#.write(to: dir.appending(path: "paper.tex"), atomically: true, encoding: .utf8)
+        \documentclass{article}
+        \begin{document}
+        \section{Intro}
+        Hello.
+        \sectoin{Typo}
+        \end{document}
+        """#.write(to: dir.appending(path: "paper.tex"), atomically: true, encoding: .utf8)
         let out = dir.appending(path: "out")
         try FileManager.default.createDirectory(at: out, withIntermediateDirectories: true)
         var request = Agent.LaTeXOptions()

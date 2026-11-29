@@ -21,7 +21,9 @@ let engineSettings: [SwiftSetting] = [
     .enableUpcomingFeature("InternalImportsByDefault"),
 ]
 
-let editors = ["FolioPDF", "FolioDocs", "FolioSheets", "FolioImage", "FolioCode", "FolioMedia", "FolioArchive", "FolioPreview", "FolioLaTeX"]
+let editors = [
+    "FolioPDF", "FolioDocs", "FolioSheets", "FolioImage", "FolioCode", "FolioMedia", "FolioArchive", "FolioPreview", "FolioLaTeX",
+]
 
 func editor(_ name: String, dependencies extra: [Target.Dependency] = []) -> Target {
     .target(
