@@ -59,6 +59,10 @@ final class TimelineEditor {
     var showsExport = false
     var showsHistory = false
     var showsSettings = false
+    /// The scopes panel under the viewer.
+    var showsScopes = false
+    /// Counts player rebuilds, so the scopes redraw when the picture changes.
+    private(set) var previewRevision = 0
     /// A stretch of the timeline picked on the ruler (shift-drag), for range markers and, later, an agent chat.
     var rangeSelection: TimeRange?
     /// Exports run one at a time through this queue; `exportJobs` mirrors it for the views.
@@ -176,6 +180,7 @@ final class TimelineEditor {
             missing = render.missing
             let resume = player.rate
             player.replaceCurrentItem(with: render.makePlayerItem())
+            previewRevision += 1
             await player.seek(to: playhead.cmTime, toleranceBefore: .zero, toleranceAfter: .zero)
             if resume != 0 { player.rate = resume }
         } catch {

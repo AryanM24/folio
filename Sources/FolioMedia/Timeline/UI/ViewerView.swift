@@ -26,6 +26,7 @@ struct ViewerView: View {
             }
             .padding(16)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
+            if editor.showsScopes { ScopesPanel(editor: editor) }
             TransportBar(editor: editor)
         }
         .background(Hero.background)
@@ -92,6 +93,10 @@ struct TransportBar: View {
                     .accessibilityLabel("Timeline zoom")
                 button("plus.magnifyingglass", "Zoom in (⌘=)") { editor.zoom(by: 1.5) }
                 button("arrow.left.and.right.square", "Zoom to fit (⇧Z)") { editor.zoomToFit() }
+                Button { editor.showsScopes.toggle() } label: { Image(systemName: "waveform.path.ecg.rectangle") }
+                    .buttonStyle(.hero(.ghost, size: .sm, iconOnly: true, isSelected: editor.showsScopes))
+                    .help("Colour scopes")
+                    .accessibilityLabel("Colour scopes")
             }
             .frame(width: 200, alignment: .trailing)
         }

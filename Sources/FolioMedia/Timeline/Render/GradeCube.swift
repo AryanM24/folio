@@ -46,7 +46,20 @@ nonisolated enum GradeCube {
             c = c.map { y + ($0 - y) * g.saturation }
         }
         for s in g.secondaries { c = secondary(s, c) }
+        if let hue = curves.hue { c = applyHueCurves(hue, c) }
         return c.map(clamp)
+    }
+
+    /// Hue and luminance curves: hue-based moves fade out for greys, which have no hue.
+    private static func applyHueCurves(_ h: Curves.Hue, _ c: [Double]) -> [Double] {
+        var (hue, sat, val) = hsv(c)
+        let weight = min(1, sat * 4)
+        let at = hue / 360
+        if let f = h.hueVsHue { hue += (f.value(at) - 0.5) * 360 * weight }
+        if let f = h.hueVsSat { sat *= 1 + (f.value(at) * 2 - 1) * weight }
+        if let f = h.lumVsSat { sat *= f.value(luma(c)) * 2 }
+        if let f = h.hueVsLum { val += (f.value(at) - 0.5) * weight }
+        return rgb(h: hue, s: clamp(sat), v: clamp(val))
     }
 
     static func luma(_ c: [Double]) -> Double { 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2] }
@@ -100,7 +113,17 @@ nonisolated enum GradeCube {
     /// Monotone cubic curves (Fritsch–Carlson), so a curve never overshoots between points.
     struct Curves {
         let master, red, green, blue: Curve
+        let hue: Hue?
+
+        /// The four curves of `HueCurves`; `nil` where one is empty.
+        struct Hue {
+            let hueVsHue, hueVsSat, hueVsLum, lumVsSat: ResponseCurve?
+        }
+
         init(_ g: Grade) {
+            hue = g.hueCurves.flatMap { $0.isNeutral ? nil : Hue(
+                hueVsHue: ResponseCurve($0.hueVsHue, periodic: true), hueVsSat: ResponseCurve($0.hueVsSat, periodic: true),
+                hueVsLum: ResponseCurve($0.hueVsLum, periodic: true), lumVsSat: ResponseCurve($0.lumVsSat, periodic: false)) }
             master = Curve(g.curve)
             red = Curve(g.redCurve)
             green = Curve(g.greenCurve)
@@ -161,5 +184,33 @@ nonisolated enum GradeCube {
             let h11: Double = t3 - t2
             return h00 * ys[i] + h10 * h * slopes[i] + h01 * ys[i + 1] + h11 * h * slopes[i + 1]
         }
+    }
+}
+
+/// A smooth curve through points with 0.5 as "no change", for hue and luminance curves.
+/// Hue curves wrap around; others hold their end values. Empty curves are `nil`.
+nonisolated struct ResponseCurve {
+    private let xs: [Double]
+    private let ys: [Double]
+
+    init?(_ points: [CurvePoint], periodic: Bool) {
+        var p = points.filter { $0.x.isFinite && $0.y.isFinite }.map { CurvePoint(x: min(1, max(0, $0.x)), y: min(1, max(0, $0.y))) }
+            .sorted { $0.x < $1.x }
+        guard !p.isEmpty else { return nil }
+        if periodic, p.count > 1 {
+            p = p.map { CurvePoint(x: $0.x - 1, y: $0.y) } + p + p.map { CurvePoint(x: $0.x + 1, y: $0.y) }
+        }
+        xs = p.map(\.x)
+        ys = p.map(\.y)
+    }
+
+    func value(_ x: Double) -> Double {
+        guard xs.count > 1, x > xs[0] else { return ys[0] }
+        guard x < xs[xs.count - 1] else { return ys[ys.count - 1] }
+        let i = xs.lastIndex { $0 <= x } ?? 0
+        let span = xs[i + 1] - xs[i]
+        guard span > 1e-9 else { return ys[i + 1] }
+        let t = (x - xs[i]) / span
+        return ys[i] + (ys[i + 1] - ys[i]) * t * t * (3 - 2 * t)
     }
 }

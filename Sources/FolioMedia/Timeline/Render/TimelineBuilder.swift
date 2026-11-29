@@ -266,6 +266,17 @@ nonisolated final class TimelineBuilder: Sendable {
                             }
                         }
                     }
+                    if let source {
+                        for subject in (clip.masks ?? []).filter(\.isEnabled).compactMap(\.segmentationSubject) {
+                            let key = RenderScene.maskKey(source.id, subject)
+                            guard masks[key] == nil else { continue }
+                            if let found = analysis?.masks(for: source, subject: subject) {
+                                masks[key] = found
+                            } else {
+                                pending.insert(PendingAnalysis(source: source.id, kind: .backgroundRemoval(subject)))
+                            }
+                        }
+                    }
                     for case .lut(let reference) in clip.effects.filter(\.isEnabled).map(\.kind) where luts[reference.path] == nil {
                         do {
                             luts[reference.path] = try CubeLUT(contentsOf: URL(filePath: reference.path))

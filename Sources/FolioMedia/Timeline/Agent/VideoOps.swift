@@ -304,6 +304,7 @@ nonisolated enum VideoOps {
                 e.isEnabled = enabled
                 if let existing {
                     e.id = effects[existing].id
+                    e.maskIDs = effects[existing].maskIDs
                     effects[existing] = e
                 } else {
                     effects.append(e)
@@ -739,6 +740,7 @@ nonisolated enum VideoOps {
         case .stabilize: "stabilize"
         case .denoise: "denoise"
         case .letterbox: "letterbox"
+        case .stylize(let s): snake(s.kind.rawValue)
         }
     }
 
@@ -760,7 +762,7 @@ nonisolated enum VideoOps {
         case "grade":
             try a.only([
                 "offset", "lift", "gamma", "gain", "contrast", "pivot", "saturation", "curve", "red_curve", "green_curve", "blue_curve",
-                "secondaries",
+                "secondaries", "hue_curves",
             ])
             var g = Grade()
             if let v = try a.triple("offset") { g.offset = v }
@@ -785,6 +787,21 @@ nonisolated enum VideoOps {
                     hue: try s.requiredDouble("hue"), width: try s.double("width", in: 5...360) ?? 60,
                     hueShift: try s.double("hue_shift", in: -180...180) ?? 0,
                     saturation: try s.double("saturation", in: 0...4) ?? 1, luminance: try s.double("luminance", in: -1...1) ?? 0)
+            }
+            if let hc = try a.object("hue_curves") {
+                try hc.only(["hue_vs_hue", "hue_vs_sat", "hue_vs_lum", "lum_vs_sat"])
+                let curve = { (key: String) in
+                    try hc.pairs(key)?.map { CurvePoint(x: $0.0, y: $0.1) } ?? []
+                }
+                var curves = HueCurves()
+                curves.hueVsHue = try curve("hue_vs_hue")
+                curves.hueVsSat = try curve("hue_vs_sat")
+                curves.hueVsLum = try curve("hue_vs_lum")
+                curves.lumVsSat = try curve("lum_vs_sat")
+                guard [curves.hueVsHue, curves.hueVsSat, curves.hueVsLum, curves.lumVsSat].allSatisfy({ $0.count <= 64 }) else {
+                    throw hc.fail("A hue curve holds at most 64 points.")
+                }
+                g.hueCurves = curves.isNeutral ? nil : curves
             }
             return .grade(g)
         case "lut":
@@ -826,8 +843,21 @@ nonisolated enum VideoOps {
             try a.only(["subject"])
             return .removeBackground(try a.string("subject") == "subject" ? .subject : .people)
         default:
+            if let kind = StyleEffect.Kind.allCases.first(where: { snake($0.rawValue) == type }) {
+                try a.only(["amount", "size", "angle", "option"])
+                let option = try a.string("option")
+                if let option, !kind.options.contains(option) {
+                    throw a.fail("“option” for \(type) is one of: \(kind.options.joined(separator: ", ")).")
+                }
+                if option != nil, kind.options.isEmpty { throw a.fail("\(type) takes no “option”.") }
+                var style = StyleEffect(
+                    kind, amount: try a.double("amount", in: 0...1), size: try a.double("size", in: 0...1),
+                    angle: try a.double("angle", in: -360...360), option: option)
+                if kind == .lumaKey, option == "bright", !a.has("amount") { style.amount = 0.9 }
+                return .stylize(style)
+            }
             throw a.fail(
-                "Effect types: color, grade, lut, look, vignette, grain, blur, sharpen, denoise, stabilize, letterbox, remove_background.")
+                "Effect types: color, grade, lut, look, vignette, grain, blur, sharpen, denoise, stabilize, letterbox, remove_background, \(StyleEffect.Kind.allCases.map { snake($0.rawValue) }.joined(separator: ", ")).")
         }
     }
 
@@ -844,7 +874,7 @@ nonisolated enum VideoOps {
 
     // MARK: Titles
 
-    private static func title(_ a: AgentArgs, _ p: inout Project) throws -> [String: Any] {
+    static func title(_ a: AgentArgs, _ p: inout Project) throws -> [String: Any] {
         var title = Title(text: try a.requiredString("text"))
         if let s = try a.object("style") { try textStyle(s, &title.style) }
         if let i = try a.choice("animation_in", TitleAnimation.self) { title.animationIn = i }
@@ -874,8 +904,18 @@ nonisolated enum VideoOps {
         if let size = try s.double("size", in: 0.005...0.5) { style.size = size }
         if let c = try s.color("color") { style.color = c }
         if let al = try s.choice("alignment", TextStyle.Alignment.self) { style.alignment = al }
-        if let ls = try s.double("letter_spacing", in: -0.5...2) { style.letterSpacing = ls }
+        if let ls = try s.double("letter_spacing", in: -0.5...2) ?? s.double("tracking", in: -0.5...2) { style.letterSpacing = ls }
         if let ls = try s.double("line_spacing", in: -0.5...2) { style.lineSpacing = ls }
+        if s.values["gradient"] is NSNull || (s.values["gradient"] as? Bool) == false {
+            style.gradient = nil
+        } else if let g = try s.object("gradient") {
+            try g.only(["from", "to", "angle"])
+            var gradient = style.gradient ?? TextGradient()
+            if let c = try g.color("from") { gradient.from = c }
+            if let c = try g.color("to") { gradient.to = c }
+            if let angle = try g.double("angle", in: -360...360) { gradient.angle = angle }
+            style.gradient = gradient
+        }
         if s.values["stroke"] is NSNull || (s.values["stroke"] as? Bool) == false {
             style.stroke = nil
         } else if let st = try s.object("stroke") {
@@ -889,6 +929,10 @@ nonisolated enum VideoOps {
             var shadow = TextShadow()
             if let c = try sh.color("color") { shadow.color = c }
             if let r = try sh.double("radius", in: 0...2) { shadow.radius = r }
+            if let o = try sh.numbers("offset") {
+                guard o.count == 2 else { throw sh.fail("“offset” is [x, y] as fractions of the font size.") }
+                shadow.offset = Vec2(x: o[0], y: o[1])
+            }
             style.shadow = shadow
         }
         if s.values["box"] is NSNull || (s.values["box"] as? Bool) == false {

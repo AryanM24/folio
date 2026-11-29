@@ -107,6 +107,7 @@ public struct TimelineCommands: Commands {
             .keyboardShortcut("-")
         Button("Zoom to Fit") { editor?.zoomToFit() }
             .keyboardShortcut("z", modifiers: .shift)
+        Button(editor?.showsScopes == true ? "Hide Scopes" : "Show Scopes") { editor?.showsScopes.toggle() }
         Divider()
         Button("Import Media…") { editor?.chooseMedia() }
             .keyboardShortcut("i")
@@ -151,6 +152,14 @@ public struct TimelineCommands: Commands {
         Menu("Remove Background") {
             Button("People") { editor?.removeBackground(.people) }
             Button("Any Subject") { editor?.removeBackground(.subject) }
+        }
+        Menu("Add Mask") {
+            Button("Rectangle") { editor?.addMask(.rectangle) }
+            Button("Ellipse") { editor?.addMask(.ellipse) }
+            Button("Rounded Rectangle") { editor?.addMask(.roundedRect) }
+            Button("Polygon") { editor?.addMask(.polygon) }
+            Button("Follow People") { editor?.addMask(.person) }
+            Button("Follow Subject") { editor?.addMask(.subject) }
         }
         Button("Stabilize") { editor?.stabilize() }
         Button("Blur Faces") { editor?.redactFaces() }

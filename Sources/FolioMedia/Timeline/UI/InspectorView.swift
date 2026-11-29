@@ -81,7 +81,7 @@ extension InspectorTab {
 }
 
 /// A slider with an optional ◆ keyframe button beside its label.
-private struct InspectorSlider: View {
+struct InspectorSlider: View {
     let label: String
     @Binding var value: Double
     let range: ClosedRange<Double>
@@ -103,7 +103,7 @@ private struct InspectorSlider: View {
     }
 }
 
-private func note(_ text: String) -> some View {
+func note(_ text: String) -> some View {
     Text(text).font(.system(size: 12)).foregroundStyle(Hero.muted).fixedSize(horizontal: false, vertical: true)
 }
 
@@ -309,6 +309,7 @@ private struct VideoInspector: View {
                 crop("Left", \.left)
                 crop("Right", \.right)
             }
+            MasksSection(editor: editor, clip: clip)
             ClipSection(editor: editor, clip: clip)
             TransitionSection(editor: editor, clip: clip)
         } else if editor.inspectedClip != nil {
@@ -488,20 +489,11 @@ private struct ColorInspector: View {
                     .buttonStyle(.hero(.tertiary, size: .sm))
                 }
             }
+            HueCurveSection(editor: editor)
+            MatchColorSection(editor: editor)
             InspectorSection("Effects") {
                 ForEach(clip.effects) { effect in
-                    HStack {
-                        Toggle(effect.kind.title, isOn: Binding(get: { effect.isEnabled }, set: { editor.setEffectEnabled(effect.id, $0) }))
-                            .font(.system(size: 13))
-                        Spacer()
-                        Button {
-                            editor.removeEffect(effect.id)
-                        } label: {
-                            Image(systemName: "trash")
-                        }
-                        .buttonStyle(.plain).foregroundStyle(Hero.muted)
-                        .accessibilityLabel("Remove \(effect.kind.title)")
-                    }
+                    EffectRow(editor: editor, clip: clip, effect: effect)
                 }
                 Menu("Add Effect") {
                     Button("Vignette") { editor.addEffect(.vignette()) }
@@ -510,6 +502,13 @@ private struct ColorInspector: View {
                     Button("Film Grain") { editor.addEffect(.grain()) }
                     Button("Green Screen") { editor.addEffect(.chromaKey(ChromaKey())) }
                     Button("Denoise") { editor.addEffect(.denoise()) }
+                    Menu("Stylize") {
+                        ForEach(StyleEffect.Kind.allCases.filter { $0 != .lumaKey && $0 != .noiseReduction }, id: \.self) { kind in
+                            Button(kind.title) { editor.addEffect(.stylize(StyleEffect(kind))) }
+                        }
+                    }
+                    Button("Luma Key") { editor.addEffect(.stylize(StyleEffect(.lumaKey))) }
+                    Button("Noise Reduction") { editor.addEffect(.stylize(StyleEffect(.noiseReduction))) }
                     Divider()
                     Button("LUT…") { editor.chooseLUT() }
                 }
@@ -658,11 +657,52 @@ private struct TextInspector: View {
                 InspectorSlider(
                     label: "Size", value: titleBinding("Text Size", \.style.size, title), range: 0.02...0.3, step: 0.005,
                     format: { "\(Int(($0 * 100).rounded())) %" }, onEditingChanged: editor.editing("Text Size"))
+                Picker("Font", selection: titleBinding("Text Font", \.style.fontName, title)) {
+                    Text("System").tag(String?.none)
+                    ForEach(NSFontManager.shared.availableFontFamilies, id: \.self) { Text($0).tag(Optional($0)) }
+                }
                 Picker("Weight", selection: titleBinding("Text Weight", \.style.weight, title)) {
                     ForEach(TextStyle.Weight.allCases, id: \.self) { Text($0.rawValue.capitalized).tag($0) }
                 }
+                Picker("Align", selection: titleBinding("Text Alignment", \.style.alignment, title)) {
+                    Image(systemName: "text.alignleft").tag(TextStyle.Alignment.leading)
+                    Image(systemName: "text.aligncenter").tag(TextStyle.Alignment.center)
+                    Image(systemName: "text.alignright").tag(TextStyle.Alignment.trailing)
+                }
+                .pickerStyle(.segmented)
+                InspectorSlider(
+                    label: "Tracking", value: titleBinding("Text Tracking", \.style.letterSpacing, title), range: -0.1...0.5,
+                    format: { String(format: "%+.2f", $0) }, onEditingChanged: editor.editing("Text Tracking"))
+                InspectorSlider(
+                    label: "Line spacing", value: titleBinding("Text Line Spacing", \.style.lineSpacing, title), range: -0.2...1,
+                    format: { String(format: "%+.2f", $0) }, onEditingChanged: editor.editing("Text Line Spacing"))
                 ColorSwatches(
                     selection: Binding(get: { title.style.color.color }, set: { c in edit("Text Color") { $0.style.color = RGBA(c) } }))
+                Toggle(
+                    "Gradient fill",
+                    isOn: Binding(
+                        get: { title.style.gradient != nil },
+                        set: { on in
+                            edit("Text Gradient") { t in
+                                t.style.gradient = on ? TextGradient(from: t.style.color, to: TextGradient().to, angle: 90) : nil
+                            }
+                        })
+                )
+                .toggleStyle(.hero)
+                if let gradient = title.style.gradient {
+                    HStack {
+                        ColorPicker(
+                            "From",
+                            selection: Binding(get: { gradient.from.color }, set: { c in edit("Text Gradient") { $0.style.gradient?.from = RGBA(c) } }))
+                        ColorPicker(
+                            "To", selection: Binding(get: { gradient.to.color }, set: { c in edit("Text Gradient") { $0.style.gradient?.to = RGBA(c) } }))
+                    }
+                    .font(.system(size: 12))
+                    InspectorSlider(
+                        label: "Gradient angle",
+                        value: Binding(get: { gradient.angle }, set: { a in edit("Text Gradient") { $0.style.gradient?.angle = a } }),
+                        range: 0...360, step: 1, format: { "\(Int($0.rounded()))°" }, onEditingChanged: editor.editing("Text Gradient"))
+                }
                 Toggle(
                     "Background box",
                     isOn: Binding(get: { title.style.box != nil }, set: { on in edit("Text Box") { $0.style.box = on ? TextBox() : nil } })
@@ -690,6 +730,24 @@ private struct TextInspector: View {
                 Picker("Out", selection: titleBinding("Title Animation", \.animationOut, title)) {
                     ForEach(TitleAnimation.allCases, id: \.self) { Text($0.title).tag($0) }
                 }
+                InspectorSlider(
+                    label: "Length",
+                    value: Binding(
+                        get: { title.animationDuration.seconds },
+                        set: { v in edit("Animation Length") { $0.animationDuration = editor.rate.snap(Time(seconds: v)) } }),
+                    range: 0.1...2, step: 0.05, format: { String(format: "%.2f s", $0) }, onEditingChanged: editor.editing("Animation Length"))
+            }
+            InspectorSection("Placement") {
+                HStack {
+                    ForEach(TextPlacement.allCases, id: \.self) { place in
+                        Button(place.title) {
+                            editor.updateClips("Place Text", [clip.id]) { c in
+                                c.transform.position.setConstant(Vec2(x: c.transform.position.value.x, y: place.offset))
+                            }
+                        }
+                    }
+                }
+                .buttonStyle(.hero(.tertiary, size: .sm))
             }
         } else {
             note("Select a title to style it, or add one at the playhead.")
@@ -730,6 +788,29 @@ private struct TitleField: View {
     }
 }
 
+/// Where a title sits vertically; the same offsets the `placement` op key uses.
+private enum TextPlacement: CaseIterable {
+    case top, upperThird, center, lowerThird, bottom
+    var title: String {
+        switch self {
+        case .top: "Top"
+        case .upperThird: "Upper"
+        case .center: "Middle"
+        case .lowerThird: "Lower"
+        case .bottom: "Bottom"
+        }
+    }
+    var offset: Double {
+        switch self {
+        case .top: -0.38
+        case .upperThird: -0.28
+        case .center: 0
+        case .lowerThird: 0.28
+        case .bottom: 0.38
+        }
+    }
+}
+
 extension TitleAnimation {
     var title: String {
         switch self {
@@ -739,6 +820,11 @@ extension TitleAnimation {
         case .slideDown: "Slide Down"
         case .scale: "Scale"
         case .typewriter: "Typewriter"
+        case .wordByWord: "Word by Word"
+        case .pop: "Pop"
+        case .blurIn: "Blur In"
+        case .slideLeft: "Slide Left"
+        case .slideRight: "Slide Right"
         }
     }
 }
@@ -758,6 +844,15 @@ private struct CaptionsInspector: View {
                     Text("Top").tag(CaptionStyle.Placement.top)
                 }
                 .pickerStyle(.segmented)
+                Picker(
+                    "Look",
+                    selection: Binding(
+                        get: { track.style.preset.flatMap(CaptionPreset.init(rawValue:)) },
+                        set: { preset in if let preset { editor.applyCaptionPreset(preset) } })
+                ) {
+                    if track.style.preset.flatMap(CaptionPreset.init(rawValue:)) == nil { Text("Custom").tag(CaptionPreset?.none) }
+                    ForEach(CaptionPreset.allCases, id: \.self) { Text($0.title).tag(Optional($0)) }
+                }
                 InspectorSlider(
                     label: "Size", value: editor.captionBinding("Caption Size", \.style.text.size, default: 0.05), range: 0.02...0.12,
                     step: 0.005,
@@ -773,9 +868,18 @@ private struct CaptionsInspector: View {
                         })
                 )
                 .toggleStyle(.hero)
+                Toggle(
+                    "Keep spoken words lit",
+                    isOn: Binding(
+                        get: { track.style.highlightSpoken == true },
+                        set: { on in editor.perform("Caption Highlight") { $0.captions[0].style.highlightSpoken = on ? true : nil } })
+                )
+                .toggleStyle(.hero)
+                .disabled(track.style.highlight == nil)
             }
             InspectorSection("Files") {
                 HStack {
+                    Button("Import…") { editor.importCaptions() }.help("Add cues from an SRT, VTT or ASS file")
                     Button("Save SRT…") { editor.saveCaptions(vtt: false) }
                     Button("Save VTT…") { editor.saveCaptions(vtt: true) }
                     Button("Redo") { editor.autoCaptions() }.help("Transcribe again and replace the automatic captions")
@@ -793,7 +897,7 @@ private struct CaptionsInspector: View {
             note("Folio listens to the timeline on this Mac and writes captions with word timings. Nothing leaves your Mac.")
             Button("Auto Captions", systemImage: "captions.bubble") { editor.autoCaptions() }
                 .buttonStyle(.hero(.primary, size: .sm))
-            Button("Import SRT or VTT…") { editor.importCaptions() }
+            Button("Import SRT, VTT or ASS…") { editor.importCaptions() }
                 .buttonStyle(.hero(.tertiary, size: .sm))
         }
     }

@@ -42,6 +42,22 @@ nonisolated struct HueAdjustment: Codable, Hashable, Sendable {
     var luminance = 0.0
 }
 
+/// Curves a colourist draws against hue or brightness. Every point is [x, y] in 0…1 and 0.5
+/// is "no change" on the y axis. Hue curves wrap around (x is hue / 360); an empty curve does nothing.
+///
+/// - `hueVsHue`: y 0.5 ± 0.5 turns that hue by up to ±180°.
+/// - `hueVsSat`: y 0.5 keeps saturation, 1 doubles it, 0 removes it.
+/// - `hueVsLum`: y 0.5 ± 0.5 darkens or lightens by up to 0.5.
+/// - `lumVsSat`: like hueVsSat, but x is the pixel's brightness.
+nonisolated struct HueCurves: Codable, Hashable, Sendable {
+    var hueVsHue: [CurvePoint] = []
+    var hueVsSat: [CurvePoint] = []
+    var hueVsLum: [CurvePoint] = []
+    var lumVsSat: [CurvePoint] = []
+
+    var isNeutral: Bool { self == HueCurves() }
+}
+
 /// A colourist's grade on display-encoded values, like a creative LUT. Compiled into one 3D
 /// LUT per distinct value, so any number of controls costs one lookup per pixel.
 ///
@@ -66,6 +82,8 @@ nonisolated struct Grade: Codable, Hashable, Sendable {
     var greenCurve: [CurvePoint] = []
     var blueCurve: [CurvePoint] = []
     var secondaries: [HueAdjustment] = []
+    /// Hue and luminance curves (nil is none); applied after the secondaries.
+    var hueCurves: HueCurves?
 
     var isNeutral: Bool { self == Grade() }
 }

@@ -84,6 +84,8 @@ nonisolated struct Clip: Codable, Equatable, Sendable, Identifiable {
     var audio = AudioSettings()
     var transitionIn: ClipTransition?
     var transitionOut: ClipTransition?
+    /// Shape or tracked masks; each cuts the picture or limits effects (`nil` is none).
+    var masks: [ClipMask]?
     /// Set on the clips of a multicam group (see `MulticamGroup`).
     var multicam: MulticamStamp?
 
@@ -199,6 +201,13 @@ nonisolated struct Clip: Codable, Equatable, Sendable, Identifiable {
         transform.blur = transform.blur?.rebased(to: window)
         audio.volume = audio.volume.rebased(to: window)
         audio.pan = audio.pan.rebased(to: window)
+        masks = masks?.map { mask in
+            var m = mask
+            m.rect = mask.rect.rebased(to: window)
+            m.feather = mask.feather.rebased(to: window)
+            m.opacity = mask.opacity.rebased(to: window)
+            return m
+        }
         for i in effects.indices {
             if case .redact(var regions) = effects[i].kind {
                 for r in regions.indices { regions[r].rect = regions[r].rect.rebased(to: window) }
