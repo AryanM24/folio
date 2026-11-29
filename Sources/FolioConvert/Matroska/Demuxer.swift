@@ -34,6 +34,8 @@ nonisolated struct MatroskaFrame {
     let duration: Int64?
     let keyframe: Bool
     let data: Data
+    /// Nanoseconds of decoded sound to drop from the end (DiscardPadding): the last packet's padding.
+    var discard: Int64 = 0
 }
 
 /// Streams frames out of a Matroska or WebM file one block at a time, in file (decode) order.
@@ -286,15 +288,21 @@ nonisolated final class MatroskaDemuxer {
         var block: Data?
         var duration: UInt64?
         var referenced = false
+        var discard: Int64 = 0
         try reader.children(of: e) { c in
             switch c.id {
             case MKV.block: block = try reader.payload(c)
             case MKV.blockDuration: duration = try reader.uint(c)
             case MKV.referenceBlock: referenced = true
+            case MKV.discardPadding: discard = try reader.int(c)
             default: break
             }
         }
-        if let block { try parseBlock(block, duration: duration, keyframe: !referenced) }
+        guard let block else { return }
+        let before = pending.count
+        try parseBlock(block, duration: duration, keyframe: !referenced)
+        // The padding belongs to the block's last frame.
+        if discard > 0, pending.count > before { pending[pending.count - 1].discard = discard }
     }
 
     /// Times use wrapping arithmetic on purpose: a damaged timestamp gives a wrong time, never a trap.

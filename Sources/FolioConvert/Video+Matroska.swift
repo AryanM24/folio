@@ -396,7 +396,9 @@ nonisolated enum Remux {
         func push(_ frame: MatroskaFrame, shift: Int64) throws {
             let time = frame.time &+ shift
             pending.append(
-                MatroskaFrame(track: frame.track, time: time, duration: frame.duration, keyframe: frame.keyframe, data: frame.data))
+                MatroskaFrame(
+                    track: frame.track, time: time, duration: frame.duration, keyframe: frame.keyframe, data: frame.data,
+                    discard: frame.discard))
             times.insert(time, at: times.firstIndex { $0 > time } ?? times.endIndex)
             queuedBytes += frame.data.count
             if pending.count > depth { try emit() }
@@ -423,6 +425,14 @@ nonisolated enum Remux {
                 trim -= cut
                 CMSetAttachment(
                     buffer, key: kCMSampleBufferAttachmentKey_TrimDurationAtStart,
+                    value: CMTimeCopyAsDictionary(CMTime(value: cut, timescale: rate), allocator: nil),
+                    attachmentMode: kCMAttachmentMode_ShouldPropagate)
+            }
+            if media == .audio, frame.discard > 0 {
+                // DiscardPadding: the encoder's padding after the last real sample (Opus end trimming).
+                let cut = min(Self.samples(frame.discard, rate), timing.duration.value)
+                CMSetAttachment(
+                    buffer, key: kCMSampleBufferAttachmentKey_TrimDurationAtEnd,
                     value: CMTimeCopyAsDictionary(CMTime(value: cut, timescale: rate), allocator: nil),
                     attachmentMode: kCMAttachmentMode_ShouldPropagate)
             }

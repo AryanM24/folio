@@ -75,7 +75,7 @@ struct MatroskaAudioTests {
         #expect(CMFormatDescriptionGetMediaSubType(sound) == kAudioFormatMPEG4AAC)
     }
 
-    @Test("Opus CodecDelay is trimmed: the 312 pre-skip samples don't play")
+    @Test("Opus padding is trimmed at both ends: the 312 pre-skip samples and the last packet's DiscardPadding don't play")
     func opusCodecDelay() async throws {
         let dir = try Fixture.folder()
         defer { try? FileManager.default.removeItem(at: dir) }
@@ -84,14 +84,20 @@ struct MatroskaAudioTests {
         let demuxer = try MatroskaDemuxer(url: mkv)
         #expect(demuxer.tracks.first?.codecDelay == 6_500_000)
         var samples = 0
-        while let frame = try demuxer.next() { samples += CodecConfig.opusSamples(frame.data) ?? 0 }
+        var padding: [Int64] = []
+        while let frame = try demuxer.next() {
+            samples += CodecConfig.opusSamples(frame.data) ?? 0
+            padding.append(frame.discard)
+        }
+        // ffmpeg pads the last packet by 13.5 ms (648 samples at 48 kHz) and says so in its BlockGroup.
+        #expect(padding.last == 13_500_000 && padding.dropLast().allSatisfy { $0 == 0 })
 
         let out = dir.appending(path: "sine.mov")
         let copied = try Remux.run(mkv, to: out, type: .mov, keep: [.audio], strict: true, cancel: .init(), progress: { _ in })
         #expect(Remux.compare(copied.digests, try Remux.digests(out)).passed)
         let (frames, start) = try await decoded(out)
         #expect(start == 0)
-        // Every packet's samples minus the pre-skip, less what the MOV's 1/600 s edit rounds off.
-        #expect(frames <= samples - 312 && frames > samples - 312 - 80, "\(frames) of \(samples)")
+        // Every packet's samples minus the pre-skip and the padding, less what the MOV's 1/600 s edit rounds off.
+        #expect(frames <= samples - 312 - 648 && frames > samples - 312 - 648 - 80, "\(frames) of \(samples)")
     }
 }
