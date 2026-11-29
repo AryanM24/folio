@@ -142,6 +142,15 @@ nonisolated enum SpaceHistory {
         return String(path.dropFirst(root.count)).trimmingCharacters(in: CharacterSet(charactersIn: "/"))
     }
 
+    /// A positional value for the `space` CLI must never start with "-", so a file named like a
+    /// flag can't be read as an option.
+    static func isSafeArgument(_ value: String) -> Bool { !value.isEmpty && !value.hasPrefix("-") }
+
+    /// `--at` takes only timestamp characters: digits, `-:T.Z+` and spaces, starting with a digit.
+    static func isTimestamp(_ value: String) -> Bool {
+        value.first?.isNumber == true && value.allSatisfy { $0.isASCII && ($0.isNumber || "-:T.Z+ ".contains($0)) }
+    }
+
     /// `space whoami`: the first line, minus a "Logged in as"-style lead-in. shortcut: format assumed.
     static func parseWhoami(_ output: String) -> String? {
         guard var line = output.split(whereSeparator: \.isNewline).first.map({ $0.trimmingCharacters(in: .whitespaces) }), !line.isEmpty
@@ -186,9 +195,15 @@ final class SpaceVersionsModel {
     func load() async {
         guard let drive = SpaceDrives.drive(containing: url) else { return phase = .failed("This file isn't on a Space drive.") }
         let target = url
+        guard SpaceHistory.isSafeArgument(SpaceHistory.relativePath(of: target, in: drive)) else {
+            return phase = .failed("Space versions aren't available for a file whose name starts with “-”.")
+        }
         let (ids, history) = await Task.detached { () -> ([String: String], SpaceCLI.Output) in
             let ids = SpaceHistory.parseDriveIDs(SpaceCLI.run(["drives", "--json"], timeout: 10).out)
             let bucket = SpaceHistory.bucket(for: drive, ids: ids)
+            guard SpaceHistory.isSafeArgument(bucket) else {
+                return (ids, SpaceCLI.Output(status: 1, out: "", err: "Unexpected Space drive id."))
+            }
             return (ids, SpaceCLI.run(["history", "--bucket", bucket, SpaceHistory.relativePath(of: target, in: drive)]))
         }.value
         bucket = SpaceHistory.bucket(for: drive, ids: ids)
@@ -222,6 +237,7 @@ final class SpaceVersionsModel {
     /// `space restore` makes the old content the newest version; nothing is deleted.
     func restore(_ version: SpaceVersion) async -> String? {
         let (bucket, path) = (bucket, path)
+        guard Self.argumentsAreSafe(bucket, path, version) else { return "That version can't be restored safely." }
         busy = true
         defer { busy = false }
         let output = await Task.detached { SpaceCLI.run(["restore", "--bucket", bucket, path, "--at", version.at], timeout: 60) }.value
@@ -230,12 +246,19 @@ final class SpaceVersionsModel {
 
     private func fetch(_ version: SpaceVersion, to file: URL) async -> String? {
         let (bucket, path) = (bucket, path)
+        guard Self.argumentsAreSafe(bucket, path, version) else { return "That version can't be fetched safely." }
         busy = true
         defer { busy = false }
         let output = await Task.detached {
             SpaceCLI.run(["show", "--bucket", bucket, path, "--at", version.at], outputFile: file, timeout: 120)
         }.value
         return output.succeeded ? nil : (output.err.trimmingCharacters(in: .whitespacesAndNewlines).nonEmpty ?? "space show failed.")
+    }
+}
+
+extension SpaceVersionsModel {
+    fileprivate static func argumentsAreSafe(_ bucket: String, _ path: String, _ version: SpaceVersion) -> Bool {
+        SpaceHistory.isSafeArgument(bucket) && SpaceHistory.isSafeArgument(path) && SpaceHistory.isTimestamp(version.at)
     }
 }
 

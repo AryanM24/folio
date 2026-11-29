@@ -161,6 +161,12 @@ public nonisolated enum SpaceCLI {
         public let out: String
         public let err: String
         public var succeeded: Bool { status == 0 }
+
+        public init(status: Int32, out: String, err: String) {
+            self.status = status
+            self.out = out
+            self.err = err
+        }
     }
 
     /// `space` on PATH, else Space's usual install locations.

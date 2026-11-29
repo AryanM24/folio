@@ -91,4 +91,16 @@ import Testing
         try Data().write(to: first)
         #expect(SpaceHistory.copyURL(of: file, at: version) != first)
     }
+
+    @Test func refusesArgumentsThatLookLikeOptions() {
+        #expect(SpaceHistory.isSafeArgument("Reports/q3.pdf"))
+        #expect(!SpaceHistory.isSafeArgument("-rf"))
+        #expect(!SpaceHistory.isSafeArgument("--at"))
+        #expect(!SpaceHistory.isSafeArgument(""))
+        #expect(SpaceHistory.isTimestamp("2026-11-29T17:36:54Z"))
+        #expect(SpaceHistory.isTimestamp("2026-11-29 17:36:54"))
+        #expect(SpaceHistory.isTimestamp("2026-11-29T17:36:54.123+05:30"))
+        #expect(!SpaceHistory.isTimestamp("--force"))
+        #expect(!SpaceHistory.isTimestamp("2026; rm"))
+    }
 }
