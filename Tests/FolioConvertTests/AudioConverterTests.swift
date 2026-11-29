@@ -148,6 +148,24 @@ struct AudioConverterTests {
         #expect((small.bytesOut ?? .max) < (balanced.bytesOut ?? 0))
     }
 
+    @Test("8 kHz into AAC: the bit rate is capped to what the encoder takes there, so m4a works")
+    func lowSampleRate() async throws {
+        let dir = try Fixture.folder()
+        defer { try? FileManager.default.removeItem(at: dir) }
+        for channels in [1, 2] {
+            #expect(AudioConverter.aacBitRate(256_000, sampleRate: 8000, channels: channels) < 256_000)
+            #expect(AudioConverter.aacBitRate(128_000, sampleRate: 48_000, channels: 2) == 128_000)
+            let wav = dir.appending(path: "phone\(channels).wav")
+            try Fixture.tone(wav, seconds: 1, settings: Fixture.pcm(rate: 8000, channels: channels))
+            for quality in [Quality.balanced, .small] {
+                let out = dir.appending(path: "\(channels)-\(quality)")
+                let result = await Engine.run(ConvertRequest(inputs: [wav], target: .m4a, quality: quality, outputDirectory: out)).results[
+                    0]
+                #expect(result.status == .ok, "\(channels) ch \(quality): \(String(describing: result.error))")
+            }
+        }
+    }
+
     @Test("Compressing compact AAC keeps the original (never bigger)")
     func neverBigger() async throws {
         let dir = try Fixture.folder()

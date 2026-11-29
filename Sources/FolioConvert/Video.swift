@@ -220,7 +220,7 @@ public nonisolated enum VideoConverter: FamilyConverter {
             }
             settings = [
                 AVFormatIDKey: kAudioFormatMPEG4AAC, AVSampleRateKey: outRate, AVNumberOfChannelsKey: channels,
-                AVEncoderBitRateKey: bitRate,
+                AVEncoderBitRateKey: AudioConverter.aacBitRate(bitRate, sampleRate: outRate, channels: channels),
             ]
             fidelity = job.quality == .small || AudioConverter.isLossy(codec) ? .lossy : .visuallyLossless
         }
@@ -347,7 +347,7 @@ public nonisolated enum VideoConverter: FamilyConverter {
                 let asbd = info.audioFormat?.audioStreamBasicDescription
                 let rate = min(48_000, asbd.map { $0.mSampleRate > 0 ? $0.mSampleRate : 48_000 } ?? 48_000)
                 let channels = min(2, max(1, Int(asbd?.mChannelsPerFrame ?? 2)))
-                audioBitrate = small ? 96_000 : 160_000
+                audioBitrate = Double(AudioConverter.aacBitRate(small ? 96_000 : 160_000, sampleRate: rate, channels: channels))
                 audioOut = AVAssetReaderAudioMixOutput(
                     audioTracks: [track],
                     audioSettings: [

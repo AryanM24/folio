@@ -154,7 +154,8 @@ public nonisolated enum CompositionEncoder {
             if case .aac(let rate) = settings.audio {
                 audioBitrate = Double(rate)
                 encoded = [
-                    AVFormatIDKey: kAudioFormatMPEG4AAC, AVSampleRateKey: 48_000, AVNumberOfChannelsKey: 2, AVEncoderBitRateKey: rate,
+                    AVFormatIDKey: kAudioFormatMPEG4AAC, AVSampleRateKey: 48_000, AVNumberOfChannelsKey: 2,
+                    AVEncoderBitRateKey: AudioConverter.aacBitRate(rate, sampleRate: 48_000, channels: 2),
                 ]
             } else {
                 audioBitrate = 48_000 * 2 * 16
