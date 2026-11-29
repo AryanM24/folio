@@ -1,0 +1,15 @@
+import Foundation
+
+/// An edit op defined outside `VideoOps.swift`: its keys (checked before it runs, like the
+/// built-in ops) and what it does to the project. Feature files (multicam, masks, snapshots…)
+/// declare a `[String: OpHandler]` and add it to `VideoOps.extensions`, so new ops don't
+/// all land in one switch.
+nonisolated struct OpHandler: Sendable {
+    let keys: Set<String>
+    let apply: @Sendable (_ args: AgentArgs, _ project: inout Project, _ context: VideoOps.Context) async throws -> [String: Any]
+}
+
+nonisolated extension VideoOps {
+    /// Every op from feature files, by name. Add a feature's table with `.merging(…) { a, _ in a }`.
+    static let extensions: [String: OpHandler] = [String: OpHandler]()
+}

@@ -6,7 +6,7 @@ import Foundation
 /// error names the op. Every op maps onto the editor's own `Project` edits, so an agent's
 /// edit and a person's edit obey the same rules (sync-locked ripples, frame-exact times).
 nonisolated enum VideoOps {
-    struct Context {
+    struct Context: Sendable {
         var check: VideoAgent.PathCheck
         var progress: VideoAgent.Progress?
     }
@@ -56,15 +56,18 @@ nonisolated enum VideoOps {
         var results: [[String: Any]] = []
         for (n, raw) in ops.enumerated() {
             guard let name = raw["op"] as? String else { throw FolioError("op \(n): every op needs an \"op\" name.") }
-            guard let keys = catalog[name] else {
-                throw FolioError("op \(n): unknown op “\(name)”. Ops: \(catalog.keys.sorted().joined(separator: ", ")).")
+            guard let keys = catalog[name] ?? extensions[name]?.keys else {
+                let all = Set(catalog.keys).union(extensions.keys).sorted()
+                throw FolioError("op \(n): unknown op “\(name)”. Ops: \(all.joined(separator: ", ")).")
             }
             var values = raw
             values["op"] = nil
             let args = AgentArgs(values, context: "op \(n) (\(name))")
             try args.only(keys)
             do {
-                var result = try await apply(name, args, to: &p, context: context)
+                var result =
+                    try await extensions[name].map { try await $0.apply(args, &p, context) }
+                    ?? apply(name, args, to: &p, context: context)
                 result["op"] = name
                 results.append(result)
             } catch let error as FolioError where error.message.hasPrefix("op ") {
