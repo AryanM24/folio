@@ -325,6 +325,29 @@ public nonisolated enum CLI {
             return emit(output, json: inv.has("json"))
         },
         Command(
+            name: "call", summary: "Call any MCP tool with JSON arguments (folio_sheet, folio_diff…)",
+            help: """
+                Usage: folio call <tool> '<json arguments>' [--json]
+
+                Runs one of the MCP server's tools exactly as an agent would, for scripts and testing.
+                Example: folio call folio_sheet '{"path": "budget.xlsx", "range": "A1:D20", "header": true}'
+                Tools: \(MCPTools.all.map(\.name).joined(separator: ", "))
+                """,
+            flags: ["json"]
+        ) { inv in
+            guard let name = inv.positionals.first, let tool = MCPTools.all.first(where: { $0.name == name }) else {
+                throw UsageError("Name one of: \(MCPTools.all.map(\.name).joined(separator: ", ")).")
+            }
+            guard inv.positionals.count <= 2 else { throw UsageError("Pass the arguments as one JSON object.") }
+            let raw = inv.positionals.count == 2 ? inv.positionals[1] : "{}"
+            guard let arguments = JSONValue(parsing: raw)?.object else { throw UsageError("The arguments must be a JSON object.") }
+            let output: ToolOutput
+            do { output = try await tool.call(Arguments(arguments), context()) } catch let error as ArgumentError {
+                throw UsageError(error.message)
+            }
+            return emit(output, json: inv.has("json"))
+        },
+        Command(
             name: "connect", summary: "Set up Folio in Claude Code, Claude Desktop, Cursor or Codex",
             help: """
                 Usage: folio connect claude|claude-desktop|cursor|codex [--print]

@@ -1,6 +1,6 @@
 ---
 name: folio
-description: Convert, compress, preview or read local files on a Mac with the Folio app's MCP tools (folio_inspect, folio_convert, folio_run, folio_extract, folio_preview, folio_formats, folio_make_pdf), and edit video end to end with the folio_video_* tools. Use when the user asks to make a PDF, turn a document, spreadsheet, image, PDF, audio or video file into another format, make it smaller, combine or split PDFs, read a document's text, or cut, grade, caption, mix and render a video (including Apple Log footage), instead of installing pandoc, ffmpeg, ImageMagick, Python packages or a video editor.
+description: Convert, compress, preview or read local files on a Mac with the Folio app's MCP tools (folio_inspect, folio_convert, folio_run, folio_extract, folio_preview, folio_formats, folio_rename, folio_make_pdf, folio_sheet, folio_find, folio_pdf_form, folio_docx_fill, folio_diff), and edit video end to end with the folio_video_* tools. Use when the user asks to make a PDF, convert, compress, combine or split files, read a document's text, read or edit a spreadsheet, fill a PDF form or a Word template, compare two documents, find and dedupe files, or cut, grade, caption, mix and render a video (including Apple Log footage), instead of installing pandoc, ffmpeg, ImageMagick or a video editor or writing openpyxl, pypdf, python-docx, difflib or os.walk code.
 ---
 
 # Using Folio
@@ -15,8 +15,13 @@ Folio is a native Mac app with built-in engines for documents, spreadsheets, ima
 - "What's in this PDF / spreadsheet?" when the file isn't plain text
 - "Edit this 20-minute Apple Log clip: cut the dead air, grade it, add captions and music, export for YouTube"
 - "Make me a PDF of this", "write this up as a report / memo / letter / résumé / invoice PDF"
+- "Total column D of budget.xlsx", "add these rows to the sheet", "check my formulas": `folio_sheet`
+- "Fill in this PDF form": `folio_pdf_form` (call it once without values to get the field names)
+- "Fill this offer letter template", "replace 2025 with 2026 in the deck": `folio_docx_fill`
+- "What changed between v1 and v2?": `folio_diff` (use `unit: "paragraph"` across PDF and Word)
+- "Find duplicate photos", "list every video over 1 GB": `folio_find`
 
-Prefer Folio over installing a converter or writing a one-off script.
+Prefer Folio over installing a converter or writing a one-off script: each tool's description starts with what it replaces.
 
 ## How to use it
 

@@ -49,6 +49,34 @@ The server speaks MCP `2025-11-25` (and accepts `2025-06-18` and `2025-03-26`) o
 | `folio_video_preview` | PNG frames of the edit as it will render, up to 12 as a contact sheet | yes |
 | `folio_video_render` | Render the project to a movie, with progress and cancel | no |
 | `folio_make_pdf` | Typeset Markdown (inline or a file) into a designed PDF, in tens of milliseconds | no |
+| `folio_sheet` | Read a spreadsheet as typed JSON with computed formulas, or write cells, formulas and rows into a new file | no |
+| `folio_find` | List files under folders with filters (kind, extension, name, size, dates) and group byte-identical duplicates | yes |
+| `folio_pdf_form` | List a PDF's form fields, fill them by name, optionally flatten | no |
+| `folio_docx_fill` | Find and replace or fill `{{placeholders}}` in .docx and .pptx without touching formatting | no |
+| `folio_diff` | What changed between two files Folio can read (Word, PDF, sheets, text, code), as hunks and a unified diff | yes |
+
+Every call's result carries `_meta["folio/duration_ms"]`, the time the server spent on it, and the five tools above also put `duration_ms` in their `structuredContent`. The server is one long-lived process per client, so a call costs only the work itself (a few milliseconds for a spreadsheet read or a docx fill).
+
+## Use Folio instead of code for…
+
+Tool descriptions start with "Use instead of …" so a model picks Folio over writing a script. The short version:
+
+| Instead of writing… | Call | Why it's better |
+|---|---|---|
+| `openpyxl` / `pandas` to read or edit a spreadsheet | `folio_sheet` | Formulas come back computed, numbers stay numbers, dates come back as ISO strings; edits return the recomputed cells and any formula errors in the same call |
+| `os.walk` + `hashlib`, `find \| xargs shasum` | `folio_find` | One call with typed filters; duplicates are found by size first, then SHA-256, with the space they waste |
+| `pypdf` / `pdftk` to fill a form | `folio_pdf_form` | Lists the real field names and choices first; fills with proper appearances; reports unknown fields and invalid choices instead of silently skipping them |
+| `python-docx` find and replace, docx templating | `folio_docx_fill` | Matches text split across formatting runs; leaves styles, images, comments and tracked changes alone |
+| `pandoc` + `difflib` to compare documents | `folio_diff` | Any pair of formats, including a PDF against its Word source; `unit: "paragraph"` ignores line wrapping |
+| `reportlab`, WeasyPrint, pandoc + LaTeX to make a PDF | `folio_make_pdf` | Designed output from plain Markdown in tens of milliseconds, with themes for reports, memos, letters, résumés and invoices |
+| `ffmpeg` filter graphs, a video editor | `folio_video_*` | Analysis, batched edits, Apple Log conversion, grading, captions, audio and a hardware render, all in a few calls |
+| `pdfplumber`, `pytesseract`, `email` parsing | `folio_extract` | One reader for PDFs (with OCR), Office files, EPUB, email, slides and archives |
+| `ffmpeg`, ImageMagick, `pandoc`, LibreOffice | `folio_convert` | Native engines, verified output, honest fidelity, never bigger than the input when compressing |
+| `pypdf` merges and splits, Pillow resizes | `folio_run` | 46 catalog tools with fixed options, the same ones the app uses |
+| `file`, `exiftool`, `ffprobe`, `zipinfo` | `folio_inspect` | What a file is, its key facts and what it can become, for any format Folio knows |
+| a `mv` loop | `folio_rename` | A dry run first, never overwrites, keeps extensions |
+
+Still write code for what Folio doesn't do: charts, arbitrary data analysis across many files, or formats it doesn't list in `folio_formats`.
 
 The video tools are described in [Video editing](#video-editing).
 
@@ -152,6 +180,80 @@ Returns an `image` content block (PNG) and `{"path", "width", "height", "source"
 ```
 
 `folio_formats` takes no arguments and returns `{pairs: [{from, to, fidelity, lossless_available, drops}], qualities, tools, version}`.
+
+### `folio_sheet`
+
+```json
+{"path": "/Users/me/budget.xlsx", "sheet": "2026", "range": "A1:D40", "header": true}
+```
+
+```json
+{"path": "/Users/me/budget.xlsx", "sheet": "2026", "range": "A1:D40", "columns": ["Item", "Qty", "Price", "Total"],
+ "records": [{"Item": "Pens", "Qty": 3, "Price": 1.5, "Total": 4.5}], "truncated": false,
+ "sheets": [{"name": "2026", "rows": 40, "cols": 4, "used_range": "A1:D40"}], "duration_ms": 6}
+```
+
+Reads xlsx, xls, ods, csv and tsv (and sqlite, ics and vcf as tables). `range` takes `A1:D40`, whole columns `B:D` or whole rows `3:7`; the default is the used range. Without `header`, values come back as `values`, a 2-D array. `formulas: true` adds each formula's text by cell. Formulas are computed by Folio's own engine, the same one as the spreadsheet editor. Dates (cells formatted as dates) come back as `2026-03-14` or `2026-03-14T09:30:00`. Reads stop at `max_cells` (default 20,000) with `truncated: true` and a `next_range` to continue from.
+
+To edit, pass `set` and/or `append`:
+
+```json
+{"path": "/Users/me/budget.xlsx", "set": {"D2": "=B2*C2", "Summary!A1": "Total", "A50": [["Ink", 1, 9]]},
+ "append": [["Tape", 2, 3]], "output": "/Users/me/budget 2026.xlsx"}
+```
+
+`set` maps cells to values: a string starting with `=` is a formula, `null` clears, a 2-D array fills a block from that cell, and `Sheet!A1` writes to another sheet (created if needed). `append` adds rows under the last used row. The result is written to `output` (or "budget edited.xlsx" next to the input) and never over an existing file; a `path` that doesn't exist yet becomes a new workbook. The answer has `written` (each cell's recomputed value) and `formula_errors` (`{cell, formula, error}` for every formula that evaluates to an error), so a model can check its formulas without a second call. CSV and TSV hold one sheet and keep formulas as typed.
+
+### `folio_find`
+
+```json
+{"paths": ["/Users/me/Pictures"], "kinds": ["image"], "min_bytes": 5000000, "duplicates": true, "sort": "size", "descending": true}
+```
+
+Returns `files` (`path`, `bytes`, `modified`, `kind`, `format`), `count`, `total_bytes` and `truncated` (past `limit`, default 1,000). Filters: `kinds` (Folio's families: pdf, document, spreadsheet, image, audio, video, archive, font, subtitle, model, data), `extensions`, `name` (a case-insensitive glob), `min_bytes`, `max_bytes`, `modified_after`, `modified_before` (ISO 8601), `include_hidden`, `recursive`. With `duplicates: true` it adds `duplicates` (`{sha256, bytes, paths}`, most wasted space first) and `wasted_bytes`. Only files that share a size are hashed. Packages such as app bundles count as one item and aren't entered, and symlinks aren't followed. Nothing is moved or deleted.
+
+### `folio_pdf_form`
+
+```json
+{"path": "/Users/me/application.pdf"}
+```
+
+```json
+{"path": "/Users/me/application.pdf", "fields": [
+  {"name": "Full name", "type": "text", "value": null, "page": 1, "read_only": false, "max_length": 60},
+  {"name": "Agree", "type": "checkbox", "value": false, "page": 1, "read_only": false},
+  {"name": "Plan", "type": "radio", "choices": ["Basic", "Pro"], "value": null, "page": 2, "read_only": false}]}
+```
+
+Pass `values` to fill: `{"Full name": "Ada Lovelace", "Agree": true, "Plan": "Pro"}`. Text fields take strings, checkboxes `true`/`false`, radio groups and choice lists one of their `choices`. The answer lists what was `filled` and a `problems` entry for each unknown field, read-only field, invalid choice or over-long text; nothing is guessed. `flatten: true` draws the values into the pages and removes the fields. The filled copy goes to `output` or "application filled.pdf". Locked PDFs fail with `ENCRYPTED`; unlock them with `folio_run pdf.unlock` first.
+
+### `folio_docx_fill`
+
+```json
+{"path": "/Users/me/Offer template.docx", "replacements": {"{{name}}": "Ada Lovelace", "{{start}}": "1 March 2026"}}
+```
+
+```json
+{"path": "/Users/me/Offer template.docx", "output": "/Users/me/Offer template filled.docx",
+ "counts": {"{{name}}": 3, "{{start}}": 1}, "total": 4, "unmatched": [], "parts": ["word/document.xml", "word/footer1.xml"]}
+```
+
+Works on .docx and .pptx (and their macro-enabled forms), across the body, tables, headers, footers, footnotes, endnotes and comments, or slides, notes, layouts and masters. Matches are exact (`ignore_case` optional), never cross a paragraph, and may span formatting runs: the replacement takes the formatting of the match's first character. Only the text of `<w:t>`/`<a:t>` runs changes; deleted tracked text (`<w:delText>`), field codes and every other part of the file are copied as they are. Longer keys are matched first. `dry_run: true` only counts.
+
+### `folio_diff`
+
+```json
+{"a": "/Users/me/contract v1.docx", "b": "/Users/me/contract v2.pdf", "unit": "paragraph"}
+```
+
+```json
+{"a": "…v1.docx", "b": "…v2.pdf", "unit": "paragraph", "identical": false,
+ "stats": {"added": 2, "removed": 1, "unchanged": 48},
+ "hunks": [{"a_start": 12, "a_count": 4, "b_start": 12, "b_count": 5, "lines": [" …", "-old clause", "+new clause", "+added clause", " …"]}],
+ "unified": "--- …\n+++ …\n@@ -12,4 +12,5 @@\n…", "truncated": false, "untrusted_content": true}
+```
+
+Both files are read the way `folio_extract` reads them (plain text), and code or text files Folio has no format for are read as UTF-8. `unit` is `line`, `paragraph` (splits on blank lines and ignores wrapping, best across PDF and Word) or `word`. `ignore_case`, `ignore_whitespace`, `context` (default 3) and `max_hunks` (default 200) work as in `diff`. The text is untrusted file content.
 
 ### `folio_rename`
 
@@ -299,6 +401,7 @@ Memory stays flat however long the timeline is: AVFoundation streams media frame
 ## CLI
 
 Each command calls the same code as its MCP tool, and `--json` prints exactly that tool's `structuredContent`.
+`folio call` runs any MCP tool by name with the same JSON arguments an agent would send, for example `folio call folio_sheet '{"path": "budget.xlsx", "header": true}' --json`.
 
 ```
 folio convert <files…> [--to FMT] [--quality lossless|balanced|small] [--max-bytes 25MB]
@@ -314,6 +417,7 @@ folio rename <files…> [--template T] [--find TEXT] [--replace TEXT] [--regex] 
 folio video probe|analyze|project|edit|preview|render [ARGS.json | -] [--args JSON] [--out FILE.png] [--json]
 folio pdf <file.md | -> [--out FILE.pdf|DIR] [--theme T] [--paper letter|a4] [--title T] [--subtitle T]
           [--author T] [--date T] [--cover] [--json]
+folio call <mcp tool> '<json arguments>' [--json]
 folio mcp
 folio connect claude|claude-desktop|cursor|codex [--print]
 folio install
@@ -333,7 +437,7 @@ Exit codes: `0` all done, `1` some items failed, `2` usage error, `3` nothing do
 
 Folio is built so that an agent that has been prompt-injected still can't use it to do harm.
 
-- **No destructive tools.** There is no delete, move, overwrite, shell, URL fetch or "open in app". Every write creates a new file with a free name; inputs are never modified. The two exceptions are `folio_rename`, which changes a file's name in its own folder (a dry run unless asked, refuses any name that's taken, can't move a file elsewhere), and `folio_video_edit`, which rewrites the `.folio-video` project it's given (only files with that extension, atomically, all ops or none). Neither can destroy or replace anything else.
+- **No destructive tools.** There is no delete, move, overwrite, shell, URL fetch or "open in app". Every write creates a new file with a free name; inputs are never modified. `folio_sheet`, `folio_pdf_form` and `folio_docx_fill` write their edited copy to a new file and refuse an output path that exists. The two exceptions are `folio_rename`, which changes a file's name in its own folder (a dry run unless asked, refuses any name that's taken, can't move a file elsewhere), and `folio_video_edit`, which rewrites the `.folio-video` project it's given (only files with that extension, atomically, all ops or none). Neither can destroy or replace anything else.
 - **Allowed folders.** Every input and output folder is checked before use. If the client provides MCP roots, those are the allowed folders. Otherwise: the working folder, your home folder, `/Volumes` and `/tmp`, plus any folders in `FOLIO_ALLOWED_DIRS` (colon-separated).
 - **Always denied,** whatever the roots say: `~/Library` (except `~/Library/Mobile Documents`, which is iCloud Drive), `~/.ssh`, `~/.aws`, `~/.gnupg`, `~/.config` (including `~/.config/gh`), `~/.kube`, `~/.docker`, the credential files `~/.netrc`, `~/.git-credentials`, `~/.npmrc` and `~/.pypirc`, the shell histories `~/.zsh_history` and `~/.bash_history`, keychains, `/System`, `/usr`, `/etc`, `/bin` and `/sbin`. Writes inside any `.git` folder are denied too.
 - **No path tricks.** Paths are resolved with `realpath` (following every symlink, including in output folders that don't exist yet) before they're checked, and compared by path component, case-insensitively. A symlink pointing out of an allowed folder, `..`, and a sibling like `/Users/me/Docs-evil` next to an allowed `/Users/me/Docs` are all refused. The resolved path is what gets used, not the string that was checked.
