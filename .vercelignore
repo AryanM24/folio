@@ -1,0 +1,4 @@
+# Deploy only the website: everything except site/ and vercel.json.
+/*
+!/site
+!/vercel.json
