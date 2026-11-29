@@ -188,10 +188,13 @@ public nonisolated enum TeXCompiler {
         // A project in home itself, Desktop, Documents or Downloads mustn't open up the whole
         // folder: then only the project's own files are readable.
         let folder = real(project)
+        // The file list comes partly from the document (\\input paths), so it's untrusted: keep only
+        // files whose real path (symlinks resolved) is inside the real project folder.
+        let inside = Set(projectFiles.map(real)).filter { $0.hasPrefix(folder + "/") && !$0.contains("/../") }.sorted()
         let broad = [home, "/"] + ["Desktop", "Documents", "Downloads", "Library"].map { home + "/" + $0 }
         let projectRule =
             broad.contains(folder) || home.hasPrefix(folder + "/")
-            ? (["(literal \(quoted(folder)))"] + projectFiles.map { "(literal \(quoted(real($0))))" }).joined(separator: " ")
+            ? (["(literal \(quoted(folder)))"] + inside.map { "(literal \(quoted($0)))" }).joined(separator: " ")
             : "(subpath \(quoted(folder)))"
         let engineRule = ["(literal \(quoted(engine.standardizedFileURL.path)))", "(literal \(quoted(real(engine))))"].joined(
             separator: " ")

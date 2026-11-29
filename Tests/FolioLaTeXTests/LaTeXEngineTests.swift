@@ -456,5 +456,11 @@ struct CompileSandboxTests {
             projectFiles: [documents.appending(path: "paper.tex")])
         #expect(!broad.contains("(subpath \"\(home)/Documents\")"))
         #expect(broad.contains("(literal \"\(home)/Documents/paper.tex\")"))
+        // Paths from \\input that leave the folder never become allow rules.
+        let escaping = TeXCompiler.sandboxProfile(
+            project: documents, output: URL(filePath: "/tmp/out"), engine: URL(filePath: "/opt/homebrew/bin/tectonic"),
+            projectFiles: [documents.appending(path: "../.ssh/id_ed25519"), URL(filePath: home + "/Pictures/x.png")])
+        #expect(!escaping.contains(".ssh"))
+        #expect(!escaping.contains("Pictures"))
     }
 }
