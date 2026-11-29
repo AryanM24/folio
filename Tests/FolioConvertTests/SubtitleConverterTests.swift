@@ -81,6 +81,33 @@ struct SubtitleConverterTests {
         #expect(none.error?.code == .unsupportedInput)
     }
 
+    @Test("Adding subtitles keeps the movie's own subtitle and chapter tracks")
+    func addKeepsTracks() async throws {
+        let dir = try Fixture.folder()
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let mov = dir.appending(path: "clip.mov"), srt = dir.appending(path: "cues.srt")
+        let first = dir.appending(path: "first.mov"), second = dir.appending(path: "second.mov")
+        try await Fixture.clip(mov, seconds: 2)
+        try Self.srt.write(to: srt, atomically: true, encoding: .utf8)
+        let span = { (a: Double, b: Double) in
+            CMTimeRange(start: CMTime(seconds: a, preferredTimescale: 600), end: CMTime(seconds: b, preferredTimescale: 600))
+        }
+        try await CompositionEncoder.addText(
+            to: mov, subtitles: [TimedText(text: "Bonjour", range: span(0, 2))],
+            chapters: [TimedText(text: "Opening", range: span(0, 1)), TimedText(text: "Ending", range: span(1, 2))],
+            language: "fr-FR", output: first, fileType: .mov)
+        try await SubtitleConverter.add(srt, to: first, output: second)
+
+        let asset = AVURLAsset(url: second)
+        let subtitles = try await asset.loadTracks(withMediaType: .subtitle)
+        #expect(subtitles.count == 2)
+        var languages: Set<String?> = []
+        for track in subtitles { languages.insert(try await track.load(.languageCode)) }
+        #expect(languages == ["fra", "eng"])
+        let chapters = try await asset.loadChapterMetadataGroups(bestMatchingPreferredLanguages: ["fr"])
+        #expect(chapters.count == 2, "chapters survive: \(chapters.count)")
+    }
+
     @Test("The subtitles.add tool pairs one subtitles file with each movie, next to the movie")
     func addTool() async throws {
         let dir = try Fixture.folder()

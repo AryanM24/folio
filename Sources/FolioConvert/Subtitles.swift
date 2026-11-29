@@ -327,7 +327,7 @@ public nonisolated enum SubtitleConverter: FamilyConverter {
     }
 
     /// Copies `movie` without re-encoding and adds `subtitles` (srt, vtt or ass) as a soft
-    /// tx3g track that players list in their subtitle menu. Existing text tracks aren't kept.
+    /// tx3g track that players list in their subtitle menu. The movie's own subtitles and chapters stay.
     public static func add(
         _ subtitles: URL, to movie: URL, language: String = "en-US", output: URL, fileType: AVFileType = .mov
     ) async throws {

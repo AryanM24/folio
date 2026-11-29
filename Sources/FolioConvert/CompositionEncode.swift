@@ -337,7 +337,8 @@ public nonisolated struct TimedText: Sendable, Equatable {
 }
 
 extension CompositionEncoder {
-    /// Copies every video and audio track of `movie` sample for sample and adds `subtitles` as a
+    /// Copies every video, audio, subtitle and text track of `movie` sample for sample (its chapter
+    /// track only when `chapters` is empty) and adds `subtitles` as a
     /// tx3g subtitle track (tagged `language`, BCP-47) and `chapters` as a disabled tx3g text
     /// track tied to the first track by a `chapterList` association. A timed-metadata chapter
     /// track writes fine but AVFoundation never reads it back (research §3.5).
@@ -365,21 +366,44 @@ extension CompositionEncoder {
         try? FileManager.default.removeItem(at: output)
         let writer = try AVAssetWriter(outputURL: output, fileType: fileType)
         var copies: [UncheckedSendable<(AVAssetReaderOutput, AVAssetWriterInput)>] = []
-        for type in [AVMediaType.video, .audio] {
+        var copied: [CMPersistentTrackID: AVAssetWriterInput] = [:]
+        var chapterLists: [(AVAssetWriterInput, [AVAssetTrack])] = []
+        // The movie's own subtitle and text tracks come along; new chapters replace its old ones.
+        for type in [AVMediaType.video, .audio, .subtitle, .text] {
             for track in try await asset.loadTracks(withMediaType: type) {
-                let (formats, transform) = try await track.load(.formatDescriptions, .preferredTransform)
+                let (formats, transform, enabled) = try await track.load(.formatDescriptions, .preferredTransform, .isEnabled)
+                let id = track.trackID
+                let isText = type == .subtitle || type == .text
+                if type == .text, !chapters.isEmpty, !enabled { continue }
                 let out = AVAssetReaderTrackOutput(track: track, outputSettings: nil)
                 out.alwaysCopiesSampleData = false
                 let input = AVAssetWriterInput(mediaType: type, outputSettings: nil, sourceFormatHint: formats.first)
                 if type == .video { input.transform = transform }
                 input.expectsMediaDataInRealTime = false
-                guard reader.canAdd(out), writer.canAdd(input) else { throw ConvertError(.internal, "Couldn't copy the movie's tracks.") }
+                if isText {
+                    input.marksOutputTrackAsEnabled = enabled
+                    let (language, tag) = try await track.load(.languageCode, .extendedLanguageTag)
+                    input.languageCode = language
+                    input.extendedLanguageTag = tag
+                }
+                guard reader.canAdd(out), writer.canAdd(input) else {
+                    if isText { continue }  // a container that can't hold this text track: the picture and sound matter more
+                    throw ConvertError(.internal, "Couldn't copy the movie's tracks.")
+                }
                 reader.add(out)
                 writer.add(input)
                 copies.append(UncheckedSendable((out, input)))
+                copied[id] = input
+                if !isText { chapterLists.append((input, try await track.loadAssociatedTracks(ofType: .chapterList))) }
             }
         }
         guard let anchor = copies.first?.value.1 else { throw ConvertError(.unsupportedInput, "The movie has no picture or sound.") }
+        for (input, lists) in chapterLists {
+            for list in lists {
+                guard let target = copied[list.trackID] else { continue }
+                input.addTrackAssociation(withTrackOf: target, type: AVAssetTrack.AssociationType.chapterList.rawValue)
+            }
+        }
 
         let iso639 = Locale.Language(identifier: language).languageCode?.identifier(.alpha3) ?? "und"
         var texts: [UncheckedSendable<(AVAssetWriterInput, [CMSampleBuffer])>] = []
