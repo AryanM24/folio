@@ -59,6 +59,31 @@ nonisolated enum PDFOperations {
         return pages
     }
 
+    /// True when a page has no text and renders as (nearly) plain white, like the back of a
+    /// scanned sheet. Drawn at thumbnail size, so it's quick even for long documents.
+    static func isBlank(_ page: PDFPage) -> Bool {
+        guard (page.string ?? "").trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
+            !page.annotations.contains(where: { $0.type != "Link" })
+        else { return false }
+        let bounds = page.bounds(for: .mediaBox)
+        guard bounds.width > 0, bounds.height > 0 else { return true }
+        let width = 64, height = max(1, Int(64 * bounds.height / bounds.width))
+        guard
+            let context = CGContext(
+                data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: width,
+                space: CGColorSpaceCreateDeviceGray(), bitmapInfo: CGImageAlphaInfo.none.rawValue)
+        else { return false }
+        context.setFillColor(gray: 1, alpha: 1)
+        context.fill(CGRect(x: 0, y: 0, width: width, height: height))
+        context.scaleBy(x: CGFloat(width) / bounds.width, y: CGFloat(height) / bounds.height)
+        page.draw(with: .mediaBox, to: context)
+        guard let data = context.data else { return false }
+        let pixels = UnsafeBufferPointer(start: data.assumingMemoryBound(to: UInt8.self), count: width * height)
+        // Scanner noise and paper tone: blank if fewer than 0.5% of pixels are darker than light grey.
+        let dark = pixels.reduce(0) { $0 + ($1 < 200 ? 1 : 0) }
+        return Double(dark) < Double(pixels.count) * 0.005
+    }
+
     /// A new document made of copies of `indices` (in order), with annotations.
     static func extract(_ indices: [Int], from document: PDFDocument) -> PDFDocument {
         let result = PDFDocument()

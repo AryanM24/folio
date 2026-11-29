@@ -2,7 +2,7 @@ import FolioAgent
 import FolioKit
 import SwiftUI
 
-/// Settings > Agents: register Folio's MCP server with agent apps and install the `folio`
+/// Settings › Agents: register Folio's MCP server with agent apps and install the `folio`
 /// command. Every change to another app's config is shown first and needs a click.
 struct AgentsSettings: View {
     @State private var connected: Set<Connect.Client> = []
@@ -13,16 +13,6 @@ struct AgentsSettings: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
-            VStack(alignment: .leading, spacing: 4) {
-                Text("Use Folio from AI agents")
-                    .font(.system(size: 13, weight: .semibold))
-                Text(
-                    "Agents like Claude Code can convert, compress and read files on this Mac through Folio. Files stay on your Mac, and Folio only ever writes new files."
-                )
-                .foregroundStyle(Hero.muted)
-                .fixedSize(horizontal: false, vertical: true)
-            }
-
             VStack(spacing: 0) {
                 ForEach(Connect.targets) { client in
                     row(client)

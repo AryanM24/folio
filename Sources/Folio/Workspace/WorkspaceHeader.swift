@@ -7,7 +7,7 @@ import SwiftUI
 struct WorkspaceHeader: View {
     @Bindable var model: WorkspaceModel
 
-    private var showsFileControls: Bool { model.destination != .tools && model.destination != .automations }
+    private var showsFileControls: Bool { model.destination != .tools && !model.destination.isSettings }
 
     var body: some View {
         HStack(spacing: 8) {
@@ -25,17 +25,14 @@ struct WorkspaceHeader: View {
                 .padding(.leading, 4)
             Spacer(minLength: 12)
 
+            SearchButton(model: model)
+                .frame(width: 240)
             if showsFileControls {
-                SearchField(model: model)
-                    .frame(width: 240)
                 SortMenu(model: model)
                 if model.destination != .home {
                     ViewModeSwitch(selection: $model.viewMode)
                 }
             }
-            Button("Command Palette", systemImage: "command") { model.showsPalette = true }
-                .buttonStyle(.hero(.ghost, size: .sm, iconOnly: true))
-                .help("Command palette ⌘K")
         }
         .padding(.leading, 16)
         .padding(.trailing, 20)
@@ -78,48 +75,50 @@ struct WorkspaceHeader: View {
     }
 }
 
-/// A Hero input with a search glyph, a clear button and a ⌘F hint. Filters the
-/// current view as you type.
-private struct SearchField: View {
+/// Looks like a search field and opens the ⌘K menu, which searches everything: files on
+/// this Mac, actions, tools and settings. A filter chosen there ("Filter this folder")
+/// shows here with a way to clear it.
+private struct SearchButton: View {
     @Bindable var model: WorkspaceModel
-    @FocusState private var focused: Bool
+    @State private var hovering = false
 
     var body: some View {
         HStack(spacing: 6) {
-            Image(systemName: "magnifyingglass")
+            Image(systemName: model.query.isEmpty ? "magnifyingglass" : "line.3.horizontal.decrease")
                 .font(.system(size: 13))
                 .foregroundStyle(Hero.muted)
-            TextField("Search", text: $model.query)
-                .textFieldStyle(.plain)
+            Text(model.query.isEmpty ? "Search everything" : "“\(model.query)”")
                 .font(.system(size: 13))
-                .focused($focused)
-                .onExitCommand {
-                    model.query = ""
-                    focused = false
-                }
-                .accessibilityLabel("Search \(model.title)")
+                .foregroundStyle(model.query.isEmpty ? Hero.muted : Hero.foreground)
+                .lineLimit(1)
+            Spacer(minLength: 4)
             if !model.query.isEmpty {
-                Button("Clear search", systemImage: "xmark.circle.fill") { model.query = "" }
+                Button("Clear filter", systemImage: "xmark.circle.fill") { model.query = "" }
                     .labelStyle(.iconOnly)
                     .buttonStyle(.plain)
                     .foregroundStyle(Hero.muted)
-            } else if !focused {
-                Text("⌘F")
+            } else {
+                Text("⌘K")
                     .font(.system(size: 11, weight: .medium))
                     .foregroundStyle(Hero.muted)
             }
         }
         .padding(.horizontal, 12)
         .frame(height: 32)
-        .background(Hero.field, in: .rect(cornerRadius: Hero.Radius.xl))
+        .background(hovering ? Hero.default : Hero.field, in: .rect(cornerRadius: Hero.Radius.xl))
         .overlay {
-            RoundedRectangle(cornerRadius: Hero.Radius.xl)
-                .strokeBorder(focused ? Hero.accent : Hero.border.opacity(0.6), lineWidth: focused ? 2 : 0.5)
+            RoundedRectangle(cornerRadius: Hero.Radius.xl).strokeBorder(Hero.border.opacity(0.6), lineWidth: 0.5)
         }
         .heroSurfaceShadow()
-        .animation(Hero.animation, value: focused)
-        .onChange(of: focused) { model.isSearchFocused = focused }
-        .onChange(of: model.searchFocusRequest) { focused = true }
+        .contentShape(.rect)
+        .onTapGesture { model.showsPalette = true }
+        .onHover { hovering = $0 }
+        .animation(Hero.animation, value: hovering)
+        .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(.isButton)
+        .accessibilityLabel(model.query.isEmpty ? "Search everything" : "Filtered by \(model.query)")
+        .accessibilityHint("Opens the command menu")
+        .help("Search files, actions, tools and settings ⌘K")
     }
 }
 

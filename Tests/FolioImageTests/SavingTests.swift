@@ -139,7 +139,8 @@ import UniformTypeIdentifiers
     @Test func toolIDsAreNamespaced() {
         #expect(
             ImageTools.all.map(\.id) == [
-                "image.convert", "image.resize", "image.removeBackground", "image.stripMetadata", "image.export", "image.applyPreset",
+                "image.convert", "image.resize", "image.rotate", "image.removeBackground", "image.stripMetadata", "image.makeIcon",
+                "image.export", "image.applyPreset",
             ])
     }
 

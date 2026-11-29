@@ -42,6 +42,20 @@ struct WorkflowSnapshotTests {
         automation.remove(rule.id)
     }
 
+    @Test func settingsAndCommandMenu() async throws {
+        let model = WorkspaceModel.shared
+        for pane in [SettingsPane.general, .automations, .about] {
+            model.openSettings(pane)
+            let window = HStack(spacing: 0) {
+                WorkspaceSidebar(model: model).frame(width: 240)
+                SettingsPage(pane: pane)
+            }
+            try await write(window.frame(width: 1000, height: 640), "settings-\(pane.rawValue)")
+        }
+        model.closeSettings()
+        try await write(CommandPalette(model: model).frame(width: 900, height: 640), "command-menu")
+    }
+
     private func write<V: View>(_ view: V, _ name: String) async throws {
         let root = view.background(Hero.background).environment(\.colorScheme, dark ? .dark : .light)
         let host = NSHostingView(rootView: root)

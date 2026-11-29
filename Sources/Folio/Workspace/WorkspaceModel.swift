@@ -5,8 +5,13 @@ import SwiftUI
 
 /// Where the workspace is pointed: a sidebar destination or a folder inside one.
 enum Destination: Hashable {
-    case home, recent, favorites, tools, automations
+    case home, recent, favorites, tools
     case folder(URL)
+    case settings(SettingsPane)
+
+    var isSettings: Bool {
+        if case .settings = self { true } else { false }
+    }
 }
 
 /// Grid of cards or a sortable table; remembered across launches.
@@ -74,14 +79,10 @@ final class WorkspaceModel {
     var renaming: URL?
     /// The files in the batch rename sheet, while it's open.
     var renameBatch: RenameBatch?
-    /// Set by the search field; menu shortcuts that would eat typing check it.
-    var isSearchFocused = false
     var showsPalette = false
     var toast: Toast?
-    /// Asked of the view to focus the search field (⌘F).
-    var searchFocusRequest = 0
 
-    var isEditingText: Bool { isSearchFocused || renaming != nil || showsPalette || renameBatch != nil }
+    var isEditingText: Bool { renaming != nil || showsPalette || renameBatch != nil }
 
     // MARK: Environment hooks set by the window
 
@@ -109,15 +110,34 @@ final class WorkspaceModel {
         case .home, .recent: recent
         case .favorites: favorites
         case .folder: folderItems
-        case .tools, .automations: []
+        case .tools, .settings: []
         }
     }
 
     /// What the current view shows: searched, filtered and sorted.
+    ///
+    /// Views read this on every redraw (selecting a file redraws the grid), so the result is
+    /// kept until an input changes. The check is cheap: an unchanged list compares as one
+    /// pointer, because arrays that share storage are equal without looking at elements.
     var visibleItems: [FileItem] {
-        let items = FileQuery.apply(sourceItems, query: query, filter: filter, sort: sort, ascending: ascending)
-        return destination == .home ? Array(items.prefix(12)) : items
+        let key = VisibleKey(items: sourceItems, destination: destination, query: query, filter: filter, sort: sort, ascending: ascending)
+        if let cached = visibleCache, cached.key == key { return cached.items }
+        let items = FileQuery.apply(key.items, query: query, filter: filter, sort: sort, ascending: ascending)
+        let shown = destination == .home ? Array(items.prefix(12)) : items
+        visibleCache = (key, shown)
+        return shown
     }
+
+    private struct VisibleKey: Equatable {
+        let items: [FileItem]
+        let destination: Destination
+        let query: String
+        let filter: KindFilter
+        let sort: FileSort
+        let ascending: Bool
+    }
+
+    @ObservationIgnored private var visibleCache: (key: VisibleKey, items: [FileItem])?
 
     var selectedItems: [FileItem] {
         let all = recent + favorites + folderItems
@@ -141,7 +161,7 @@ final class WorkspaceModel {
         case .recent: "Recent"
         case .favorites: "Favorites"
         case .tools: "Tools"
-        case .automations: "Automations"
+        case .settings(let pane): pane.title
         case .folder(let url): url == libraryURL ? "Library" : FileManager.default.displayName(atPath: url.path(percentEncoded: false))
         }
     }
@@ -328,6 +348,24 @@ final class WorkspaceModel {
         guard let next = forwardStack.popLast() else { return }
         backStack.append(destination)
         show(next)
+    }
+
+    /// Where Settings › Back to app returns.
+    @ObservationIgnored private var appDestination = Destination.home
+
+    /// Settings live in the workspace: the sidebar turns into the list of panes. Moving
+    /// between panes doesn't add to Back and Forward.
+    func openSettings(_ pane: SettingsPane = .general) {
+        if destination.isSettings {
+            show(.settings(pane))
+        } else {
+            appDestination = destination
+            go(.settings(pane))
+        }
+    }
+
+    func closeSettings() {
+        go(appDestination.isSettings ? .home : appDestination)
     }
 
     func goToLibrary() {

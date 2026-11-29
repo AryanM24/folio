@@ -56,6 +56,20 @@ public enum PDFTools {
             return try inputs.map { try PDFToolJobs.transform($0, suffix: "rotated") { PDFOperations.rotateAll($0, by: degrees) } }
         },
         FolioTool(
+            id: "pdf.extractPages", title: "Extract Pages", subtitle: "Save chosen pages, like 1-3, 7, as a new PDF",
+            symbol: "doc.badge.ellipsis", inputTypes: [.pdf],
+            options: [.text(id: "pages", label: "Pages (for example 1-3, 7)", defaultValue: "1")]
+        ) { inputs, options in
+            let ranges = options["pages"] ?? "1"
+            return try await Background.run { try inputs.map { try PDFToolJobs.extractPages($0, ranges: ranges) } }
+        },
+        FolioTool(
+            id: "pdf.removeBlankPages", title: "Remove Blank Pages", subtitle: "Drop empty pages, like the backs of scanned sheets",
+            symbol: "doc.badge.minus", inputTypes: [.pdf]
+        ) { inputs, _ in
+            try await Background.run { try PDFToolJobs.removeBlankPages(inputs) }
+        },
+        FolioTool(
             id: "pdf.compress", title: "Compress PDF", subtitle: "Smaller file, images recompressed",
             symbol: "arrow.down.right.and.arrow.up.left", inputTypes: [.pdf]
         ) { inputs, _ in
@@ -211,6 +225,41 @@ nonisolated enum PDFToolJobs {
         return try PDFOperations.split(try PDFOperations.load(input)).enumerated().map { index, page in
             try write(page, nextTo: input, name: "\(base) page \(index + 1)")
         }
+    }
+
+    /// The pages `ranges` names ("1-3, 7"), in that order, as a new PDF.
+    static func extractPages(_ input: URL, ranges: String) throws -> URL {
+        let document = try PDFOperations.load(input)
+        guard let indices = PageRanges.parse(ranges, pageCount: document.pageCount) else {
+            throw FolioError(
+                "“\(ranges)” isn’t a list of pages in “\(input.lastPathComponent)”, which has \(document.pageCount). Try 1-3, 7.")
+        }
+        let label = ranges.replacingOccurrences(of: " ", with: "")
+        return try write(
+            PDFOperations.extract(indices, from: document), nextTo: input,
+            name: "\(input.deletingPathExtension().lastPathComponent) pages \(label)")
+    }
+
+    /// Copies without blank pages. Files with none are skipped; if no file has any, says so.
+    static func removeBlankPages(_ inputs: [URL]) throws -> [URL] {
+        var outputs: [URL] = []
+        for input in inputs {
+            let document = try PDFOperations.load(input)
+            let keep = (0..<document.pageCount).filter { index in
+                document.page(at: index).map { !PDFOperations.isBlank($0) } ?? false
+            }
+            guard keep.count < document.pageCount else { continue }
+            guard !keep.isEmpty else { throw FolioError("Every page of “\(input.lastPathComponent)” is blank.") }
+            outputs.append(
+                try write(
+                    PDFOperations.extract(keep, from: document), nextTo: input,
+                    name: "\(input.deletingPathExtension().lastPathComponent) no blank pages"))
+        }
+        guard !outputs.isEmpty else {
+            throw FolioError(
+                inputs.count == 1 ? "“\(inputs[0].lastPathComponent)” has no blank pages." : "None of these PDFs have blank pages.")
+        }
+        return outputs
     }
 
     static func compress(_ input: URL) throws -> URL {

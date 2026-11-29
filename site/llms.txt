@@ -1,0 +1,33 @@
+# Folio
+
+> Folio is a free, open-source (MIT) native macOS app that opens, edits and converts PDFs, documents, spreadsheets, images, video, audio, archives, code and fonts, entirely on your Mac. Version 0.2.2; needs macOS 15 or later on Apple silicon.
+
+Folio is built in Swift and SwiftUI on Apple's own frameworks (PDFKit, the Cocoa text system, Core Image, AVFoundation, Vision). It has no account, analytics or telemetry; the only network request is a once-a-day update check with GitHub, which can be turned off. It also ships a `folio` command-line tool and a local MCP server so coding agents can convert, compress, preview and read files.
+
+## Site
+
+- [Home](https://folio-kappa-lac.vercel.app/): what Folio does, with a FAQ
+- [Privacy](https://folio-kappa-lac.vercel.app/privacy/): what the app, the `folio` command and the website do with your data
+- [Terms](https://folio-kappa-lac.vercel.app/terms/): terms of use
+- [Full description](https://folio-kappa-lac.vercel.app/llms-full.txt): features, formats and requirements in plain text
+
+## Download
+
+- [Latest release](https://github.com/AryanM24/folio/releases/latest): Folio.dmg for macOS 15+ on Apple silicon
+- [All releases](https://github.com/AryanM24/folio/releases)
+
+## Docs
+
+- [README](https://github.com/AryanM24/folio/blob/main/README.md): overview, install, build from source
+- [Changelog](https://github.com/AryanM24/folio/blob/main/CHANGELOG.md): what changed in each version
+- [Formats](https://github.com/AryanM24/folio/blob/main/docs/FORMATS.md): every conversion pair and which can be lossless
+- [Formats as JSON](https://folio-kappa-lac.vercel.app/formats.json): the same list, machine-readable
+- [For agents](https://github.com/AryanM24/folio/blob/main/docs/AGENTS.md): the `folio` CLI, MCP tools and security model
+- [Security policy](https://github.com/AryanM24/folio/blob/main/SECURITY.md): what Folio does with files, and how to report a vulnerability
+
+## Optional
+
+- [Source code](https://github.com/AryanM24/folio)
+- [Architecture](https://github.com/AryanM24/folio/blob/main/docs/ARCHITECTURE.md)
+- [Contributing](https://github.com/AryanM24/folio/blob/main/CONTRIBUTING.md)
+- [License (MIT)](https://github.com/AryanM24/folio/blob/main/LICENSE)

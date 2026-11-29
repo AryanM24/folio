@@ -69,7 +69,7 @@ struct CodeToolTests {
     }
 
     @Test func toolIDsFollowTheConvention() {
-        #expect(CodeTools.all.count == 6)
+        #expect(CodeTools.all.count == 8)
         #expect(CodeTools.all.allSatisfy { $0.id.hasPrefix("code.") })
         #expect(Set(CodeTools.all.map(\.id)).count == CodeTools.all.count)
     }

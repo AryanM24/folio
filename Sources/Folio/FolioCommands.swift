@@ -3,7 +3,17 @@ import SwiftUI
 
 /// App-wide menu additions. Editor-specific menus live in each editor module.
 struct FolioCommands: Commands {
+    @Environment(\.openWindow) private var openWindow
+
     var body: some Commands {
+        // Settings open in the workspace's sidebar, not a window of their own.
+        CommandGroup(replacing: .appSettings) {
+            Button("Settings…") {
+                openWindow(id: WorkspaceWindow.id)
+                WorkspaceModel.shared.openSettings()
+            }
+            .keyboardShortcut(",")
+        }
         CommandGroup(after: .appInfo) {
             if case .ready(let version) = Updater.shared.state {
                 Button("Restart to Update to \(version)") { Updater.shared.restart() }

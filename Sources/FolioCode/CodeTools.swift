@@ -6,7 +6,7 @@ import UniformTypeIdentifiers
 /// Finder Quick Actions. Each writes new files next to its inputs and never changes them.
 public enum CodeTools {
     public nonisolated static let all: [FolioTool] = [
-        markdownToPDF, markdownToHTML, markdownToWord, formatJSON, convertLineEndings, convertToUTF8,
+        markdownToPDF, markdownToHTML, markdownToWord, formatJSON, minifyJSON, convertLineEndings, convertToUTF8, checksum,
     ]
 
     private nonisolated static let markdownTypes: [UTType] = [.markdown]
@@ -50,6 +50,37 @@ public enum CodeTools {
             }
             return try write(TextCodec.encode(formatted, as: format), nextTo: url, suffix: "formatted")
         }
+    }
+
+    nonisolated static let minifyJSON = FolioTool(
+        id: "code.minifyJSON", title: "Minify JSON", subtitle: "Strip whitespace for the smallest valid JSON",
+        symbol: "arrow.down.right.and.arrow.up.left", inputTypes: [.json]
+    ) { inputs, _ in
+        try inputs.map { url in
+            let (text, format) = try read(url)
+            let minified: String
+            do throws(JSONTools.Issue) { minified = try JSONTools.minify(text) } catch {
+                throw FolioError("“\(url.lastPathComponent)” isn’t valid JSON. \(error.description).")
+            }
+            return try write(TextCodec.encode(minified, as: format), nextTo: url, suffix: "minified")
+        }
+    }
+
+    nonisolated static let checksum = FolioTool(
+        id: "code.checksum", title: "Checksum (SHA-256)", subtitle: "Fingerprint files to check a download or a copy",
+        symbol: "number.square", inputTypes: [.data]
+    ) { inputs, _ in
+        // Hashing big files blocks, so it runs off the cooperative pool's threads.
+        try await Task.detached(priority: .userInitiated) {
+            let lines = try inputs.map { "\(try Checksum.sha256(of: $0))  \($0.lastPathComponent)" }
+            let text = lines.joined(separator: "\n") + "\n"
+            let target =
+                inputs.count == 1
+                ? FolioTool.outputURL(nextTo: inputs[0], name: inputs[0].lastPathComponent, ext: "sha256")
+                : FolioTool.outputURL(nextTo: inputs[0], name: "SHA256SUMS", ext: "txt")
+            try Data(text.utf8).write(to: target, options: .atomic)
+            return [target]
+        }.value
     }
 
     nonisolated static let convertLineEndings = FolioTool(

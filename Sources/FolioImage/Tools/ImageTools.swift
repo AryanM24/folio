@@ -7,7 +7,9 @@ import UniformTypeIdentifiers
 /// File tools owned by this module. Surfaced in the workspace's Tools view, File > Tools and
 /// Finder Quick Actions. See `FolioTool`. Each runs ``ImageToolOps`` per file.
 public enum ImageTools {
-    public nonisolated static let all: [FolioTool] = [convert, resize, removeBackground, stripMetadata, export, applyPreset]
+    public nonisolated static let all: [FolioTool] = [
+        convert, resize, rotate, removeBackground, stripMetadata, makeIcon, export, applyPreset,
+    ]
 
     private nonisolated static let inputs = FileKind.image.readableTypes
 
@@ -49,6 +51,29 @@ public enum ImageTools {
             let (out, type) = try ImageToolOps.resize(data, maxEdge: maxEdge, quality: quality)
             return (out, "\(url.deletingPathExtension().lastPathComponent) (\(maxEdge) px)", type)
         }
+    }
+
+    nonisolated static let rotate = FolioTool(
+        id: "image.rotate", title: "Rotate or Flip Images", subtitle: "Turn or mirror copies, keeping their format",
+        symbol: "rotate.right", inputTypes: inputs,
+        options: [
+            .init(
+                id: "change", label: "Change",
+                choices: ImageToolOps.Reorient.allCases.map { ($0.rawValue, $0.title) }, defaultValue: ImageToolOps.Reorient.right.rawValue)
+        ]
+    ) { urls, options in
+        let change = ImageToolOps.Reorient(rawValue: options["change"] ?? "") ?? .right
+        return try await each(urls) { url, data in
+            let (out, type) = try ImageToolOps.reorient(data, change)
+            return (out, "\(url.deletingPathExtension().lastPathComponent) (\(change.suffix))", type)
+        }
+    }
+
+    nonisolated static let makeIcon = FolioTool(
+        id: "image.makeIcon", title: "Make App Icon", subtitle: "A macOS .icns icon in every size, from any picture",
+        symbol: "app.dashed", inputTypes: inputs
+    ) { urls, _ in
+        try await each(urls) { url, data in (try ImageToolOps.icns(data), url.deletingPathExtension().lastPathComponent, .icns) }
     }
 
     nonisolated static let removeBackground = FolioTool(
@@ -170,6 +195,84 @@ nonisolated enum ImageToolOps {
         }
         let out = try ImageCodec.encode(image, as: type, quality: quality, properties: ImageCodec.propertiesForSaving(props, strip: false))
         return (out, type)
+    }
+
+    enum Reorient: String, CaseIterable, Sendable {
+        case right = "90", left = "-90", upsideDown = "180", flipHorizontal = "flipH", flipVertical = "flipV"
+        var title: String {
+            switch self {
+            case .right: "Rotate 90° right"
+            case .left: "Rotate 90° left"
+            case .upsideDown: "Rotate 180°"
+            case .flipHorizontal: "Flip horizontally"
+            case .flipVertical: "Flip vertically"
+            }
+        }
+        var suffix: String {
+            switch self {
+            case .right: "rotated right"
+            case .left: "rotated left"
+            case .upsideDown: "rotated 180°"
+            case .flipHorizontal: "flipped"
+            case .flipVertical: "flipped vertically"
+            }
+        }
+    }
+
+    /// Turned or mirrored, in the same format when macOS can write it (otherwise PNG).
+    static func reorient(_ data: Data, _ change: Reorient) throws -> (Data, UTType) {
+        let source = try SourceImage(data: data)
+        var recipe = EditRecipe()
+        switch change {
+        case .right: recipe.quarterTurns = 1
+        case .left: recipe.quarterTurns = 3
+        case .upsideDown: recipe.quarterTurns = 2
+        case .flipHorizontal: recipe.flipHorizontal = true
+        case .flipVertical: recipe.flipVertical = true
+        }
+        let detected = ImageCodec.detectedType(of: data, hint: nil) ?? .png
+        let type = ImageCodec.canWrite(detected) ? detected : .png
+        let image = try RenderPipeline.render(source, recipe: recipe, final: true, flattenFor: type)
+        let out = try ImageCodec.encode(
+            image, as: type, quality: 0.92, properties: ImageCodec.propertiesForSaving(source.properties, strip: false))
+        return (out, type)
+    }
+
+    /// Every size macOS uses for an app icon (16 to 1024 px), letterboxed onto a transparent
+    /// square so nothing is cropped, in one .icns file.
+    static func icns(_ data: Data) throws -> Data {
+        // An .iconset's slots: each size at 1x (72 dpi) and its @2x twin (144 dpi). ImageIO
+        // keeps a 1024 px image only when it's marked as 512 pt @2x.
+        let sizes: [(pixels: Int, dpi: Int)] = [16, 32, 128, 256, 512].flatMap { [($0, 72), ($0 * 2, 144)] }
+        guard let source = CGImageSourceCreateWithData(data as CFData, nil),
+            let image = CGImageSourceCreateThumbnailAtIndex(
+                source, 0,
+                [
+                    kCGImageSourceCreateThumbnailFromImageAlways: true, kCGImageSourceCreateThumbnailWithTransform: true,
+                    kCGImageSourceThumbnailMaxPixelSize: 1024,
+                ] as CFDictionary)
+        else { throw FolioError("This file isn't an image Folio can read.") }
+        let output = NSMutableData()
+        guard let destination = CGImageDestinationCreateWithData(output, UTType.icns.identifier as CFString, sizes.count, nil) else {
+            throw FolioError("macOS couldn't make an icon file.")
+        }
+        for (size, dpi) in sizes {
+            guard
+                let context = CGContext(
+                    data: nil, width: size, height: size, bitsPerComponent: 8, bytesPerRow: 0,
+                    space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)
+            else { continue }
+            let scale = CGFloat(size) / CGFloat(max(image.width, image.height))
+            let (w, h) = (CGFloat(image.width) * scale, CGFloat(image.height) * scale)
+            context.interpolationQuality = .high
+            context.draw(image, in: CGRect(x: (CGFloat(size) - w) / 2, y: (CGFloat(size) - h) / 2, width: w, height: h))
+            if let scaled = context.makeImage() {
+                let properties = [kCGImagePropertyDPIWidth: dpi, kCGImagePropertyDPIHeight: dpi] as CFDictionary
+                CGImageDestinationAddImage(destination, scaled, properties)
+            }
+        }
+        guard CGImageDestinationFinalize(destination) else { throw FolioError("macOS couldn't make an icon file.") }
+        return output as Data
     }
 
     /// The subject on a transparent background, as PNG.

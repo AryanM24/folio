@@ -4,6 +4,19 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 
 ## [Unreleased]
 
+## [0.2.2] - 2026-11-29
+
+### Changed
+- Settings live in the workspace now, not a separate window. Click **Settings** at the bottom of the sidebar or press ⌘,: the sidebar turns into a list of panes (General, Text & Code, Automations, Agents, About & Updates) with **Back to app** at the top.
+- Automations moved into Settings › Automations, next to the clipboard hotkey.
+- Search is the ⌘K menu. The search box in the toolbar (and ⌘F) opens it. It searches files you've used, files anywhere in your home folder by name, actions, every tool, every setting and your folders, and can filter the current folder.
+- The file grid no longer re-sorts every file when you click one, so selecting in big folders is faster.
+
+### Added
+- PDF tools: **Extract Pages** (for example 1-3, 7) and **Remove Blank Pages**.
+- Image tools: **Rotate or Flip Images** and **Make App Icon** (a .icns in every size).
+- Text tools: **Minify JSON** and **Checksum (SHA-256)**, which writes a file in the same format as `shasum -a 256`.
+
 ## [0.2.1] - 2026-11-29
 
 ### Added
@@ -147,7 +160,8 @@ If you have 0.2.0, download 0.2.1 by hand once; after that Folio updates itself.
 ### Removed
 - The earlier browser-based editor. Folio is now a Mac app.
 
-[Unreleased]: https://github.com/AryanM24/folio/compare/v0.2.1...HEAD
+[Unreleased]: https://github.com/AryanM24/folio/compare/v0.2.2...HEAD
+[0.2.2]: https://github.com/AryanM24/folio/compare/v0.2.1...v0.2.2
 [0.2.1]: https://github.com/AryanM24/folio/compare/v0.2.0...v0.2.1
 [0.2.0]: https://github.com/AryanM24/folio/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/AryanM24/folio/releases/tag/v0.1.0

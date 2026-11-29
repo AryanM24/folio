@@ -102,7 +102,5 @@ struct FolioApp: App {
             FontView(document: file.document)
         }
         .defaultSize(width: 900, height: 680)
-
-        Settings { SettingsView() }
     }
 }

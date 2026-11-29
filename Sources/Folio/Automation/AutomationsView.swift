@@ -2,7 +2,7 @@ import FolioAgent
 import FolioKit
 import SwiftUI
 
-/// The workspace's Automations view: auto-optimize, watched-folder rules and what they did.
+/// Settings › Automations: auto-optimize, watched-folder rules and what they did.
 struct AutomationsView: View {
     var optimizer: AutoOptimizer = .shared
     var automation: FolderAutomation = .shared
@@ -10,18 +10,10 @@ struct AutomationsView: View {
     @Environment(\.undoManager) private var undoManager
 
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 16) {
-                AutoOptimizeSection(optimizer: optimizer).frame(maxWidth: .infinity, alignment: .leading).heroCard()
-                rulesCard
-                if !automation.activity.isEmpty { activityCard }
-                Text("Rules and auto-optimize run while Folio is open, including when only the menu-bar shelf is.")
-                    .font(.system(size: 12))
-                    .foregroundStyle(Hero.muted)
-            }
-            .frame(maxWidth: 640, alignment: .leading)
-            .padding(24)
-            .frame(maxWidth: .infinity)
+        VStack(alignment: .leading, spacing: 16) {
+            AutoOptimizeSection(optimizer: optimizer).frame(maxWidth: .infinity, alignment: .leading).heroCard()
+            rulesCard
+            if !automation.activity.isEmpty { activityCard }
         }
         .sheet(item: $editing) { rule in
             RuleEditor(rule: rule) { saved, runOn in
@@ -148,7 +140,7 @@ struct RulesRow: View {
             Spacer()
             Button("Rules…") {
                 ConvertFlow.showWorkspace()
-                WorkspaceModel.shared.go(.automations)
+                WorkspaceModel.shared.openSettings(.automations)
             }
             .buttonStyle(.hero(.ghost, size: .sm))
         }

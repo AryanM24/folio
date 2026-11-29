@@ -59,8 +59,8 @@ private struct WorkspaceContent: View {
             switch model.destination {
             case .tools:
                 ToolsGridView()
-            case .automations:
-                AutomationsView()
+            case .settings(let pane):
+                SettingsPage(pane: pane)
             case .home:
                 HomeView(model: model)
             default:
@@ -88,7 +88,7 @@ private struct WorkspaceContent: View {
         .dropDestination(for: URL.self) { urls, _ in
             drop(urls)
         } isTargeted: {
-            dropTargeted = $0 && model.destination != .tools
+            dropTargeted = $0 && model.destination != .tools && !model.destination.isSettings
         }
     }
 
@@ -101,7 +101,7 @@ private struct WorkspaceContent: View {
 
     /// Folder views copy dropped files in (⌥ moves them); everywhere else opens them.
     private func drop(_ urls: [URL]) -> Bool {
-        guard !urls.isEmpty, model.destination != .tools else { return false }
+        guard !urls.isEmpty, model.destination != .tools, !model.destination.isSettings else { return false }
         if case .folder(let folder) = model.destination {
             model.importFiles(urls, into: folder, move: NSEvent.modifierFlags.contains(.option))
         } else {

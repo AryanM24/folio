@@ -78,15 +78,15 @@ struct WorkspaceCommands: Commands {
                 go("Tools", .tools, key: "t")
             }
             Section {
-                Button("Search") { model.searchFocusRequest += 1 }
-                    .keyboardShortcut("f")
-                    .disabled(focused == nil || model.isEditingText)
-                Button("Command Palette…") {
+                Button("Search Everything…") {
                     openWindow(id: WorkspaceWindow.id)
                     model.showsPalette.toggle()
                 }
                 .keyboardShortcut("k")
                 .disabled(focused == nil)
+                Button("Search") { model.showsPalette = true }
+                    .keyboardShortcut("f")
+                    .disabled(focused == nil || model.isEditingText)
                 Button(model.viewMode == .grid ? "Show as List" : "Show as Grid") {
                     model.viewMode = model.viewMode == .grid ? .list : .grid
                 }

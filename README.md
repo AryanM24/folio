@@ -136,7 +136,7 @@ For many files at once there's [batch rename](docs/WORKFLOWS.md) with a live pre
 - **Opens and quits in under a second.** That's a budget enforced by `make launch-time`, not a hope.
 - **Uses Apple's own engines:** PDFKit, the Cocoa text system, Core Image, AVFoundation and Vision. Undo, Find, Services, tabs, full screen, iCloud Drive, Continuity Camera, dictation and dark mode work as they do everywhere else on your Mac.
 - **Finder manners.** The workspace speaks Spotlight, Quick Look, Finder tags, the Trash and drag and drop, and every action has a menu item and a shortcut.
-- **Private by design.** No account, no analytics, no network requests at all. Your files never leave your Mac.
+- **Private by design.** No account and no analytics. The only network request is a daily check of GitHub for a new version, which sends nothing about you or your files. Your files never leave your Mac.
 
 ## Install
 

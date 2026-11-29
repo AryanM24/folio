@@ -3,18 +3,113 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Folio: one native Mac app for every file</title>
-  <meta name="description" content="Folio is a free, open-source Mac app that opens, edits and converts PDFs, documents, spreadsheets, images, video, archives and code on your Mac. Your coding agent can use it too.">
+  <title>Folio: free Mac app to edit and convert any file</title>
+  <meta name="description" content="Folio is a free, open-source macOS app that opens, edits and converts PDFs, documents, spreadsheets, images, video, audio, archives and code, all on your Mac.">
+  <link rel="canonical" href="https://folio-kappa-lac.vercel.app/">
+  <meta name="robots" content="index, follow, max-image-preview:large">
   <meta name="color-scheme" content="light dark">
   <meta name="theme-color" content="#F5F5F5" media="(prefers-color-scheme: light)">
   <meta name="theme-color" content="#060607" media="(prefers-color-scheme: dark)">
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="Folio">
+  <meta property="og:url" content="https://folio-kappa-lac.vercel.app/">
+  <meta property="og:locale" content="en_US">
   <meta property="og:title" content="Folio: one native Mac app for every file">
-  <meta property="og:description" content="Open, edit and convert PDFs, documents, spreadsheets, images, code and media on your Mac. Free, open source, and usable by your coding agent.">
+  <meta property="og:description" content="Open, edit and convert PDFs, documents, spreadsheets, images, video, audio, archives and code on your Mac. Free, open source, and usable by your coding agent.">
   <meta property="og:image" content="https://folio-kappa-lac.vercel.app/assets/hero.png">
+  <meta property="og:image:width" content="1600">
+  <meta property="og:image:height" content="1030">
+  <meta property="og:image:alt" content="The Folio workspace: a sidebar of places, new-file tiles and recent files with previews.">
   <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Folio: one native Mac app for every file">
+  <meta name="twitter:description" content="Open, edit and convert PDFs, documents, spreadsheets, images, video, audio, archives and code on your Mac. Free and open source.">
+  <meta name="twitter:image" content="https://folio-kappa-lac.vercel.app/assets/hero.png">
+  <meta name="twitter:image:alt" content="The Folio workspace: a sidebar of places, new-file tiles and recent files with previews.">
   <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="assets/icon.png">
+  <link rel="alternate" type="text/plain" href="/llms.txt" title="llms.txt">
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@graph": [
+      {
+        "@type": "Organization",
+        "@id": "https://folio-kappa-lac.vercel.app/#org",
+        "name": "Folio",
+        "url": "https://folio-kappa-lac.vercel.app/",
+        "logo": "https://folio-kappa-lac.vercel.app/assets/icon.png",
+        "sameAs": ["https://github.com/AryanM24/folio"]
+      },
+      {
+        "@type": "WebSite",
+        "@id": "https://folio-kappa-lac.vercel.app/#website",
+        "name": "Folio",
+        "url": "https://folio-kappa-lac.vercel.app/",
+        "inLanguage": "en",
+        "publisher": { "@id": "https://folio-kappa-lac.vercel.app/#org" }
+      },
+      {
+        "@type": "SoftwareApplication",
+        "@id": "https://folio-kappa-lac.vercel.app/#app",
+        "name": "Folio",
+        "description": "A free, open-source native macOS app that opens, edits and converts PDFs, documents, spreadsheets, images, video, audio, archives, code and fonts, entirely on your Mac. Conversions cover 108 source formats and 1,041 conversion pairs.",
+        "url": "https://folio-kappa-lac.vercel.app/",
+        "applicationCategory": "UtilitiesApplication",
+        "applicationSubCategory": "File editor and converter",
+        "operatingSystem": "macOS 15 or later",
+        "processorRequirements": "Apple silicon",
+        "softwareVersion": "0.2.2",
+        "downloadUrl": "https://github.com/AryanM24/folio/releases/latest",
+        "installUrl": "https://github.com/AryanM24/folio/releases/latest",
+        "releaseNotes": "https://github.com/AryanM24/folio/blob/main/CHANGELOG.md",
+        "license": "https://github.com/AryanM24/folio/blob/main/LICENSE",
+        "isAccessibleForFree": true,
+        "image": "https://folio-kappa-lac.vercel.app/assets/hero.png",
+        "screenshot": "https://folio-kappa-lac.vercel.app/assets/workspace.png",
+        "featureList": [
+          "PDF editor: annotate, sign, fill forms, recognize text, redact, passwords, Bates numbering, compare",
+          "Document editor for Word (.docx), RTF, ODT and HTML",
+          "Spreadsheet editor for Excel (.xlsx), CSV, TSV and ODS",
+          "Layered image editor with masks, 27 blend modes, curves, levels and PSD export",
+          "Multi-track video timeline editor with on-device transcription and captions",
+          "Audio and video playback, lossless trimming and subtitles",
+          "Text and code editor with syntax highlighting for 30+ languages and live Markdown preview",
+          "Archive browser for zip, 7z, tar, rar and iso",
+          "Conversion between 108 source formats with lossless, balanced and small quality",
+          "Menu-bar drop shelf for converting files",
+          "Watched-folder automations and batch rename",
+          "Finder Quick Actions",
+          "folio command-line tool and local MCP server for coding agents",
+          "Automatic updates"
+        ],
+        "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" },
+        "publisher": { "@id": "https://folio-kappa-lac.vercel.app/#org" }
+      },
+      {
+        "@type": "SoftwareSourceCode",
+        "@id": "https://github.com/AryanM24/folio#code",
+        "name": "Folio source code",
+        "codeRepository": "https://github.com/AryanM24/folio",
+        "programmingLanguage": "Swift",
+        "license": "https://github.com/AryanM24/folio/blob/main/LICENSE",
+        "targetProduct": { "@id": "https://folio-kappa-lac.vercel.app/#app" }
+      },
+      {
+        "@type": "FAQPage",
+        "@id": "https://folio-kappa-lac.vercel.app/#faq",
+        "mainEntity": [
+          { "@type": "Question", "name": "Is Folio free?", "acceptedAnswer": { "@type": "Answer", "text": "Yes. Folio is free and open source under the MIT license. There is no account, no subscription and no paid tier." } },
+          { "@type": "Question", "name": "What file types does Folio open?", "acceptedAnswer": { "@type": "Answer", "text": "PDFs; Word, RTF, OpenDocument and HTML documents; Excel, CSV, TSV and ODS spreadsheets; images including HEIC, RAW, PSD and SVG; audio and video; Markdown and code in 30+ languages; archives such as zip, 7z, tar, rar and iso; and fonts and 3D models. It converts between 108 source formats, 1,041 conversion pairs in all." } },
+          { "@type": "Question", "name": "Does Folio upload my files?", "acceptedAnswer": { "@type": "Answer", "text": "No. Files are read and written only on your Mac, and the on-device AI features use Apple's frameworks locally. There is no account, analytics or telemetry. The only network request Folio makes is a once-a-day update check with GitHub, which sends nothing about you or your files and can be turned off in Settings › General." } },
+          { "@type": "Question", "name": "Which macOS version does Folio need?", "acceptedAnswer": { "@type": "Answer", "text": "macOS 15 or later on an Apple silicon Mac. Summaries and questions about PDFs and documents need macOS 26 with Apple Intelligence." } },
+          { "@type": "Question", "name": "How do I convert files with Folio?", "acceptedAnswer": { "@type": "Answer", "text": "Select files and press ⇧⌘C, right-click in Finder and choose Quick Actions › Convert with Folio, or drop them on Folio in the menu bar. Pick a format and a quality: lossless, balanced or small. Results are new files next to the originals, which are never overwritten." } },
+          { "@type": "Question", "name": "Can AI coding agents use Folio?", "acceptedAnswer": { "@type": "Answer", "text": "Yes. The app includes a folio command and a local MCP server, so Claude Code, Cursor, Codex or Claude Desktop can convert, compress, preview and read files with the same engine. It has no delete, overwrite, shell or network tools, and only touches folders you allow." } },
+          { "@type": "Question", "name": "Why does macOS say it can't check Folio for malware?", "acceptedAnswer": { "@type": "Answer", "text": "The current build is signed with a Developer ID but not notarized yet. The first time you open it, go to System Settings › Privacy & Security, find the message about Folio and click Open Anyway. You only do this once, and after that Folio keeps itself up to date." } }
+        ]
+      }
+    ]
+  }
+  </script>
   <link rel="stylesheet" href="styles.css">
   <script>try { var t = localStorage.getItem("theme"); if (t === "light" || t === "dark") document.documentElement.dataset.theme = t; } catch (e) {}</script>
   <script src="main.js" defer></script>
@@ -79,7 +174,7 @@
           <a class="btn btn-primary btn-lg" href="https://github.com/AryanM24/folio/releases/latest/download/Folio.dmg"><svg class="icon" aria-hidden="true"><use href="#i-download"/></svg>Download for Mac</a>
           <a class="btn btn-secondary btn-lg" href="https://github.com/AryanM24/folio"><svg class="icon" aria-hidden="true"><use href="#i-github"/></svg>View source</a>
         </div>
-        <p class="meta">Free · v0.2.1 · macOS 15 or later · Apple silicon</p>
+        <p class="meta">Free · v0.2.2 · macOS 15 or later · Apple silicon</p>
       </div>
       <div class="container hero-shot">
         <picture>
@@ -335,6 +430,45 @@
               <ul class="bench" data-bench aria-label="Folio compared with macOS command-line tools"></ul>
               <p class="bench-note" data-bench-note></p>
             </div>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- FAQ: keep in sync with the FAQPage JSON-LD in <head>. -->
+    <section class="faq" id="faq" aria-labelledby="faq-title">
+      <div class="container">
+        <header class="section-head">
+          <h2 id="faq-title">Questions</h2>
+        </header>
+        <div class="faq-list">
+          <article class="faq-item">
+            <h3>Is Folio free?</h3>
+            <p>Yes. Folio is free and open source under the <a href="https://github.com/AryanM24/folio/blob/main/LICENSE">MIT license</a>. There is no account, no subscription and no paid tier.</p>
+          </article>
+          <article class="faq-item">
+            <h3>What file types does Folio open?</h3>
+            <p>PDFs; Word, RTF, OpenDocument and HTML documents; Excel, CSV, TSV and ODS spreadsheets; images including HEIC, RAW, PSD and SVG; audio and video; Markdown and code in 30+ languages; archives such as zip, 7z, tar, rar and iso; and fonts and 3D models. It converts between 108 source formats, 1,041 conversion pairs in all (<a href="https://github.com/AryanM24/folio/blob/main/docs/FORMATS.md">full list</a>).</p>
+          </article>
+          <article class="faq-item">
+            <h3>Does Folio upload my files?</h3>
+            <p>No. Files are read and written only on your Mac, and the on-device AI features use Apple's frameworks locally. There is no account, analytics or telemetry. The only network request Folio makes is a once-a-day update check with GitHub, which sends nothing about you or your files and can be turned off in Settings › General.</p>
+          </article>
+          <article class="faq-item">
+            <h3>Which macOS version does Folio need?</h3>
+            <p>macOS 15 or later on an Apple silicon Mac. Summaries and questions about PDFs and documents need macOS 26 with Apple Intelligence.</p>
+          </article>
+          <article class="faq-item">
+            <h3>How do I convert files with Folio?</h3>
+            <p>Select files and press ⇧⌘C, right-click in Finder and choose Quick Actions › Convert with Folio, or drop them on Folio in the menu bar. Pick a format and a quality: lossless, balanced or small. Results are new files next to the originals, which are never overwritten.</p>
+          </article>
+          <article class="faq-item">
+            <h3>Can AI coding agents use Folio?</h3>
+            <p>Yes. The app includes a <code>folio</code> command and a local MCP server, so Claude Code, Cursor, Codex or Claude Desktop can convert, compress, preview and read files with the same engine. It has no delete, overwrite, shell or network tools, and only touches folders you allow (<a href="https://github.com/AryanM24/folio/blob/main/docs/AGENTS.md">agent docs</a>).</p>
+          </article>
+          <article class="faq-item">
+            <h3>Why does macOS say it can't check Folio for malware?</h3>
+            <p>The current build is signed with a Developer ID but not notarized yet. The first time you open it, go to System Settings › Privacy &amp; Security, find the message about Folio and click Open Anyway. You only do this once, and after that Folio keeps itself up to date.</p>
           </article>
         </div>
       </div>

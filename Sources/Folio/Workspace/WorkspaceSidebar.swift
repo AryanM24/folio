@@ -1,7 +1,8 @@
 import FolioKit
 import SwiftUI
 
-/// The workspace sidebar: places, the library, added locations, and free disk space.
+/// The workspace sidebar: places, the library, added locations, Settings and free disk
+/// space. In Settings it becomes the list of panes, with a way back, like Codex.
 ///
 /// Rows are 32 pt with muted icons; the active row gets the Hero `default` fill and
 /// medium weight, like the web version of Folio. Up and down arrows move between rows
@@ -24,13 +25,64 @@ struct WorkspaceSidebar: View {
             .padding(.bottom, 14)
             .accessibilityElement(children: .ignore)
             .accessibilityLabel("Folio")
+            if model.destination.isSettings {
+                settingsList
+                    .transition(.move(edge: .trailing).combined(with: .opacity))
+            } else {
+                places
+                    .transition(.move(edge: .leading).combined(with: .opacity))
+            }
+        }
+        .animation(Hero.animation, value: model.destination.isSettings)
+        .background(Hero.surface)
+        .overlay {
+            if dropTargeted {
+                RoundedRectangle(cornerRadius: Hero.Radius.xxl)
+                    .strokeBorder(Hero.accent, lineWidth: 2)
+                    .padding(6)
+                    .allowsHitTesting(false)
+            }
+        }
+        .dropDestination(for: URL.self) { urls, _ in
+            model.addLocations(urls)
+            return true
+        } isTargeted: {
+            dropTargeted = $0
+        }
+        .focusable()
+        .focused($focused)
+        .focusEffectDisabled()
+        .onKeyPress(.upArrow) { step(-1) }
+        .onKeyPress(.downArrow) { step(1) }
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel("Sidebar")
+    }
+
+    /// Back to the app, then one row per pane.
+    private var settingsList: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            SidebarRow(title: "Back to app", symbol: "chevron.left", count: nil, active: false) { model.closeSettings() }
+                .keyboardShortcut(.escape, modifiers: [])
+            SectionHeader("Settings")
+            ForEach(SettingsPane.allCases) { pane in
+                row(pane.title, symbol: pane.symbol, destination: .settings(pane)) { model.openSettings(pane) }
+            }
+            Spacer(minLength: 0)
+        }
+        .padding(.horizontal, 12)
+        .padding(.top, 8)
+        .padding(.bottom, 16)
+        .frame(maxHeight: .infinity, alignment: .top)
+    }
+
+    private var places: some View {
+        VStack(spacing: 0) {
             ScrollView {
                 VStack(alignment: .leading, spacing: 2) {
                     row("Home", symbol: "house", destination: .home)
                     row("Recent", symbol: "clock", destination: .recent, count: model.recent.count)
                     row("Favorites", symbol: "star", destination: .favorites, count: model.favorites.count)
                     row("Tools", symbol: "wrench.and.screwdriver", destination: .tools)
-                    row("Automations", symbol: "gearshape.2", destination: .automations)
 
                     SectionHeader("Library")
                     row(
@@ -69,41 +121,29 @@ struct WorkspaceSidebar: View {
                 .padding(.bottom, 12)
             }
             .scrollIndicators(.never)
+            Rectangle().fill(Hero.separator).frame(height: 1).padding(.horizontal, 12)
+            row("Settings", symbol: "gearshape", destination: .settings(.general)) { model.openSettings() }
+                .padding(.horizontal, 12)
+                .padding(.top, 8)
+                .help("Settings ⌘,")
             DiskFooter(space: model.freeSpace)
         }
-        .background(Hero.surface)
-        .overlay {
-            if dropTargeted {
-                RoundedRectangle(cornerRadius: Hero.Radius.xxl)
-                    .strokeBorder(Hero.accent, lineWidth: 2)
-                    .padding(6)
-                    .allowsHitTesting(false)
-            }
-        }
-        .dropDestination(for: URL.self) { urls, _ in
-            model.addLocations(urls)
-            return true
-        } isTargeted: {
-            dropTargeted = $0
-        }
-        .focusable()
-        .focused($focused)
-        .focusEffectDisabled()
-        .onKeyPress(.upArrow) { step(-1) }
-        .onKeyPress(.downArrow) { step(1) }
-        .accessibilityElement(children: .contain)
-        .accessibilityLabel("Sidebar")
     }
 
     /// Every row's destination in order, for arrow-key navigation.
     private var order: [Destination] {
-        [.home, .recent, .favorites, .tools, .automations, .folder(model.libraryURL)] + model.locations.map { .folder($0) }
+        if model.destination.isSettings { return SettingsPane.allCases.map { .settings($0) } }
+        return [.home, .recent, .favorites, .tools, .folder(model.libraryURL)] + model.locations.map { .folder($0) }
     }
 
     private func step(_ delta: Int) -> KeyPress.Result {
         let current = order.firstIndex { isActive($0) } ?? 0
         let next = order[min(max(0, current + delta), order.count - 1)]
-        if case .folder(let url) = next, url == model.libraryURL { model.goToLibrary() } else { model.go(next) }
+        switch next {
+        case .settings(let pane): model.openSettings(pane)
+        case .folder(let url) where url == model.libraryURL: model.goToLibrary()
+        default: model.go(next)
+        }
         return .handled
     }
 

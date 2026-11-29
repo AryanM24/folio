@@ -1,0 +1,51 @@
+# Folio
+
+> Folio is a free, open-source (MIT) native macOS app that opens, edits and converts PDFs, documents, spreadsheets, images, video, audio, archives, code and fonts, entirely on your Mac.
+
+- Website: https://folio-kappa-lac.vercel.app/
+- Source: https://github.com/AryanM24/folio
+- Download: https://github.com/AryanM24/folio/releases/latest (Folio.dmg)
+- Current version: 0.2.2 (2026-11-29)
+- Requirements: macOS 15 or later, Apple silicon. Summaries and questions about documents need macOS 26 with Apple Intelligence.
+- Price: free. License: MIT. Built with Swift and SwiftUI.
+
+## Editors
+
+- PDF: annotate, sign, fill forms, recognize text in scans, edit pages. Find and redact by pattern (emails, phone numbers, card numbers, custom patterns) with the text actually removed. Add or remove passwords, stamp headers, footers and Bates numbers, compare two versions, scan photos to a searchable PDF.
+- Documents: Word (.docx), RTF, ODT and HTML, with styles, lists, tables, images, a page view, Find & Replace and Writing Tools. Export to EPUB.
+- Spreadsheets: Excel (.xlsx), CSV, TSV and ODS, with nearly 50 functions, multiple sheets, formatting, sorting and charts. Opens .xls, SQLite, calendars and contacts read-only.
+- Images: layers with masks and 27 blend modes, curves, levels, HSL and LUTs, subject and sky selection, heal, remove, redact and upscale. Opens RAW, SVG, PSD and animations; saves layered PSD and keeps HDR.
+- Video: a multi-track timeline with blade, trim, roll, slip and slide, titles, transitions, color, keyframes, speed and audio mixing. Transcribe on your Mac and cut by deleting words, add captions, record voice-over, screen or camera, and export with presets for YouTube, Reels and TikTok, or to a target file size.
+- Audio and video files: playback, lossless trimming, audio extraction, frame grabs, waveforms, MIDI, and subtitles added or burned in.
+- Text and code: syntax highlighting for 30+ languages, live Markdown preview, JSON formatting; the file's own encoding and line endings are kept.
+- Archives: browse zip, 7z, tar, rar and iso without unpacking, preview entries, drag them out, or extract.
+
+## Conversion
+
+- 108 source formats and 1,041 conversion pairs across PDF, documents, spreadsheets and data, images, audio, video and subtitles, archives, fonts and 3D. Full list: https://github.com/AryanM24/folio/blob/main/docs/FORMATS.md
+- Three qualities: lossless, balanced and small. Lossless results are verified by decoding the output and comparing it. A compressed copy that isn't smaller is discarded. Originals are never overwritten; results are new files next to them. Every result reports size before and after, time taken and fidelity.
+- Ways to convert: select files and press Shift-Command-C, Finder Quick Actions › Convert with Folio, or drop files on Folio's menu-bar icon (the drop shelf).
+
+## Workflow
+
+- A workspace for starting new documents, spreadsheets, notes or PDFs and picking up recent files. Files stay ordinary files in folders you choose.
+- One-step tools: combine, split, rotate, number or watermark PDFs, cut out backgrounds, merge CSVs or videos, make GIFs, and more, from the workspace, File › Tools, Finder Quick Actions, or `folio run`.
+- Batch rename with a live preview, watched folders that convert, move or tag new files, and optional auto-optimize for copied images and screenshots. Every run can be undone.
+- Autosave about a second after you stop typing, atomic saves, and File › Revert To for earlier versions.
+- Automatic updates: once a day Folio checks GitHub for a new release, verifies its checksum and Developer ID signature, and installs it when you quit.
+
+## For coding agents
+
+- The app includes a `folio` command and a local MCP server. Claude Code, Cursor, Codex or Claude Desktop can convert, compress, preview and read files with the same engine. Connect from Folio › Settings › Agents.
+- No delete, overwrite, shell or network tools; it only touches folders you allow, and never credential folders such as ~/.ssh or ~/.aws. Details: https://github.com/AryanM24/folio/blob/main/docs/AGENTS.md
+
+## Privacy
+
+- No account, analytics, telemetry or crash reporting. Files are read and written only on your Mac.
+- On-device AI (summaries, translation, tables from scans, video upscaling) uses Apple's frameworks locally.
+- The only network request is the once-a-day update check with GitHub, which sends nothing about you or your files and can be turned off in Settings › General.
+- Security policy: https://github.com/AryanM24/folio/blob/main/SECURITY.md
+
+## Install note
+
+The current build is signed with a Developer ID but not notarized yet. The first time you open it, go to System Settings › Privacy & Security and click Open Anyway next to the message about Folio. This is needed only once.
