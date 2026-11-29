@@ -21,7 +21,7 @@ let engineSettings: [SwiftSetting] = [
     .enableUpcomingFeature("InternalImportsByDefault"),
 ]
 
-let editors = ["FolioPDF", "FolioDocs", "FolioSheets", "FolioImage", "FolioCode", "FolioMedia", "FolioArchive", "FolioPreview"]
+let editors = ["FolioPDF", "FolioDocs", "FolioSheets", "FolioImage", "FolioCode", "FolioMedia", "FolioArchive", "FolioPreview", "FolioLaTeX"]
 
 func editor(_ name: String, dependencies extra: [Target.Dependency] = []) -> Target {
     .target(
@@ -83,6 +83,9 @@ let package = Package(
         editor("FolioMedia", dependencies: ["FolioConvert"]),
         editor("FolioArchive", dependencies: ["CArchive", "FolioConvert"]),
         editor("FolioPreview", dependencies: ["FolioConvert"]),
+        // LaTeX: TextKit source editor, PDFKit preview with SyncTeX, and a compiler driver for an
+        // installed TeX (latexmk) or an opt-in Tectonic. No TeX code is bundled (TeX Live is GPL).
+        editor("FolioLaTeX"),
         // On-device AI (Foundation Models, Translation, Vision documents, VideoToolbox super
         // resolution). macOS 26 APIs sit behind #available and are weak-linked; platforms stay .v15.
         // Shared by the PDF and document inspectors, the engine's folio_extract and the catalog.
