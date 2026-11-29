@@ -4,7 +4,7 @@ import FolioKit
 /// EPUB 2 and 3 packages: the reading order out, and a valid EPUB 3 in.
 ///
 /// Reading returns each spine document as raw XHTML with the package images inlined as
-/// `data:` URIs. It is not sanitized: callers lock it down before the HTML importer sees it,
+/// `data:` URIs and the package's linked stylesheets inlined as `<style>` blocks. It is not sanitized: callers lock it down before the HTML importer sees it,
 /// and nothing here ever loads a URL. Package links are resolved inside the ZIP only, and a
 /// link that climbs out of the package root is dropped.
 public nonisolated enum EPUB {
@@ -42,7 +42,9 @@ public nonisolated enum EPUB {
             guard let item = opf.manifest[idref], let path = ZipArchive.resolve(item.href, from: opfPath),
                 let data = ZipArchive.read(path, from: zip)
             else { continue }
-            chapters.append(inlineImages(in: chapterMarkup(decode(data)), chapter: path, zip: zip, types: types))
+            let html = decode(data)
+            let markup = linkedStyles(in: html, chapter: path, zip: zip, types: types) + chapterMarkup(html)
+            chapters.append(inlineImages(in: markup, chapter: path, zip: zip, types: types))
         }
         guard !chapters.isEmpty else { throw FolioError("This EPUB has no readable chapters.") }
         return Book(title: opf.title, author: opf.author, language: opf.language, chapters: chapters)
@@ -55,6 +57,30 @@ public nonisolated enum EPUB {
         let styles = matches(#"(<style\b[^>]*>.*?</style\s*>)"#, in: html).joined()
         let body = matches(#"<body\b[^>]*>(.*)</body\s*>"#, in: html).first ?? html
         return styles + body
+    }
+
+    static let linkTag = try! NSRegularExpression(pattern: #"<link\b[^>]*>"#, options: [.caseInsensitive])
+
+    /// The chapter's `<link rel="stylesheet">` files from inside the package, as `<style>`
+    /// blocks. Links that leave the package or aren't CSS are dropped; the lockdown later strips
+    /// `@import` and any URL in them that could reach the network.
+    static func linkedStyles(in html: String, chapter: String, zip: Data, types: [String: String]) -> String {
+        let head = matches(#"<head\b[^>]*>(.*?)</head\s*>"#, in: html).first ?? ""
+        let ns = head as NSString
+        var styles = ""
+        for match in linkTag.matches(in: head, range: NSRange(location: 0, length: ns.length)) {
+            let tag = ns.substring(with: match.range)
+            guard matches(#"\brel\s*=\s*["']([^"']*)["']"#, in: tag).first?.lowercased().contains("stylesheet") == true,
+                let href = matches(#"\bhref\s*=\s*["']([^"']*)["']"#, in: tag).first,
+                let path = ZipArchive.resolve(href, from: chapter),
+                types[path] == "text/css" || path.lowercased().hasSuffix(".css"),
+                let css = ZipArchive.read(path, from: zip)
+            else { continue }
+            // A "</style" inside the sheet would end the block early and let markup through.
+            let text = decode(css).replacingOccurrences(of: "</", with: "<\\/")
+            styles += "<style>" + text + "</style>"
+        }
+        return styles
     }
 
     static let imageReference = try! NSRegularExpression(

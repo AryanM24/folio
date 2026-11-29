@@ -6,7 +6,7 @@ import Testing
 @testable import FolioConvert
 
 /// A small EPUB built by hand, the way other tools lay one out (OPF in a subfolder).
-func handmadeEPUB(chapters: [String], extra: [ZipArchive.Entry] = [], manifest: String = "") -> Data {
+func handmadeEPUB(chapters: [String], extra: [ZipArchive.Entry] = [], manifest: String = "", head: String = "") -> Data {
     let items = chapters.indices.map { #"<item id="c\#($0)" href="text/c\#($0).xhtml" media-type="application/xhtml+xml"/>"# }
     let refs = chapters.indices.map { #"<itemref idref="c\#($0)"/>"# }
     let opf =
@@ -21,7 +21,7 @@ func handmadeEPUB(chapters: [String], extra: [ZipArchive.Entry] = [], manifest: 
     ]
     for (index, body) in chapters.enumerated() {
         let page =
-            #"<?xml version="1.0"?><html xmlns="http://www.w3.org/1999/xhtml"><head><title>x</title></head><body>"# + body
+            #"<?xml version="1.0"?><html xmlns="http://www.w3.org/1999/xhtml"><head><title>x</title>"# + head + "</head><body>" + body
             + "</body></html>"
         entries.append(ZipArchive.Entry(path: "OPS/text/c\(index).xhtml", data: Data(page.utf8)))
     }
@@ -89,6 +89,26 @@ struct EbookTests {
         #expect(chapter.contains("../../../etc/passwd"))  // left as is: it resolves to nothing, and nothing reads the disk
         #expect(ZipArchive.resolve("../../../etc/passwd", from: "OPS/text/c0.xhtml") == nil)
         #expect(!HTMLLockdown.lockedDown(chapter).contains("example.com"))
+    }
+
+    @Test("The package's own stylesheets apply, locked down")
+    @MainActor func linkedStylesheets() throws {
+        let css = ".big { color: #ff0000 } @import url(https://evil.example/x.css); p { background: url(https://example.com/bg.png) }"
+        let data = handmadeEPUB(
+            chapters: [#"<p class="big">Hello</p>"#],
+            extra: [ZipArchive.Entry(path: "OPS/styles/book.css", data: Data(css.utf8))],
+            manifest: #"<item id="css" href="styles/book.css" media-type="text/css"/>"#,
+            head: #"<link rel="stylesheet" type="text/css" href="../styles/book.css"/>"#
+                + #"<link rel="stylesheet" href="https://example.com/remote.css"/>"#)
+        let book = try EPUB.read(data)
+        let chapter = try #require(book.chapters.first)
+        #expect(chapter.contains(".big { color: #ff0000 }"))
+        let locked = HTMLLockdown.lockedDown(chapter)
+        #expect(!locked.contains("evil.example") && !locked.contains("example.com"))
+        let text = try DocumentCodec.book(book, title: "x").text
+        let start = (text.string as NSString).range(of: "Hello").location
+        let color = (text.attribute(.foregroundColor, at: start, effectiveRange: nil) as? NSColor)?.usingColorSpace(.sRGB)
+        #expect((color?.redComponent ?? 0) > 0.9 && (color?.greenComponent ?? 1) < 0.1)
     }
 
     @Test("Inspect an EPUB, and refuse DRM")
