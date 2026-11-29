@@ -472,28 +472,27 @@ button { font: inherit; color: inherit; }
 
 /* ---------- Small screens ---------- */
 
-/* Built in the open: stat row plus plain cards, in the FAQ's tile style. */
-.open { padding: 0 0 128px; }
-.open .actions { margin-top: 24px; }
-.gh-stats { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; margin-bottom: 24px; }
-.gh-stats li { display: grid; gap: 2px; min-width: 150px; padding: 18px 24px; border-radius: 20px; background: var(--surface); box-shadow: var(--shadow-surface); text-align: center; }
-.gh-stats b { font: 600 28px/1.1 var(--display); letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
-.gh-stats span { font-size: 13px; color: var(--muted); }
-.open-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 16px; }
-.open-card { display: grid; gap: 8px; align-content: start; padding: 28px; border-radius: 24px; background: var(--surface); box-shadow: var(--shadow-surface); }
-.open-card h3 { font: 600 19px/1.3 var(--display); letter-spacing: -0.01em; }
-.open-card p { font-size: 15px; line-height: 1.55; color: var(--muted); text-wrap: pretty; }
-.open-card a { color: var(--accent-soft-fg); text-decoration: underline; text-underline-offset: 2px; }
-.open-card code { color: var(--fg); }
-
 /* FAQ: plain cards in the tile style. */
 .faq { padding: 0 0 128px; }
-.faq-list { display: grid; grid-template-columns: repeat(2, 1fr); gap: 16px; }
-.faq-item { display: grid; gap: 8px; align-content: start; padding: 28px; border-radius: 24px; background: var(--surface); box-shadow: var(--shadow-surface); }
-.faq-item h3 { font: 600 19px/1.3 var(--display); letter-spacing: -0.01em; }
+.faq-list { display: grid; gap: 12px; max-width: 760px; margin: 0 auto; }
+.faq-item { border-radius: 20px; background: var(--surface); box-shadow: var(--shadow-surface); }
+.faq-item summary { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 22px 24px; cursor: pointer; list-style: none; border-radius: 20px; }
+.faq-item summary::-webkit-details-marker { display: none; }
+.faq-item summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.faq-item h3 { font: 600 17px/1.35 var(--display); letter-spacing: -0.01em; }
+.faq-item .chev { flex: none; width: 18px; height: 18px; fill: none; stroke: var(--muted); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; transition: transform 200ms cubic-bezier(0.2, 0, 0, 1); }
+.faq-item[open] .chev { transform: rotate(180deg); }
+.faq-answer { display: grid; gap: 8px; padding: 0 24px 22px; }
 .faq-item p { font-size: 15px; line-height: 1.55; color: var(--muted); text-wrap: pretty; }
 .faq-item a { color: var(--accent-soft-fg); text-decoration: underline; text-underline-offset: 2px; }
 .faq-item code { color: var(--fg); }
+/* The drawer slides open where the browser can animate details content; elsewhere it just opens. */
+@supports (interpolate-size: allow-keywords) {
+  .faq-list { interpolate-size: allow-keywords; }
+  .faq-item::details-content { height: 0; overflow: clip; transition: height 220ms cubic-bezier(0.2, 0, 0, 1), content-visibility 220ms allow-discrete; }
+  .faq-item[open]::details-content { height: auto; }
+}
+@media (prefers-reduced-motion: reduce) { .faq-item .chev, .faq-item::details-content { transition: none; } }
 
 @media (max-width: 1040px) {
   .span-4, .span-5, .span-7, .span-8 { grid-column: span 6; }
@@ -505,7 +504,6 @@ button { font: inherit; color: inherit; }
   .hero { padding-top: 56px; }
   .hero-shot { margin-top: 40px; height: 56vw; border-radius: 12px 12px 0 0; }
   .bento > * { grid-column: span 12 !important; }
-  .faq-list, .open-grid { grid-template-columns: 1fr; }
   .hero-shot.is-video { border-radius: 12px; }
   .tile { min-height: 0; }
   .stage-convert { flex-direction: column; align-items: stretch; gap: 16px; }

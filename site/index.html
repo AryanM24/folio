@@ -157,7 +157,6 @@
       <a class="brand" href="/" aria-label="Folio home"><img src="favicon.svg" width="24" height="24" alt=""><svg class="wordmark" aria-hidden="true"><use href="#wordmark"/></svg></a>
       <nav class="site-nav" aria-label="Sections">
         <a href="#features">Features</a>
-        <a href="#open-source">Open source</a>
         <a href="https://github.com/AryanM24/folio/blob/main/docs/AGENTS.md">For agents</a>
         <a href="https://github.com/AryanM24/folio">Source</a>
       </nav>
@@ -172,7 +171,7 @@
     <section class="hero" aria-labelledby="hero-title">
       <div class="container hero-copy">
         <div class="badges">
-          <a class="eyebrow oss-badge" href="#open-source"><svg class="icon" aria-hidden="true"><use href="#i-github"/></svg>Open source · MIT</a>
+          <a class="eyebrow oss-badge" href="https://github.com/AryanM24/folio" rel="noopener"><svg class="icon" aria-hidden="true"><use href="#i-github"/></svg>Open source · MIT</a>
           <p class="eyebrow"><span class="dot" aria-hidden="true"></span>New in 0.2: a video timeline, layered images and 108 formats</p>
         </div>
         <h1 id="hero-title">One fold. Every file.</h1>
@@ -454,43 +453,6 @@
       </div>
     </section>
 
-    <!-- Built in the open: the counts are filled in from the GitHub API by the script at the end of <body>. -->
-    <section class="open" id="open-source" aria-labelledby="open-title">
-      <div class="container">
-        <header class="section-head">
-          <h2 id="open-title">Built in the open</h2>
-          <p>Folio is MIT licensed and developed in public on GitHub. Read every line, build it yourself, and send the fix you want to see.</p>
-        </header>
-        <ul class="gh-stats" aria-label="Live from GitHub">
-          <li><b data-gh="stars">·</b><span>stars</span></li>
-          <li><b data-gh="forks">·</b><span>forks</span></li>
-          <li><b data-gh="tag">v0.2.5</b><span>latest release</span></li>
-        </ul>
-        <div class="open-grid">
-          <article class="open-card">
-            <h3>MIT licensed</h3>
-            <p>Free to use, change and share, with no account, subscription or paid tier. Read the <a href="https://github.com/AryanM24/folio/blob/main/LICENSE">license</a>.</p>
-          </article>
-          <article class="open-card">
-            <h3>Contribute</h3>
-            <p>Found a bug or want a format? <a href="https://github.com/AryanM24/folio/issues">Open an issue</a>, or send a pull request. <a href="https://github.com/AryanM24/folio/blob/main/CONTRIBUTING.md">Contributing</a> covers the workflow, and <a href="https://github.com/AryanM24/folio/blob/main/docs/ARCHITECTURE.md">the architecture notes</a> show where things live.</p>
-          </article>
-          <article class="open-card">
-            <h3>Build it yourself</h3>
-            <p>Clone the repo, run <code>make run</code> and Folio opens. You need macOS 15 and a Swift 6.2 toolchain. Steps are in the <a href="https://github.com/AryanM24/folio#build-from-source">README</a>.</p>
-          </article>
-          <article class="open-card">
-            <h3>Follow along</h3>
-            <p>Every release is listed on <a href="https://github.com/AryanM24/folio/releases">GitHub Releases</a>, with the full history in the <a href="https://github.com/AryanM24/folio/blob/main/CHANGELOG.md">changelog</a>.</p>
-          </article>
-        </div>
-        <div class="actions">
-          <a class="btn btn-secondary btn-lg" href="https://github.com/AryanM24/folio" rel="noopener"><svg class="icon" aria-hidden="true"><use href="#i-star"/></svg>Star on GitHub<span class="count" data-gh="stars" hidden></span></a>
-          <a class="btn btn-secondary btn-lg" href="https://github.com/AryanM24/folio/blob/main/CONTRIBUTING.md"><svg class="icon" aria-hidden="true"><use href="#i-github"/></svg>Contribute</a>
-        </div>
-      </div>
-    </section>
-
     <!-- FAQ: keep in sync with the FAQPage JSON-LD in <head>. -->
     <section class="faq" id="faq" aria-labelledby="faq-title">
       <div class="container">
@@ -498,34 +460,48 @@
           <h2 id="faq-title">Questions</h2>
         </header>
         <div class="faq-list">
-          <article class="faq-item">
-            <h3>Is Folio free?</h3>
+          <details class="faq-item">
+            <summary><h3>Is Folio free?</h3><svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary>
+            <div class="faq-answer">
             <p>Yes. Folio is free and open source under the <a href="https://github.com/AryanM24/folio/blob/main/LICENSE">MIT license</a>. There is no account, no subscription and no paid tier.</p>
-          </article>
-          <article class="faq-item">
-            <h3>What file types does Folio open?</h3>
+          </div>
+          </details>
+          <details class="faq-item">
+            <summary><h3>What file types does Folio open?</h3><svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary>
+            <div class="faq-answer">
             <p>PDFs; Word, RTF, OpenDocument and HTML documents; Excel, CSV, TSV and ODS spreadsheets; images including HEIC, RAW, PSD and SVG; audio and video; Markdown and code in 30+ languages; archives such as zip, 7z, tar, rar and iso; and fonts and 3D models. It converts between 108 source formats, 1,041 conversion pairs in all (<a href="https://github.com/AryanM24/folio/blob/main/docs/FORMATS.md">full list</a>).</p>
-          </article>
-          <article class="faq-item">
-            <h3>Does Folio upload my files?</h3>
+          </div>
+          </details>
+          <details class="faq-item">
+            <summary><h3>Does Folio upload my files?</h3><svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary>
+            <div class="faq-answer">
             <p>No. Files are read and written only on your Mac, and the on-device AI features use Apple's frameworks locally. There is no account, analytics or telemetry. The only network request Folio makes is a once-a-day update check with GitHub, which sends nothing about you or your files and can be turned off in Settings › General.</p>
-          </article>
-          <article class="faq-item">
-            <h3>Which macOS version does Folio need?</h3>
+          </div>
+          </details>
+          <details class="faq-item">
+            <summary><h3>Which macOS version does Folio need?</h3><svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary>
+            <div class="faq-answer">
             <p>macOS 15 or later on an Apple silicon Mac. Summaries and questions about PDFs and documents need macOS 26 with Apple Intelligence.</p>
-          </article>
-          <article class="faq-item">
-            <h3>How do I convert files with Folio?</h3>
+          </div>
+          </details>
+          <details class="faq-item">
+            <summary><h3>How do I convert files with Folio?</h3><svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary>
+            <div class="faq-answer">
             <p>Select files and press ⇧⌘C, right-click in Finder and choose Quick Actions › Convert with Folio, or drop them on Folio in the menu bar. Pick a format and a quality: lossless, balanced or small. Results are new files next to the originals, which are never overwritten.</p>
-          </article>
-          <article class="faq-item">
-            <h3>Can AI coding agents use Folio?</h3>
+          </div>
+          </details>
+          <details class="faq-item">
+            <summary><h3>Can AI coding agents use Folio?</h3><svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary>
+            <div class="faq-answer">
             <p>Yes. The app includes a <code>folio</code> command and a local MCP server, so Claude Code, Cursor, Codex or Claude Desktop can convert, compress, preview and read files with the same engine. It has no delete, overwrite, shell or network tools, and only touches folders you allow (<a href="https://github.com/AryanM24/folio/blob/main/docs/AGENTS.md">agent docs</a>).</p>
-          </article>
-          <article class="faq-item">
-            <h3>Why does macOS say it can't check Folio for malware?</h3>
+          </div>
+          </details>
+          <details class="faq-item">
+            <summary><h3>Why does macOS say it can't check Folio for malware?</h3><svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary>
+            <div class="faq-answer">
             <p>The current build is signed with a Developer ID but not notarized yet. The first time you open it, go to System Settings › Privacy &amp; Security, find the message about Folio and click Open Anyway. You only do this once, and after that Folio keeps itself up to date.</p>
-          </article>
+          </div>
+          </details>
         </div>
       </div>
     </section>
