@@ -18,6 +18,18 @@ import Testing
         func storedRed(_ image: CGImage) -> UInt8 { CFDataGetBytePtr(image.dataProvider!.data)![299 * image.bytesPerRow] }
         #expect(storedRed(p3) < storedRed(kept) - 5)
     }
+
+    @Test func animatedExportsUseTheChosenProfileToo() throws {
+        let frames = [0.0, 1.0].map { _ in AnimatedImage.Frame(image: TestImages.cgImage(width: 40, height: 30), delay: 0.25) }
+        let source = try SourceImage(data: AnimatedImage(frames: frames, loopCount: 0).encoded(as: .png))
+        #expect(source.frameCount == 2)
+        var options = ExportOptions(format: .png)
+        options.profile = .displayP3
+        let out = try AnimatedImage(data: ImageSaver.export(source, recipe: EditRecipe(), assets: InMemoryAssetStore(), options: options))
+        let decoded = try out.frames.map { try $0.decoded() }
+        #expect(decoded.count == 2)
+        #expect(decoded.allSatisfy { ($0.colorSpace?.name as String?)?.contains("P3") == true })
+    }
 }
 
 /// Phase 2 integration: markup as layers, paint in layer space, perspective, canvas size,

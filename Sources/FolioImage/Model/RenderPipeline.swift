@@ -41,12 +41,13 @@ nonisolated enum RenderPipeline {
         scale: Double = 1,
         cropped: Bool = true,
         final: Bool = false,
-        flattenFor type: UTType? = nil
+        flattenFor type: UTType? = nil,
+        colorSpace: CGColorSpace? = nil
     ) throws -> CGImage {
         let graph = try composite(
             source, recipe: recipe, assets: assets, scale: scale, cropped: cropped, final: final, flattenFor: type)
         let format: CIFormat = source.bitsPerComponent > 8 && final ? .RGBA16 : .RGBA8
-        return try rasterize(graph.image, extent: graph.extent, format: format, colorSpace: source.colorSpace)
+        return try rasterize(graph.image, extent: graph.extent, format: format, colorSpace: colorSpace ?? source.colorSpace)
     }
 
     /// The Core Image graph for `recipe` applied to `source` (parameters as in

@@ -27,7 +27,7 @@ nonisolated enum ImageSaver {
             return try ImageCodec.strippingMetadata(source.data)
         }
         if source.frameCount > 1, AnimatedImage.canAnimate(type) {
-            return try animated(source, recipe: recipe, assets: assets, as: type)
+            return try animated(source, recipe: recipe, assets: assets, as: type, colorSpace: colorSpace)
         }
         let properties = ImageCodec.propertiesForSaving(source.properties, strip: recipe.stripMetadata)
         if recipe.hdr == .keepIfPresent,
@@ -56,11 +56,14 @@ nonisolated enum ImageSaver {
     }
 
     /// Every frame of an animated source with the recipe applied, keeping delays and loop count.
-    private static func animated(_ source: SourceImage, recipe: EditRecipe, assets: any AssetStore, as type: UTType) throws -> Data {
+    /// `colorSpace` converts every frame to that profile; `nil` keeps the frames' own.
+    private static func animated(
+        _ source: SourceImage, recipe: EditRecipe, assets: any AssetStore, as type: UTType, colorSpace: CGColorSpace?
+    ) throws -> Data {
         try AnimatedImage(data: source.data).encoded(as: type) { image in
             // shortcut: each frame becomes a SourceImage through a PNG round trip; fine at GIF sizes.
             let frame = try SourceImage(data: ImageCodec.encode(image, as: .png))
-            return try RenderPipeline.render(frame, recipe: recipe, assets: assets, final: true, flattenFor: type)
+            return try RenderPipeline.render(frame, recipe: recipe, assets: assets, final: true, flattenFor: type, colorSpace: colorSpace)
         }
     }
 
