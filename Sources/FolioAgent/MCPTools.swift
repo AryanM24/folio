@@ -80,7 +80,7 @@ public nonisolated struct Arguments: Sendable {
 
 /// The tools Folio exposes. Descriptions are the prompt, so they say what's safe.
 public nonisolated enum MCPTools {
-    public static let all: [MCPTool] = [inspect, convert, run, extract, preview, formats, rename] + VideoTools.all
+    public static let all: [MCPTool] = [inspect, convert, run, extract, preview, formats, rename, makePDF] + VideoTools.all
 
     // MARK: folio_rename
 
@@ -236,7 +236,7 @@ public nonisolated enum MCPTools {
         definition: definition(
             "folio_convert", title: "Convert files",
             description:
-                "Convert or compress local files on this Mac with native engines (no installs): documents, spreadsheets, images, PDF, audio and video. Never overwrites or modifies inputs; new files get a free name. Returns each output path, size before and after, fidelity and a verification result. Use quality \"lossless\" when the user asks for no quality loss; it fails rather than degrading. Omit \"to\" to compress in the same format. Call folio_inspect first if unsure which targets a file supports.",
+                "Convert or compress local files on this Mac with native engines (no installs): documents, spreadsheets, images, PDF, audio and video. Never overwrites or modifies inputs; new files get a free name. Returns each output path, size before and after, fidelity and a verification result. Use quality \"lossless\" when the user asks for no quality loss; it fails rather than degrading. Omit \"to\" to compress in the same format. Call folio_inspect first if unsure which targets a file supports. To make a designed PDF from Markdown, use folio_make_pdf instead.",
             input: [
                 "type": "object",
                 "properties": [

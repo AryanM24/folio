@@ -98,6 +98,7 @@ public nonisolated enum CLI {
         """
 
     static let commands: [Command] = [
+        pdfCommand,
         Command(
             name: "convert", summary: "Convert or compress files",
             help: """

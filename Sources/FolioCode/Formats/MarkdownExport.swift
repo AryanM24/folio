@@ -3,10 +3,9 @@ import FolioKit
 
 /// Markdown to HTML, PDF and Word.
 ///
-/// HTML is the rendered page itself. PDF and Word go through `NSAttributedString`'s HTML
-/// import, then the Cocoa text system paginates (PDF) or writes Office Open XML (Word). That
-/// keeps both exports headless (they also run from Finder Quick Actions) and gives real
-/// pagination with selectable text. Exports always use the light theme.
+/// HTML is the rendered page itself. PDF is typeset by ``DesignedPDF``. Word goes through
+/// `NSAttributedString`'s HTML import, then the Cocoa text system writes Office Open XML.
+/// All exports are headless (they also run from Finder Quick Actions) and use the light theme.
 enum MarkdownExport {
     nonisolated static func html(markdown: String, title: String) -> String {
         HTMLPage.document(body: MarkdownRenderer.render(markdown), title: title)
@@ -29,8 +28,9 @@ enum MarkdownExport {
         }
     }
 
+    /// Typeset by ``DesignedPDF`` (report theme). The title is the document's first heading.
     static func pdf(markdown: String, title: String) throws -> Data {
-        try PrintSupport.pdf(from: attributedString(markdown: markdown, title: title), title: title)
+        try DesignedPDF.render(markdown: markdown).data
     }
 
     static func docx(markdown: String, title: String) throws -> Data {
@@ -108,7 +108,7 @@ public enum PrintSupport {
     }
 
     /// Source code in the editor's light-theme colors, for printing.
-    static func coloredSource(_ text: String, language: Language, fontSize: CGFloat) -> NSAttributedString {
+    nonisolated static func coloredSource(_ text: String, language: Language, fontSize: CGFloat) -> NSAttributedString {
         let font = NSFont.monospacedSystemFont(ofSize: fontSize, weight: .regular)
         let result = NSMutableAttributedString(string: text, attributes: [.font: font, .foregroundColor: NSColor.black])
         guard language != .plain else { return result }
