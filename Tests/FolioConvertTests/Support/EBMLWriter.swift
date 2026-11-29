@@ -127,6 +127,7 @@ enum EBMLWriter {
         let reader = try AVAssetReader(asset: asset)
         let vo = AVAssetReaderTrackOutput(track: video, outputSettings: nil)
         reader.add(vo)
+        var readers = [reader]
         var ao: AVAssetReaderTrackOutput?
         if let audio = try await asset.loadTracks(withMediaType: .audio).first {
             let af = try await audio.load(.formatDescriptions)[0]
@@ -137,8 +138,12 @@ enum EBMLWriter {
             let cookie =
                 CMAudioFormatDescriptionGetMagicCookie(af, sizeOut: &cookieSize).map { Data(bytes: $0, count: cookieSize) } ?? Data()
             source.asc = decoderSpecificInfo(cookie)
+            // Its own reader: draining one output of a shared reader can stall the other for good.
+            let audioReader = try AVAssetReader(asset: asset)
             ao = AVAssetReaderTrackOutput(track: audio, outputSettings: nil)
-            reader.add(ao!)
+            audioReader.add(ao!)
+            audioReader.startReading()
+            readers.append(audioReader)
         }
         reader.startReading()
         while let buffer = vo.copyNextSampleBuffer() {
@@ -163,6 +168,7 @@ enum EBMLWriter {
                 source.audio.append(Sample(data: packet, pts: pts, dts: pts, key: true))
             }
         }
+        _ = readers  // keeps the audio reader alive while its output is drained
         return source
     }
 

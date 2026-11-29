@@ -370,7 +370,7 @@ extension MatroskaTests {
             let result = await Engine.run(ConvertRequest(inputs: [mkv], target: .mov, quality: .lossless)).results[0]
             #expect(result.status == .failed)
             #expect([.corruptInput, .tooLarge].contains(result.error?.code), "\(String(describing: result.error))")
-            #expect(clock.now - start < .seconds(10))
+            #expect(clock.now - start < .seconds(60))  // ~1 s alone; the clock also counts queueing behind other suites
         }
         // Many tracks share one limit: 8 tracks of 4-byte frames each stay under it alone, not together; 65 tracks is too many.
         for (size, tracks) in [(4, 8), (1, 65)] {

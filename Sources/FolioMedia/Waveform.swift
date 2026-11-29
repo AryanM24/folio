@@ -80,9 +80,15 @@ nonisolated enum Waveform {
         guard reader.startReading() else {
             throw FolioError("Couldn't read the sound: \(reader.error?.localizedDescription ?? "unknown error")")
         }
-        var acc = PeakAccumulator(expectedSamples: Int(duration.seconds * analysisRate), bins: bins)
+        let job = UncheckedSendable((reader, output))  // used only on the GCD thread below
+        let expected = Int(duration.seconds * analysisRate)
+        // copyNextSampleBuffer blocks, so read on a GCD thread: on the shared pool it starved other work.
+        return try await offPool { try peaks(job.value.0, job.value.1, expectedSamples: expected) }
+    }
+
+    private static func peaks(_ reader: AVAssetReader, _ output: AVAssetReaderOutput, expectedSamples: Int) throws -> [Float] {
+        var acc = PeakAccumulator(expectedSamples: expectedSamples, bins: bins)
         while let buffer = output.copyNextSampleBuffer() {
-            try Task.checkCancellation()
             guard let block = buffer.dataBuffer else { continue }
             var length = 0
             var pointer: UnsafeMutablePointer<CChar>?
