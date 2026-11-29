@@ -118,6 +118,7 @@ nonisolated extension VideoAgent {
         if c.retime.segments.count > 1 { o["speed_ramp"] = c.retime.segments.map { [$0.start.json, round3($0.speed.doubleValue)] } }
         if c.retime.reversed { o["reversed"] = true }
         if !c.effects.isEmpty { o["effects"] = c.effects.map(effectJSON) }
+        if let masks = c.masks, !masks.isEmpty { o["masks"] = VideoOps.maskSummaries(c) }
         if let t = c.transitionIn { o["transition_in"] = [snake(t.kind.rawValue), t.duration.json] as [Any] }
         if let t = c.transitionOut { o["transition_out"] = [snake(t.kind.rawValue), t.duration.json] as [Any] }
         let tr = c.transform

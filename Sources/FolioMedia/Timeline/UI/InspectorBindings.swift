@@ -172,6 +172,7 @@ nonisolated extension EffectKind {
         case .denoise: "Denoise"
         case .grade: "Grade"
         case .letterbox(let aspect, _): "Letterbox \(String(format: "%.2f", aspect)):1"
+        case .stylize(let s): s.kind.title
         }
     }
 }
@@ -183,4 +184,23 @@ extension RGBA {
     }
 
     var color: Color { Color(.sRGB, red: red, green: green, blue: blue, opacity: alpha) }
+}
+
+nonisolated extension StyleEffect.Kind {
+    var title: String {
+        switch self {
+        case .glow: "Glow"
+        case .posterize: "Posterize"
+        case .pixelate: "Pixelate"
+        case .halftone: "Halftone"
+        case .vhs: "VHS"
+        case .chromaticAberration: "Chromatic Aberration"
+        case .mirror: "Mirror"
+        case .invert: "Invert"
+        case .blackAndWhite: "Black & White"
+        case .edge: "Edges"
+        case .noiseReduction: "Noise Reduction"
+        case .lumaKey: "Luma Key"
+        }
+    }
 }

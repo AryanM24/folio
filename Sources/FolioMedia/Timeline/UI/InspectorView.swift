@@ -739,6 +739,11 @@ extension TitleAnimation {
         case .slideDown: "Slide Down"
         case .scale: "Scale"
         case .typewriter: "Typewriter"
+        case .wordByWord: "Word by Word"
+        case .pop: "Pop"
+        case .blurIn: "Blur In"
+        case .slideLeft: "Slide Left"
+        case .slideRight: "Slide Right"
         }
     }
 }

@@ -64,6 +64,11 @@ nonisolated struct CaptionStyle: Codable, Equatable, Sendable {
     var maxDuration = Time(value: 3, timescale: 1)
     /// Colour of the word being spoken, or `nil` for no highlight.
     var highlight: RGBA?
+    /// `true` keeps the words already spoken in the highlight colour (karaoke), `nil`/`false`
+    /// lights only the word being spoken.
+    var highlightSpoken: Bool?
+    /// The named look this style came from, for the editor's picker (`CaptionPreset`).
+    var preset: String?
 }
 
 /// A cue as it plays: timeline time, cut words removed.
