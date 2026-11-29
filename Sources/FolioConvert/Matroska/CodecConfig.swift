@@ -105,13 +105,17 @@ nonisolated enum CodecConfig {
 
     /// The pixel shape DisplayWidth × DisplayHeight implies for the stored picture, in lowest terms; nil for square pixels.
     /// The ratio holds whatever DisplayUnit says (pixels, centimetres, inches or an aspect ratio).
+    /// Sizes come straight from the file, so anything outside 1...65535 is ignored rather than multiplied.
     static func pixelAspect(_ t: MatroskaTrack) -> (Int, Int)? {
-        guard t.displayWidth > 0, t.displayHeight > 0, t.width > 0, t.height > 0 else { return nil }
-        let h = t.displayWidth * t.height, v = t.displayHeight * t.width
+        let sizes = 1...65535
+        guard [t.displayWidth, t.displayHeight, t.width, t.height].allSatisfy(sizes.contains) else { return nil }
+        // Each product is below 2^32, so UInt64 can't overflow.
+        let h = UInt64(t.displayWidth) * UInt64(t.height), v = UInt64(t.displayHeight) * UInt64(t.width)
         guard h != v else { return nil }
         var (a, b) = (h, v)
         while b != 0 { (a, b) = (b, a % b) }
-        return (h / a, v / a)
+        guard let x = Int32(exactly: h / a), let y = Int32(exactly: v / a) else { return nil }
+        return (Int(x), Int(y))
     }
 
     static func audio(

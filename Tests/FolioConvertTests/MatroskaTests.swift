@@ -346,6 +346,13 @@ extension MatroskaTests {
         #expect(CodecConfig.pixelAspect(track) == nil, "square pixels need no ratio")
         (track.displayWidth, track.displayHeight) = (16, 9)  // DisplayUnit 3: only the shape
         #expect(CodecConfig.pixelAspect(track)! == (64, 45))
+        // A crafted file's sizes: no crash, and no ratio.
+        for (w, h) in [(Int.max, Int.max), (Int.max, 1), (65536, 576), (0, 576)] {
+            (track.displayWidth, track.displayHeight) = (w, h)
+            #expect(CodecConfig.pixelAspect(track) == nil)
+            let format = try #require(CodecConfig.description(track))
+            #expect(CMFormatDescriptionGetExtension(format, extensionKey: kCMFormatDescriptionExtension_PixelAspectRatio) == nil)
+        }
         (track.displayWidth, track.displayHeight) = (1024, 576)
         let format = try #require(CodecConfig.description(track))
         let par = CMFormatDescriptionGetExtension(format, extensionKey: kCMFormatDescriptionExtension_PixelAspectRatio) as? [String: Int]
