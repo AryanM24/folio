@@ -18,18 +18,23 @@ nonisolated enum PDFComparer {
         enum CodingKeys: String, CodingKey { case kind, page, text }
     }
 
-    struct PageChange: Encodable, Sendable, Hashable {
-        /// 1-based.
+    struct PageChange: Encodable, Sendable, Hashable, Identifiable {
+        /// 1-based, in the revision (in the original when `onlyIn` is "original").
         let page: Int
+        /// 1-based page in the original it was compared with, which differs from `page` once
+        /// pages were inserted or removed before it.
+        var originalPage: Int? = nil
         /// Share of pixels that differ, 0…1.
         let changed: Double
         /// The area that changed, in the revision's page space: [x, y, width, height].
         let box: [Double]?
         /// "original" or "revision" when the page exists in only one of them.
         let onlyIn: String?
+        var id: String { "\(onlyIn ?? "both"):\(page)" }
 
         enum CodingKeys: String, CodingKey {
             case page, changed, box
+            case originalPage = "original_page"
             case onlyIn = "only_in"
         }
     }
@@ -110,21 +115,78 @@ nonisolated enum PDFComparer {
         }
 
         var pages: [PageChange] = []
-        for index in 0..<max(original.pageCount, revision.pageCount) {
-            guard let a = original.page(at: index), let b = revision.page(at: index) else {
-                pages.append(
-                    PageChange(page: index + 1, changed: 1, box: nil, onlyIn: index < original.pageCount ? "original" : "revision"))
-                continue
-            }
-            if let diff = visualDiff(a, b), diff.changed > 0 {
+        for pair in alignPages(pageWords(old, count: original.pageCount), pageWords(new, count: revision.pageCount)) {
+            switch pair {
+            case (let i?, nil):
+                pages.append(PageChange(page: i + 1, originalPage: i + 1, changed: 1, box: nil, onlyIn: "original"))
+            case (nil, let j?):
+                pages.append(PageChange(page: j + 1, changed: 1, box: nil, onlyIn: "revision"))
+            case (let i?, let j?):
+                guard let a = original.page(at: i), let b = revision.page(at: j), let diff = visualDiff(a, b), diff.changed > 0
+                else { continue }
                 let box = diff.box.map { [$0.minX, $0.minY, $0.width, $0.height].map { (Double($0) * 10).rounded() / 10 } }
-                pages.append(PageChange(page: index + 1, changed: (diff.changed * 10000).rounded() / 10000, box: box, onlyIn: nil))
+                pages.append(
+                    PageChange(
+                        page: j + 1, originalPage: i + 1, changed: (diff.changed * 10000).rounded() / 10000, box: box, onlyIn: nil))
+            case (nil, nil): continue
             }
         }
         let truncated = changes.count > maxChanges
         return Result(
             originalPages: original.pageCount, revisionPages: revision.pageCount, identical: changes.isEmpty && pages.isEmpty,
             text: Array(changes.prefix(maxChanges)), pages: pages, truncated: truncated)
+    }
+
+    private static func pageWords(_ words: [Word], count: Int) -> [Set<String>] {
+        var pages = [Set<String>](repeating: [], count: count)
+        for word in words where word.page < count { pages[word.page].insert(word.text.lowercased()) }
+        return pages
+    }
+
+    /// Pairs original and revision pages in order by how much text they share (Jaccard),
+    /// keeping the pairing with the most similarity, so an inserted or removed page shows as
+    /// such instead of making every later page look changed. Pages with no text (scans)
+    /// pair with each other by position. Unpaired pages come back with `nil` on the other side.
+    static func alignPages(_ original: [Set<String>], _ revision: [Set<String>]) -> [(Int?, Int?)] {
+        let n = original.count, m = revision.count
+        // shortcut: past 4M page pairs, pair by position; align in bands if huge diffs matter.
+        guard n * m <= 4_000_000 else {
+            return (0..<max(n, m)).map { ($0 < n ? $0 : nil, $0 < m ? $0 : nil) }
+        }
+        func similarity(_ i: Int, _ j: Int) -> Double {
+            let a = original[i], b = revision[j]
+            if a.isEmpty || b.isEmpty { return a.isEmpty && b.isEmpty ? 0.5 : 0 }
+            let shared = a.intersection(b).count
+            return Double(shared) / Double(a.count + b.count - shared)
+        }
+        // score[i][j]: the best total similarity pairing the first i original and j revision pages.
+        var score = [Double](repeating: 0, count: (n + 1) * (m + 1))
+        var sims = [Double](repeating: 0, count: n * m)
+        for i in 0..<n {
+            for j in 0..<m {
+                let sim = similarity(i, j)
+                sims[i * m + j] = sim
+                let diagonal = sim > 0 ? score[i * (m + 1) + j] + sim : 0
+                score[(i + 1) * (m + 1) + j + 1] = max(score[i * (m + 1) + j + 1], score[(i + 1) * (m + 1) + j], diagonal)
+            }
+        }
+        var pairs: [(Int?, Int?)] = []
+        var i = n, j = m
+        while i > 0 || j > 0 {
+            let here = score[i * (m + 1) + j]
+            if i > 0, j > 0, sims[(i - 1) * m + j - 1] > 0, here == score[(i - 1) * (m + 1) + j - 1] + sims[(i - 1) * m + j - 1] {
+                pairs.append((i - 1, j - 1))
+                i -= 1
+                j -= 1
+            } else if i > 0, j == 0 || here == score[(i - 1) * (m + 1) + j] {
+                pairs.append((i - 1, nil))
+                i -= 1
+            } else {
+                pairs.append((nil, j - 1))
+                j -= 1
+            }
+        }
+        return pairs.reversed()
     }
 
     struct VisualDiff {

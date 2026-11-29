@@ -45,6 +45,20 @@ import Testing
         #expect(result.json.contains("\"only_in\":\"revision\""))
     }
 
+    @Test func insertedAndRemovedPagesDontShiftTheRest() throws {
+        let texts = [0: "alpha bravo charlie", 1: "delta echo foxtrot", 2: "golf hotel india", 3: "juliet kilo lima"]
+        let original = Fixtures.document(pages: 4, extra: texts)
+        // The revision drops page 2 and inserts a new page before the last one.
+        let bytes = try #require(original.dataRepresentation())
+        let revision = try #require(PDFDocument(data: bytes))
+        revision.removePage(at: 1)
+        let inserted = try #require(Fixtures.document(pages: 1, extra: [0: "mike november oscar papa"]).page(at: 0))
+        revision.insert(inserted, at: 2)
+        let pages = PDFComparer.compare(original, revision).pages
+        #expect(pages.map(\.id) == ["original:2", "revision:3"])
+        #expect(pages.allSatisfy { $0.changed == 1 })
+    }
+
     @Test func toolReportIsJSONAndChangesPDFIsMarkedUp() throws {
         let folder = try Fixtures.temporaryFolder()
         let a = try Fixtures.write(Fixtures.document(pages: 1, extra: [0: "alpha beta"]), to: folder, name: "v1")
