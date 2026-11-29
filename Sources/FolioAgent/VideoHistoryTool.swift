@@ -26,7 +26,13 @@ extension VideoTools {
         await output {
             let url = try existing(try args.requiredString("project"), context)
             let action = try args.string("action") ?? "list"
-            if action != "list" { _ = try context.policy.check(url.path(percentEncoded: false), .write) }
+            _ = try context.policy.check(url.path(percentEncoded: false), action == "list" ? .read : .write)
+            // The log lives in a folder beside the project: it needs the same permission, and must be a real folder.
+            let folder = VideoAgent.historyFolder(for: url)
+            _ = try context.policy.check(folder.path(percentEncoded: false), action == "list" ? .read : .write)
+            if (try? folder.resourceValues(forKeys: [.isSymbolicLinkKey]))?.isSymbolicLink == true {
+                throw ConvertError(.unsupportedInput, "The history folder \(folder.lastPathComponent) is a link; Folio won't use it.")
+            }
             let json = try await VideoAgent.history(url, request: try request(args, dropping: ["project"]))
             return (json, "\(url.lastPathComponent) history", nil)
         }

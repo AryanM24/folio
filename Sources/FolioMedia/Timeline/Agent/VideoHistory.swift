@@ -4,6 +4,9 @@ public import Foundation
 /// The action log and named snapshots of a project (`ProjectHistory`): what agents use to
 /// save a state, list what was done, and take back an action by its id.
 public nonisolated extension VideoAgent {
+    /// The folder a project's history is kept in, beside it.
+    static func historyFolder(for project: URL) -> URL { ProjectHistory(project: project).folder }
+
     /// `action`: `list` (default), `save` (a snapshot called `name`, with an optional `note`),
     /// `restore` (a snapshot by `name`), `undo` (the action `id`, or the latest) or `delete`
     /// (a snapshot). Restoring and undoing are recorded as actions too, so they can be undone.
@@ -11,6 +14,7 @@ public nonisolated extension VideoAgent {
         let args = try AgentArgs.parse(request)
         try args.only(["action", "name", "note", "id"])
         let history = ProjectHistory(project: project)
+        try history.checkFolder()
         let action = try args.string("action") ?? "list"
         var out: [String: Any] = [:]
         switch action {

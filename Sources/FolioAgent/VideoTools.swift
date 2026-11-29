@@ -179,6 +179,9 @@ public nonisolated enum VideoTools {
         await output {
             let url = try existing(try args.requiredString("project"), context)
             _ = try context.policy.check(url.path(percentEncoded: false), .write)
+            if !(try args.bool("dry_run") ?? false) {
+                _ = try context.policy.check(VideoAgent.historyFolder(for: url).path(percentEncoded: false), .write)
+            }
             guard let ops = args.values["ops"], case .array = ops else { throw ArgumentError("“ops” must be a list of op objects.") }
             let json = try await VideoAgent.edit(
                 url, ops: try data(ops), dryRun: try args.bool("dry_run") ?? false, check: checker(context.policy)

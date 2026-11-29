@@ -15,15 +15,19 @@ nonisolated struct ProjectHistory: Sendable {
         /// Seconds since 1970.
         var time: Double
         var summary: String
-        /// The state before this action, relative to the history folder.
-        var file: String
+
+        /// Where the state before this action is kept. Built from the id, never read from the index.
+        var file: String { "actions/\(id).folio-video" }
     }
 
     struct Snapshot: Codable, Equatable, Sendable {
         var name: String
         var time: Double
         var note: String?
-        var file: String
+        /// A UUID naming the file; anything else in the index is rejected.
+        var uid: String
+
+        var file: String { "snapshots/\(uid).folio-video" }
     }
 
     struct Index: Codable, Equatable, Sendable {
@@ -44,12 +48,48 @@ nonisolated struct ProjectHistory: Sendable {
 
     private var indexURL: URL { folder.appending(path: "index.json") }
 
+    /// index.json is untrusted: entries whose id or uid isn't the expected shape are dropped.
     func load() -> Index {
-        guard let data = try? Data(contentsOf: indexURL), let index = try? JSONDecoder().decode(Index.self, from: data) else { return Index() }
+        guard (try? checkFolder()) != nil, let data = try? Data(contentsOf: indexURL),
+            var index = try? JSONDecoder().decode(Index.self, from: data)
+        else { return Index() }
+        index.actions = index.actions.filter { $0.id.wholeMatch(of: /a[0-9]{1,9}/) != nil }
+        index.snapshots = index.snapshots.filter { UUID(uuidString: $0.uid) != nil }
         return index
     }
 
+    /// The history folder must be a real folder, not a link to somewhere else.
+    func checkFolder() throws {
+        let values = try? folder.resourceValues(forKeys: [.isSymbolicLinkKey])
+        if values?.isSymbolicLink == true { throw FolioError("The history folder \(folder.lastPathComponent) is a link; Folio won't use it.") }
+    }
+
+    /// `relative` inside the history folder, after resolving links; throws if it points elsewhere.
+    private func contained(_ relative: String) throws -> URL {
+        var root = Self.resolved(folder).path(percentEncoded: false)
+        while root.count > 1, root.hasSuffix("/") { root.removeLast() }
+        let url = Self.resolved(folder.appending(path: relative))
+        guard url.path(percentEncoded: false).hasPrefix(root + "/") else { throw FolioError("History file \(relative) is outside the history folder.") }
+        return url
+    }
+
+    /// `url` with every link resolved in the part that exists (the rest may not exist yet).
+    private static func resolved(_ url: URL) -> URL {
+        var existing = url.standardizedFileURL
+        var rest: [String] = []
+        while !FileManager.default.fileExists(atPath: existing.path(percentEncoded: false)), existing.pathComponents.count > 1 {
+            rest.insert(existing.lastPathComponent, at: 0)
+            existing = existing.deletingLastPathComponent()
+        }
+        return rest.reduce(existing.resolvingSymlinksInPath()) { $0.appending(path: $1) }
+    }
+
+    private func remove(_ relative: String) {
+        if let url = try? contained(relative) { try? FileManager.default.removeItem(at: url) }
+    }
+
     private func save(_ index: Index) throws {
+        try checkFolder()
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
@@ -57,13 +97,13 @@ nonisolated struct ProjectHistory: Sendable {
     }
 
     private func write(_ data: Data, as file: String) throws {
-        let url = folder.appending(path: file)
-        try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
-        try data.write(to: url, options: .atomic)
+        try checkFolder()
+        try FileManager.default.createDirectory(at: folder.appending(path: file).deletingLastPathComponent(), withIntermediateDirectories: true)
+        try data.write(to: try contained(file), options: .atomic)
     }
 
     func read(_ file: String) throws -> Data {
-        guard let data = FileManager.default.contents(atPath: folder.appending(path: file).path(percentEncoded: false)) else {
+        guard let data = FileManager.default.contents(atPath: try contained(file).path(percentEncoded: false)) else {
             throw FolioError("The history file \(file) is missing.")
         }
         return data
@@ -77,10 +117,10 @@ nonisolated struct ProjectHistory: Sendable {
         var index = load()
         let id = "a\(index.next)"
         index.next += 1
-        let action = Action(id: id, time: date.timeIntervalSince1970, summary: summary, file: "actions/\(id).folio-video")
+        let action = Action(id: id, time: date.timeIntervalSince1970, summary: summary)
         try write(before, as: action.file)
         index.actions.append(action)
-        for old in index.actions.dropLast(Self.limit) { try? FileManager.default.removeItem(at: folder.appending(path: old.file)) }
+        for old in index.actions.dropLast(Self.limit) { remove(old.file) }
         index.actions = Array(index.actions.suffix(Self.limit))
         try save(index)
         return action
@@ -100,7 +140,7 @@ nonisolated struct ProjectHistory: Sendable {
         var index = load()
         guard let i = index.actions.firstIndex(where: { $0.id == id }) else { return [] }
         let dropped = index.actions[i...]
-        for action in dropped { try? FileManager.default.removeItem(at: folder.appending(path: action.file)) }
+        for action in dropped { remove(action.file) }
         index.actions.removeSubrange(i...)
         try save(index)
         return dropped.map(\.id)
@@ -113,14 +153,14 @@ nonisolated struct ProjectHistory: Sendable {
         let name = name.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !name.isEmpty else { throw FolioError("A snapshot needs a name.") }
         var index = load()
-        let slug = String(name.lowercased().map { $0.isLetter || $0.isNumber ? $0 : "-" }.prefix(40))
-        let file = "snapshots/\(slug)-\(UUID().uuidString.prefix(8)).folio-video"
+        let uid = UUID().uuidString
         if let old = index.snapshots.first(where: { $0.name.caseInsensitiveCompare(name) == .orderedSame }) {
-            try? FileManager.default.removeItem(at: folder.appending(path: old.file))
+            remove(old.file)
             index.snapshots.removeAll { $0 == old }
         }
-        try write(project, as: file)
-        index.snapshots.append(Snapshot(name: name, time: date.timeIntervalSince1970, note: note, file: file))
+        let snapshot = Snapshot(name: name, time: date.timeIntervalSince1970, note: note, uid: uid)
+        try write(project, as: snapshot.file)
+        index.snapshots.append(snapshot)
         try save(index)
     }
 
@@ -136,7 +176,7 @@ nonisolated struct ProjectHistory: Sendable {
         let s = try snapshot(name)
         var index = load()
         index.snapshots.removeAll { $0 == s }
-        try? FileManager.default.removeItem(at: folder.appending(path: s.file))
+        remove(s.file)
         try save(index)
     }
 
