@@ -255,7 +255,7 @@ final class ResultCard {
     private init(model: ResultCardModel) {
         self.model = model
         var actions = ResultCardActions()
-        let box = WeakBox<ResultCard>()
+        let box = WeakBox()
         actions.copy = { box.value?.copy() }
         actions.reveal = { box.value?.reveal() }
         actions.open = { box.value?.open() }
@@ -401,6 +401,7 @@ final class ResultCard {
 }
 
 /// Lets closures handed to a panel reach their owner without a retain cycle.
-final class WeakBox<T: AnyObject> {
-    weak var value: T?
+/// Not generic: Swift 6.3.3's optimizer crashed on the generic version's deinit in release builds.
+final class WeakBox {
+    weak var value: ResultCard?
 }
