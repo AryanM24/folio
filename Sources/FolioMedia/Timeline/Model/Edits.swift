@@ -362,7 +362,10 @@ nonisolated extension Project {
     /// `timelineWords()`, one range per contiguous selection). Each range shrinks by
     /// `padding` at both ends, so neighbouring words keep their consonants, and snaps
     /// inwards to whole frames.
-    mutating func cut(wordRanges: [TimeRange], padding: Time = Time(value: 1, timescale: 25)) throws {
+    ///
+    /// `protecting` tracks (music and effects beds, see `bedTracks`) are never cut or rippled:
+    /// a bed keeps playing under the tightened dialogue instead of losing a slice mid-note.
+    mutating func cut(wordRanges: [TimeRange], padding: Time = Time(value: 1, timescale: 25), protecting: Set<TrackID> = []) throws {
         let rate = settings.frameRate
         let ranges = wordRanges.compactMap { r -> TimeRange? in
             let shrunk = TimeRange(start: rate.ceil(r.start + padding), end: rate.floor(r.end - padding))
@@ -370,12 +373,14 @@ nonisolated extension Project {
         }
         let cuts = merged(ranges)
         guard !cuts.isEmpty else { return }
+        let spared = Set(tracks.indices.filter { protecting.contains(tracks[$0].id) })
         let targets = Set(
             tracks.indices.filter { t in
-                tracks[t].clips.contains { clip in clip.content.usesSourceTime && cuts.contains { $0.overlaps(clip.range) } }
+                !spared.contains(t)
+                    && tracks[t].clips.contains { clip in clip.content.usesSourceTime && cuts.contains { $0.overlaps(clip.range) } }
             })
         for t in targets { try requireUnlocked(t) }
-        removeTime(cuts, rippling: targets)
+        removeTime(cuts, rippling: targets, sparing: spared)
     }
 
     /// Removes the gaps on a track, but only where every track that would ripple with it is
@@ -753,18 +758,18 @@ nonisolated extension Project {
     }
 
     /// The tracks a ripple on `targets` touches, and whether markers move with it.
-    private func rippleSet(_ targets: Set<Int>) -> (tracks: [Int], movesMarkers: Bool) {
+    private func rippleSet(_ targets: Set<Int>, sparing: Set<Int> = []) -> (tracks: [Int], movesMarkers: Bool) {
         let synced = targets.contains { tracks[$0].isSyncLocked }
         var all = targets
         if synced {
-            for t in tracks.indices where tracks[t].isSyncLocked && !tracks[t].isLocked { all.insert(t) }
+            for t in tracks.indices where tracks[t].isSyncLocked && !tracks[t].isLocked && !sparing.contains(t) { all.insert(t) }
         }
         return (all.sorted(), synced)
     }
 
     /// Removes `ranges` (any order) from `targets` and the tracks that ripple with them.
-    private mutating func removeTime(_ ranges: [TimeRange], rippling targets: Set<Int>) {
-        let (all, movesMarkers) = rippleSet(targets)
+    private mutating func removeTime(_ ranges: [TimeRange], rippling targets: Set<Int>, sparing: Set<Int> = []) {
+        let (all, movesMarkers) = rippleSet(targets, sparing: sparing)
         var regroup = Regroup()
         for r in merged(ranges).reversed() {
             for t in all { tracks[t].removeTime(r, regroup: &regroup) }

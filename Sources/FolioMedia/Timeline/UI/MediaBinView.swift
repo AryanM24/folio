@@ -12,6 +12,7 @@ struct MediaBinView: View {
                 .frame(maxWidth: .infinity)
             switch editor.binTab {
             case .media: MediaList(editor: editor)
+            case .assets: AssetsList(editor: editor)
             case .transcript: TranscriptPanel(editor: editor)
             }
         }
@@ -25,8 +26,11 @@ private struct MediaList: View {
 
     var body: some View {
         let missing = editor.missingSources
+        let sources = editor.visibleSources
         ScrollView {
             VStack(alignment: .leading, spacing: 8) {
+                searchField
+                if editor.footageHits.isEmpty == false { results }
                 if missing.isEmpty == false {
                     VStack(alignment: .leading, spacing: 8) {
                         Text(missing.count == 1 ? "1 file can’t be found" : "\(missing.count) files can’t be found")
@@ -38,7 +42,8 @@ private struct MediaList: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .background(Hero.dangerSoft, in: .rect(cornerRadius: Hero.Radius.lg))
                 }
-                ForEach(editor.project.sources) { source in
+                folders
+                ForEach(sources) { source in
                     SourceRow(editor: editor, source: source, isMissing: missing.contains { $0.id == source.id })
                 }
                 if editor.project.sources.isEmpty {
@@ -47,6 +52,8 @@ private struct MediaList: View {
                     )
                     .font(.system(size: 12)).foregroundStyle(Hero.muted)
                     .fixedSize(horizontal: false, vertical: true)
+                } else if sources.isEmpty {
+                    Text("Nothing here matches.").font(.system(size: 12)).foregroundStyle(Hero.muted)
                 }
                 Button("Import Media…", systemImage: "plus") { editor.chooseMedia() }
                     .buttonStyle(.hero(.tertiary, size: .sm, fullWidth: true))
@@ -56,6 +63,162 @@ private struct MediaList: View {
             .padding(.bottom, 12)
         }
         .scrollIndicators(.never)
+    }
+
+    /// Filters the bin as you type; Return also looks inside the footage (on screen, in pictures’ text, and what was said).
+    private var searchField: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            TextField(
+                "Search names, tags and footage",
+                text: Binding(
+                    get: { editor.binQuery },
+                    set: {
+                        editor.binQuery = $0; if $0.isEmpty { editor.footageHits = [] }
+                    })
+            )
+            .textFieldStyle(.hero)
+            .onSubmit { editor.searchFootage() }
+            .accessibilityLabel("Search the media bin")
+            if editor.binQuery.isEmpty == false {
+                Button("Search Inside Footage", systemImage: "sparkle.magnifyingglass") { editor.searchFootage() }
+                    .buttonStyle(.hero(.tertiary, size: .sm, fullWidth: true))
+                    .help("Finds shots by what’s on screen, text in the picture and words spoken (from transcripts)")
+            }
+        }
+    }
+
+    private var results: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            HStack {
+                Text("Found in footage").font(.system(size: 12, weight: .semibold)).foregroundStyle(Hero.foreground)
+                Spacer()
+                Button("Clear") { editor.footageHits = [] }.buttonStyle(.hero(.ghost, size: .sm))
+            }
+            ForEach(editor.footageHits) { hit in
+                HStack(spacing: 8) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(hit.name).font(.system(size: 12, weight: .medium)).foregroundStyle(Hero.foreground).lineLimit(1)
+                        Text("\(Timecode.ruler(hit.start, step: 1))–\(Timecode.ruler(hit.end, step: 1)) · \(hit.why.first ?? hit.kind)")
+                            .font(.system(size: 11)).foregroundStyle(Hero.muted).lineLimit(2).monospacedDigit()
+                    }
+                    Spacer(minLength: 0)
+                    Button {
+                        editor.insert(hit)
+                    } label: {
+                        Image(systemName: "plus.rectangle.on.rectangle")
+                    }
+                    .buttonStyle(.hero(.ghost, size: .sm, iconOnly: true))
+                    .disabled(hit.source == nil)
+                    .help("Insert this stretch at the playhead")
+                    .accessibilityLabel("Insert \(hit.name) from \(Timecode.ruler(hit.start, step: 1))")
+                }
+                .padding(8)
+                .background(Hero.default, in: .rect(cornerRadius: Hero.Radius.md))
+            }
+        }
+    }
+
+    @ViewBuilder private var folders: some View {
+        let rows = editor.folderRows
+        if rows.isEmpty == false || editor.project.sources.isEmpty == false {
+            VStack(alignment: .leading, spacing: 2) {
+                FolderRow(editor: editor, title: "All Media", symbol: "tray.full", depth: 0, folder: nil)
+                ForEach(rows, id: \.folder.id) { row in
+                    FolderRow(editor: editor, title: row.folder.name, symbol: "folder", depth: row.depth + 1, folder: row.folder.id)
+                }
+                Button("New Folder", systemImage: "folder.badge.plus") { editor.newFolder() }
+                    .buttonStyle(.hero(.ghost, size: .sm))
+            }
+        }
+    }
+}
+
+/// A folder (or "All Media") in the bin: click to open it, drop media on it to file it there.
+private struct FolderRow: View {
+    let editor: TimelineEditor
+    let title: String
+    let symbol: String
+    let depth: Int
+    let folder: FolderID?
+
+    var body: some View {
+        let selected = editor.binFolder == folder
+        Button {
+            editor.binFolder = folder
+        } label: {
+            HStack(spacing: 6) {
+                Image(systemName: symbol).frame(width: 16)
+                Text(title).lineLimit(1)
+                Spacer(minLength: 0)
+            }
+            .font(.system(size: 12, weight: selected ? .semibold : .regular))
+            .padding(.leading, CGFloat(depth) * 14)
+        }
+        .buttonStyle(.hero(.ghost, size: .sm, fullWidth: true, isSelected: selected))
+        .dropDestination(for: URL.self) { urls, _ in
+            let ids = editor.project.sources.filter { s in urls.contains { $0.path(percentEncoded: false) == s.path } }.map(\.id)
+            editor.move(ids, to: folder)
+            return ids.isEmpty == false
+        }
+        .contextMenu {
+            if let folder {
+                Button("Rename…") { editor.rename(folder: folder) }
+                Button("Delete Folder") { editor.delete(folder: folder) }
+            }
+            Button("New Folder…") { editor.newFolder() }
+        }
+    }
+}
+
+private struct AssetsList: View {
+    let editor: TimelineEditor
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 8) {
+                Text("Shared by every project. Drop files into the folder in Finder, or add them here.")
+                    .font(.system(size: 12)).foregroundStyle(Hero.muted).fixedSize(horizontal: false, vertical: true)
+                HStack(spacing: 8) {
+                    Button("Add…", systemImage: "plus") { editor.addAssets() }
+                    Button("Show in Finder", systemImage: "folder") { editor.revealAssets() }
+                }
+                .buttonStyle(.hero(.tertiary, size: .sm, fullWidth: true))
+                ForEach(editor.assets, id: \.name) { asset in
+                    HStack(spacing: 8) {
+                        Image(systemName: icon(asset.kind)).foregroundStyle(Hero.muted).frame(width: 18)
+                        Text(asset.name).font(.system(size: 12, weight: .medium)).foregroundStyle(Hero.foreground)
+                            .lineLimit(1).truncationMode(.middle)
+                        Spacer(minLength: 0)
+                        Button {
+                            editor.importAsset(asset)
+                        } label: {
+                            Image(systemName: "plus.rectangle.on.rectangle")
+                        }
+                        .buttonStyle(.hero(.ghost, size: .sm, iconOnly: true))
+                        .help("Add to this project’s media")
+                        .accessibilityLabel("Add \(asset.name) to the project")
+                    }
+                    .padding(8)
+                    .contextMenu { Button("Move to Trash") { editor.removeAsset(asset) } }
+                }
+                if editor.assets.isEmpty {
+                    Text("No assets yet.").font(.system(size: 12)).foregroundStyle(Hero.muted)
+                }
+            }
+            .padding(.horizontal, 12)
+            .padding(.bottom, 12)
+        }
+        .scrollIndicators(.never)
+        .onAppear { editor.refreshAssets() }
+    }
+
+    private func icon(_ kind: String) -> String {
+        switch kind {
+        case "audio": "waveform"
+        case "image": "photo"
+        case "lut": "paintpalette"
+        default: "film"
+        }
     }
 }
 
@@ -95,6 +258,24 @@ private struct SourceRow: View {
         .onTapGesture(count: 2) { if isMissing == false { editor.place(source) } }
         .draggable(source.url) { thumbnail.frame(width: 56, height: 32).clipShape(.rect(cornerRadius: Hero.Radius.sm)) }
         .accessibilityElement(children: .combine)
+        .contextMenu {
+            Button("Rename…") { editor.promptRename(source: source.id) }
+            Menu("Move to Folder") {
+                Button("All Media (top level)") { editor.move([source.id], to: nil) }
+                ForEach(editor.folderRows, id: \.folder.id) { row in
+                    Button(editor.project.folderPath(row.folder.id)) { editor.move([source.id], to: row.folder.id) }
+                }
+            }
+            Menu("Rating") {
+                ForEach(0...5, id: \.self) { stars in
+                    Button(stars == 0 ? "No Rating" : String(repeating: "★", count: stars)) { editor.rate(source.id, stars) }
+                }
+            }
+            Button("Add Tag…") { editor.promptTag(source.id) }
+            ForEach(source.tags ?? [], id: \.self) { tag in
+                Button("Remove Tag “\(tag)”") { editor.removeTag(tag, from: source.id) }
+            }
+        }
     }
 
     @ViewBuilder private var thumbnail: some View {
@@ -115,6 +296,8 @@ private struct SourceRow: View {
         if let d = source.duration { parts.append(Timecode.ruler(d.seconds, step: 1)) }
         if let w = source.width, let h = source.height { parts.append("\(w)×\(h)") }
         if source.kind == .audio { parts.append("Sound") }
+        if let stars = source.rating { parts.append(String(repeating: "★", count: stars)) }
+        if let tags = source.tags, tags.isEmpty == false { parts.append(tags.prefix(3).map { "#\($0)" }.joined(separator: " ")) }
         return parts.joined(separator: " · ")
     }
 }
@@ -170,6 +353,8 @@ private struct TranscriptPanel: View {
                     .help("Remove the pauses from every clip with sound")
                 Button("Cut Fillers") { editor.removeFillerWords() }
                     .help("Remove “um”, “uh” and set-off “like”")
+                Button("Cut Repeats") { editor.removeRepeatedWords() }
+                    .help("Remove stutters and restarts (“I I think”), keeping the last try")
             }
             .buttonStyle(.hero(.tertiary, size: .sm, fullWidth: true))
         }

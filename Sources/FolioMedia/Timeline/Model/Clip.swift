@@ -24,6 +24,7 @@ nonisolated enum MarkerTag {}
 nonisolated enum GroupTag {}
 nonisolated enum EffectTag {}
 nonisolated enum CaptionTag {}
+nonisolated enum FolderTag {}
 
 typealias ClipID = Identifier<ClipTag>
 typealias TrackID = Identifier<TrackTag>
@@ -33,6 +34,8 @@ typealias MarkerID = Identifier<MarkerTag>
 typealias GroupID = Identifier<GroupTag>
 typealias EffectID = Identifier<EffectTag>
 typealias CaptionID = Identifier<CaptionTag>
+/// A folder in the media bin.
+typealias FolderID = Identifier<FolderTag>
 
 /// What a clip shows or plays.
 nonisolated enum ClipContent: Codable, Equatable, Sendable {
@@ -376,6 +379,9 @@ nonisolated struct AudioSettings: Codable, Equatable, Sendable {
     var fadeOut = Time.zero
     /// Run the sound through Voice Isolation (rendered once, cached).
     var isolateVoice = false
+    /// Spectral noise reduction, 0…1 (rendered once into a cached copy of the sound, after
+    /// voice isolation and before EQ). `nil` or 0 is off.
+    var noiseReduction: Double?
     /// Parametric EQ, rendered once into a cached copy of the sound. `nil` or empty is flat.
     var eq: [EQBand]?
 

@@ -181,16 +181,21 @@ nonisolated enum VideoOps {
             if let m = try a.double("min_s", in: 0.05...60) { parameters.minimumDuration = Time(seconds: m) }
             if let pad = try a.double("padding_s", in: 0...2) { parameters.padding = Time(seconds: pad) }
             var ranges: [TimeRange] = []
-            let spoken = spokenSources(p)
+            // Dialogue only: music and effects beds are neither analysed nor cut.
+            let dialogue = p.dialogueSources
+            let spoken = spokenSources(p).filter { dialogue.contains($0.id) }
+            let beds = p.bedTracks
+            let before = p.duration(excluding: beds)
             for (n, source) in spoken.enumerated() {
                 let quiet = try await Silence.ranges(in: try readable(source), parameters: parameters) {
                     context.progress?((Double(n) + $0) / Double(max(1, spoken.count)), "finding silence")
                 }
                 ranges += quiet.flatMap { p.timelineRanges(forSource: source.id, range: $0) }
             }
-            let before = p.duration
-            if !ranges.isEmpty { try p.cut(wordRanges: ranges, padding: .zero) }
-            return ["removed_s": (before - p.duration).json, "cuts": merged(ranges).count]
+            if !ranges.isEmpty { try p.cut(wordRanges: ranges, padding: .zero, protecting: beds) }
+            var result: [String: Any] = ["removed_s": (before - p.duration(excluding: beds)).json, "cuts": merged(ranges).count]
+            if !beds.isEmpty { result["left_alone"] = p.tracks.filter { beds.contains($0.id) }.map(\.name) }
+            return result
 
         case "remove_fillers":
             let includeLike = try a.bool("include_like") ?? true
@@ -198,9 +203,10 @@ nonisolated enum VideoOps {
             let ranges = p.transcripts.flatMap { t in
                 FillerWords.find(in: t, includeLike: includeLike).flatMap { p.timelineRanges(forSource: t.sourceID, range: $0.range) }
             }
-            let before = p.duration
-            if !ranges.isEmpty { try p.cut(wordRanges: ranges) }
-            return ["removed": ranges.count, "removed_s": (before - p.duration).json]
+            let beds = p.bedTracks
+            let before = p.duration(excluding: beds)
+            if !ranges.isEmpty { try p.cut(wordRanges: ranges, protecting: beds) }
+            return ["removed": ranges.count, "removed_s": (before - p.duration(excluding: beds)).json]
 
         case "transcribe":
             let found = try await transcribe(p, language: try a.string("language"), context: context)

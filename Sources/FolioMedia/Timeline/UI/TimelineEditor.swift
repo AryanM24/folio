@@ -33,7 +33,7 @@ enum InspectorTab: String, CaseIterable, Hashable {
 }
 
 enum BinTab: String, CaseIterable, Hashable {
-    case media, transcript
+    case media, assets, transcript
     var title: String { rawValue.capitalized }
 }
 
@@ -56,6 +56,12 @@ final class TimelineEditor {
     var scale = TimelineScale()
     var inspectorTab = InspectorTab.video
     var binTab = BinTab.media
+    /// The media bin's filter: words in a name or tag (and what Search Footage looks for), and the open folder.
+    var binQuery = ""
+    var binFolder: FolderID?
+    /// What the last footage search found, and the shared assets folder's contents.
+    var footageHits: [FootageHit] = []
+    var assets: [AssetLibrary.Asset] = []
     var showsExport = false
     var showsHistory = false
     var showsSettings = false

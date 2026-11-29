@@ -106,7 +106,9 @@ public nonisolated enum VideoAgent {
     /// (sentences, words on request), `beats` and `fillers`.
     public static func analyze(_ url: URL, request: Data, progress: Progress? = nil) async throws -> Data {
         let args = try AgentArgs.parse(request)
-        try args.only(["kinds", "language", "silence_threshold_db", "silence_min_s", "scene_threshold", "words", "offset", "limit"])
+        try args.only([
+            "kinds", "language", "silence_threshold_db", "silence_min_s", "scene_threshold", "words", "offset", "limit", "beats_per_bar",
+        ])
         let kinds = try (args.array("kinds") ?? ["scenes", "silence", "loudness"]).map {
             guard let s = $0 as? String, ["scenes", "silence", "loudness", "transcript", "beats", "fillers"].contains(s) else {
                 throw args.fail("“kinds” takes scenes, silence, loudness, transcript, beats, fillers.")
@@ -119,6 +121,7 @@ public nonisolated enum VideoAgent {
         if let t = try args.double("silence_threshold_db", in: -90...0) { silence.threshold = t }
         if let m = try args.double("silence_min_s", in: 0.05...60) { silence.minimumDuration = Time(seconds: m) }
         let (sceneParameters, silenceParameters) = (scene, silence)
+        let beatsPerBar = try args.int("beats_per_bar") ?? 4
         let locale = try args.string("language").map(Locale.init(identifier:)) ?? .current
         let transcriptArgs = UncheckedSendable(args)
         // Speech, sound and picture passes read the file independently, so they run at once:
@@ -168,7 +171,11 @@ public nonisolated enum VideoAgent {
                         if wantsTranscript { out["transcript"] = try transcriptJSON(transcript, args: transcriptArgs.value) }
                     default:
                         let onsets = try await BeatDetection.onsets(in: url, progress: step)
-                        out["beats"] = ["times_s": onsets.map(\.time.json), "count": onsets.count]
+                        var beats: [String: Any] = ["times_s": onsets.map(\.time.json), "count": onsets.count]
+                        if let grid = try await BeatDetection.grid(in: url, beatsPerBar: beatsPerBar) {
+                            beats.merge(beatsJSON(grid)) { $1 }
+                        }
+                        out["beats"] = beats
                     }
                     return UncheckedSendable(out)
                 }
@@ -177,6 +184,16 @@ public nonisolated enum VideoAgent {
         }
         progress?(1, "done")
         return try encode(result)
+    }
+
+    /// Tempo, the beat grid with its strengths and position in the bar, and the downbeats (bar starts), in source time.
+    static func beatsJSON(_ grid: BeatDetection.Grid, limit: Int = 5000) -> [String: Any] {
+        [
+            "tempo_bpm": (grid.tempo * 10).rounded() / 10, "tempo_confidence": round3(grid.confidence),
+            "beats_per_bar": grid.beatsPerBar,
+            "grid": grid.beats.prefix(limit).map { [$0.time.json, round3($0.strength), $0.inBar] as [Any] },
+            "downbeats_s": grid.downbeats.prefix(limit).map(\.json),
+        ]
     }
 
     /// Sentences (a pause of 0.7 s or 25 words also ends one), and words on request, paged.
@@ -285,6 +302,7 @@ public nonisolated enum VideoAgent {
                 switch p.kind {
                 case .reverse: "reverse"
                 case .voiceIsolation: "voice_isolation"
+                case .noiseReduction: "noise_reduction"
                 case .equalize: "eq"
                 case .denoise: "denoise"
                 case .stabilization: "stabilization"

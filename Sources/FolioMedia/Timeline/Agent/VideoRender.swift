@@ -230,9 +230,18 @@ nonisolated enum VideoRender {
                 default: break
                 }
             }
+            // The sound's chain is isolation, then noise reduction, then EQ; each reads the one before.
+            func isolated() -> URL { clip.audio.isolateVoice ? (VoiceIsolation.cachedFile(for: url) ?? url) : url }
+            let strength = clip.audio.noiseReduction ?? 0
+            if strength > 0 {
+                add("nr\(clip.audio.isolateVoice)\(strength)" + source.path, "reducing noise") {
+                    _ = try await SpectralDenoise.render(isolated(), strength: strength)
+                }
+            }
             if let eq = clip.audio.eq, !eq.isEmpty {
-                add("eq\(clip.audio.isolateVoice)\(eq)" + source.path, "equalizing") {
-                    let input = clip.audio.isolateVoice ? (VoiceIsolation.cachedFile(for: url) ?? url) : url
+                add("eq\(clip.audio.isolateVoice)\(strength)\(eq)" + source.path, "equalizing") {
+                    let cleaned = isolated()
+                    let input = strength > 0 ? (SpectralDenoise.cachedFile(for: cleaned, strength: strength) ?? cleaned) : cleaned
                     _ = try await AudioEQ.render(input, eq: eq)
                 }
             }

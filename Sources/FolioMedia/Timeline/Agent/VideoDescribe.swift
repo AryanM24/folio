@@ -138,6 +138,7 @@ nonisolated extension VideoAgent {
         if a.fadeIn > .zero { o["fade_in_s"] = a.fadeIn.json }
         if a.fadeOut > .zero { o["fade_out_s"] = a.fadeOut.json }
         if a.isolateVoice { o["isolate_voice"] = true }
+        if let nr = a.noiseReduction, nr > 0 { o["noise_reduction"] = round3(nr) }
         if let eq = a.eq { o["eq_bands"] = eq.count }
         if !a.isEnabled { o["audio_enabled"] = false }
         return o

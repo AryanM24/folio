@@ -289,7 +289,7 @@ public nonisolated enum CLI {
         Command(
             name: "video", summary: "Probe, analyse, edit, preview and render video projects",
             help: """
-                Usage: folio video <probe|analyze|project|edit|preview|render|export|exports|capture_frame|inspect_media|history> [ARGS.json | -] [--args JSON] [--out FILE.png] [--json]
+                Usage: folio video <probe|analyze|project|edit|preview|render|export|exports|capture_frame|inspect_media|history|transcript|voices|media|search|assets|manage_assets|skills> [ARGS.json | -] [--args JSON] [--out FILE.png] [--json]
 
                 Runs the matching folio_video_* MCP tool with ARGS, a JSON object read from a file,
                 from stdin (-) or from --args. The arguments and results are the same as the tool's;
@@ -303,13 +303,17 @@ public nonisolated enum CLI {
                   folio video render --args '{"project":"cut.folio-video","preset":"youtube_4k","loudness_lufs":-14}'
                   folio video export --args '{"project":"cut.folio-video","mode":"fcpxml","version":"1.13"}'
                   folio video capture_frame --args '{"project":"cut.folio-video","time_s":12,"format":"heic"}'
+                  folio video transcript --args '{"project":"cut.folio-video","limit":200}'
+                  folio video search --args '{"project":"cut.folio-video","query":"whiteboard"}'
+                  folio video skills --args '{"action":"run","name":"Podcast tighten","project":"cut.folio-video"}'
                 """,
             values: ["args", "out"],
             flags: ["json"]
         ) { inv in
             guard let name = inv.positionals.first, let tool = VideoTools.all.first(where: { $0.name == "folio_video_" + name }) else {
                 throw UsageError(
-                    "Say what to do: probe, analyze, project, edit, preview, render, export, exports, capture_frame or inspect_media.")
+                    "Say what to do: probe, analyze, project, edit, preview, render, export, exports, capture_frame, inspect_media, transcript, voices, media, search, assets, manage_assets or skills."
+                )
             }
             var raw = inv.value("args").map { Data($0.utf8) }
             if raw == nil, inv.positionals.count > 1 {
