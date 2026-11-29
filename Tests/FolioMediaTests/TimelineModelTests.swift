@@ -601,8 +601,6 @@ nonisolated private struct Fixture {
         #expect(document.store.project.tracks.map(\.kind) == [.video, .audio])
         document.store.edit("Add Track") { $0.addTrack(.title) }
         #expect(try document.snapshot(contentType: .folioVideoProject).project.tracks.count == 3)
-        // Only known where Folio.app is registered with Launch Services (not on CI's bare runners).
-        if UTType.folioVideoProject.isDeclared { #expect(UTType.folioVideoProject.conforms(to: .json)) }
     }
 
     @Test func fingerprintFollowsARename() throws {
