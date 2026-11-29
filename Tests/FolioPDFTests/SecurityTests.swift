@@ -57,4 +57,16 @@ import Testing
         #expect(!model.isLocked)
         #expect(model.isProtected)
     }
+
+    @Test func unlockKeepsTheOutline() throws {
+        let folder = try Fixtures.temporaryFolder()
+        let outlined = try #require(Fixtures.outlined(["Intro": 0, "End": 2]))
+        let input = folder.appending(path: "book.pdf")
+        try PDFSecurity.protectedData(outlined, password: "pw").write(to: input)
+        let plain = try PDFOperations.load(try PDFToolJobs.unlock(input, password: "pw"))
+        let root = try #require(plain.outlineRoot)
+        #expect(root.numberOfChildren == 2)
+        #expect(root.child(at: 1)?.label == "End")
+        #expect(root.child(at: 1)?.destination?.page.map { plain.index(for: $0) } == 2)
+    }
 }

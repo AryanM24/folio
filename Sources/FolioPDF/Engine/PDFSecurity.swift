@@ -64,11 +64,13 @@ nonisolated enum PDFSecurity {
             throw FolioError("This password opens “\(name)” but doesn't allow removing its protection. Use the owner password.")
         }
         let plain = PDFDocument()
+        let outline = document.outlineRoot.map { OutlineCopy($0, in: document) }
         while document.pageCount > 0, let page = document.page(at: 0) {
             document.removePage(at: 0)
             plain.insert(page, at: plain.pageCount)
         }
         plain.documentAttributes = document.documentAttributes
+        plain.outlineRoot = outline?.make(in: plain)
         return plain
     }
 
@@ -99,5 +101,29 @@ nonisolated enum PDFSecurity {
         var bytes = [UInt8](repeating: 0, count: 24)
         _ = SecRandomCopyBytes(kSecRandomDefault, bytes.count, &bytes)
         return Data(bytes).base64EncodedString()
+    }
+
+    /// A table of contents by page index, rebuilt in a new document: the original entries'
+    /// destinations don't survive moving their pages.
+    private struct OutlineCopy {
+        var label: String?, page: Int?, point: CGPoint, isOpen: Bool, children: [OutlineCopy]
+
+        init(_ outline: PDFOutline, in document: PDFDocument) {
+            let destination = outline.destination ?? (outline.action as? PDFActionGoTo)?.destination
+            label = outline.label
+            page = destination?.page.map { document.index(for: $0) }.flatMap { $0 == NSNotFound ? nil : $0 }
+            point = destination?.point ?? CGPoint(x: 0, y: kPDFDestinationUnspecifiedValue)
+            isOpen = outline.isOpen
+            children = (0..<outline.numberOfChildren).compactMap { outline.child(at: $0).map { OutlineCopy($0, in: document) } }
+        }
+
+        func make(in document: PDFDocument) -> PDFOutline {
+            let outline = PDFOutline()
+            outline.label = label
+            if let page, let target = document.page(at: page) { outline.destination = PDFDestination(page: target, at: point) }
+            for (index, child) in children.enumerated() { outline.insertChild(child.make(in: document), at: index) }
+            outline.isOpen = isOpen
+            return outline
+        }
     }
 }
