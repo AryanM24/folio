@@ -100,6 +100,36 @@ struct FolderRulesTests {
         #expect(automation.rules(covering: dir.appending(path: "a.txt")).isEmpty)
     }
 
+    @Test func ruleEditsUndoAndRedoOnTheWindowsUndoManager() throws {
+        let dir = try folder()
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let automation = FolderAutomation(store: RuleStore(url: dir.appending(path: "Rules.json")))
+        let undo = UndoManager()
+        undo.groupsByEvent = false
+        func step(_ body: () -> Void) {
+            undo.beginUndoGrouping()
+            body()
+            undo.endUndoGrouping()
+        }
+        let a = FolderRule(name: "A", folder: dir.path)
+        let b = FolderRule(name: "B", folder: dir.path)
+        step { automation.save(a, undoManager: undo) }
+        step { automation.save(b, undoManager: undo) }
+        step { automation.setEnabled(false, a.id, undoManager: undo) }
+        step { automation.remove(a.id, undoManager: undo) }
+        #expect(automation.rules.map(\.name) == ["B"])
+
+        undo.undo()  // the removed rule comes back in its place, still off
+        #expect(automation.rules.map(\.name) == ["A", "B"])
+        #expect(automation.rules[0].enabled == false)
+        undo.undo()
+        #expect(automation.rules[0].enabled == true)
+        undo.redo()
+        undo.redo()
+        #expect(automation.rules.map(\.name) == ["B"])
+        #expect(RuleStore(url: dir.appending(path: "Rules.json")).load().map(\.name) == ["B"])
+    }
+
     /// The FSEvents path: a file dropped into a watched folder is handled without being asked.
     @Test(.timeLimit(.minutes(1))) func watchesTheFolder() async throws {
         let dir = try folder()

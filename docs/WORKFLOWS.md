@@ -39,7 +39,7 @@ Off by default. Switch either on in the menu-bar shelf (the Folio glyph), under 
 - **Copied images.** While Folio is open, it checks the clipboard's change count twice a second. When a new image is copied (PNG, JPEG, or TIFF, which becomes PNG), it runs the engine's *balanced* compress in a scratch folder and puts the smaller image back on the clipboard. If the result isn't smaller, or something else was copied meanwhile, the clipboard is left alone. Copied files, and anything an app marks concealed or transient (password managers), are never touched. Images over 64 MB are skipped.
 - **New screenshots.** Watches the folder macOS saves screenshots to (the Screenshot app's choice in `com.apple.screencapture`, else the Desktop). A new PNG, JPEG or HEIC marked as a screen capture is compressed; if it gets smaller, the original goes to the Trash and the smaller file takes its name. Screenshots that were there before the switch went on are left alone.
 
-The shelf lists the last five results. **Undo** on a clipboard result puts every item and type the clipboard held back (the original is kept in memory until the next optimization). Undo on a screenshot moves the smaller file to the Trash and puts the original back. Nothing is ever deleted.
+The shelf lists the last five results. **Undo** on a clipboard result puts every item and type the clipboard held back (the original is kept in memory until the next optimization). Undo on a screenshot moves the smaller file to the Trash and puts the original back. Nothing is ever deleted. While the shelf or the Automations view is open, the latest result is also on that window's Edit › Undo.
 
 Code: `Sources/Folio/Automation/AutoOptimizer.swift` (`AutoOptimizer`, `ClipboardImage`, `ScreenshotFile`), `AutoOptimizeSection.swift` (the switches, shared with the workspace). Tests: `Tests/FolioTests/AutoOptimizeTests.swift`.
 
@@ -57,7 +57,7 @@ The editor shows a **live preview**: the files in the folder that match right no
 
 **How it runs.** One FSEvents stream (`FSEventsWatcher`) covers every enabled rule's folder, recursively. A new or changed file is read twice, a second apart, and handled only once its size has settled, so downloads and copies finish first. Each rule handles a given file once per session (tracked by file number, so a move doesn't make it new), and tool outputs are never picked up by rules, so a rule can't loop on its own results.
 
-**Undo.** Every run is listed under *Activity* with what it did. **Undo** reverses the steps, last first: the file moves back (unless its old name was taken since, in which case it stays put and the run says so), tags come off, and a tool's outputs go to the Trash.
+**Undo.** Saving, removing and switching rules off or on are undoable with Edit › Undo in the workspace window, and so is adding or removing a row, changing the folder or a tool's options in the editor (typing has the text field's own Undo). Every run is listed under *Activity* with what it did, and the latest run is also on Edit › Undo while the Automations view is open. **Undo** reverses the steps, last first: the file moves back (unless its old name was taken since, in which case it stays put and the run says so), tags come off, and a tool's outputs go to the Trash.
 
 **Storage.** Rules are JSON in `~/Library/Application Support/Folio/Rules.json` (`FOLIO_RULES_FILE` overrides it). A file that can't be read is copied to `Rules.json.unreadable` before anything new is saved.
 
