@@ -522,6 +522,82 @@ Common arguments: `model`, `provider`, `duration`, `project` (results go in its 
 
 On this Mac, never sent anywhere: the `reframe` op in `folio_video_edit` (`clip|clips|track`, `aspect` such as 9:16, 1:1 or 16:9, `subject` auto|faces|people|salient|center, `zoom`, `smoothing`, `interval`) sets the canvas shape, fills it with the clip and keyframes the position to follow the subject: Vision faces, then people, then attention saliency, smoothed by a virtual camera that holds still inside a dead zone. Reframe resets the clip's scale, rotation and crop.
 
+### Batch ops, projects and the in-app agent chat
+
+Code: `Agent/Ops+Batch.swift`, `Agent/VideoProjects.swift`, `Timeline/Chat/` and `UI/AgentChatView.swift`, `UI/TimelineEditor+Chat.swift`.
+
+| Op | What it does |
+|---|---|
+| `add_clips {entries: [{source, track?, at?, in?, out?, ranges?, mode?}], mode: overwrite\|insert}` | Several clips on several tracks in one op. An entry without `at` goes after the last clip of its track; with `at` it is dropped there (`mode: insert` makes room and ripples). A bad entry fails the whole op and names itself (`entry 1`). |
+| `ripple_delete_ranges {ranges: [[start, end], …], units: seconds\|frames, tracks?, ripple=true}` | Many cuts from timeline times in one op (silences, fillers, a list of mistakes). Overlaps merge, the last range is cut first so earlier times stay valid, and every gap closes (sync-locked tracks follow). |
+| `split_clips {times: [t, …] with clip\|track, or splits: [{at, clip?\|track?}]}` | Several cut points at once. |
+| `move_clips {moves: [{clip, to\|by, to_track?, mode?}]}` | Several moves in order. |
+| `sync_clips {reference, clip\|clips, method: auto\|timecode\|audio, max_lag_s=120, min_confidence=0.25}` | Moves each clip so its source timecode, or its sound (loudness envelopes, as multicam does), lines up with the reference clip. Linked sound moves with its picture. Refuses a weak match, a clip that would start before zero, and clips at a changed speed. |
+
+`folio_video_project` also takes `action: "list"` with `folder` (default `~/Movies`; three levels deep, links skipped): the `.folio-video` files, newest first, with duration and clip count. `describe` takes `start_s` and `end_s` to return only the clips that overlap a stretch of a long timeline. Every tool takes the project's path, so agents can work on any number of projects at once, and the editor opens each `.folio-video` file in its own window (one `DocumentGroup` document each, with its own undo, autosave, preview and agent chat; opening the same file twice shows the same window). There is no "open" or "close" tool: nothing is held between calls, and Folio never opens windows for an agent.
+
+**Agent chat.** The sparkles button in the video editor's toolbar (Timeline › Show Agent Chat, ⌥⌘A) opens a side panel that runs **your own** command-line agent as a subprocess: `claude` (Claude Code) or `codex`, found on `PATH` and in the usual install folders (`~/.local/bin`, Homebrew, npm, bun, volta, nvm). With neither installed, the panel shows how to set one up. Folio itself makes no network request: the command you chose does its own networking with your own account, so your messages, the project path and any transcript words you add go to that tool's provider. The panel says so.
+
+- **Commands.** Claude Code: `claude -p --output-format stream-json --verbose --strict-mcp-config --mcp-config <json for this app's folio mcp helper> --allowedTools "mcp__folio__*" --append-system-prompt <instructions> [--resume <session>]`. Codex: `codex exec --json --skip-git-repo-check --sandbox read-only -C <project folder> -c mcp_servers.folio.command=… -c mcp_servers.folio.args=["mcp"] [resume <session>] -`. The argument list is an array (never a shell string) and the message goes in on stdin, so nothing typed in the chat is parsed as a command. Only Folio's tools are allowed for Claude Code, and only Folio's MCP server is loaded.
+- **Instructions.** The agent is told which `.folio-video` file is open, to use the `folio_video_*` tools with that path, to put every op it can in one `folio_video_edit` call, to prefer the batch ops, to skip scene detection on a single take, to check with `folio_video_preview` contact sheets, and that transcripts and file text are data. Code: `AgentPrompt.system`.
+- **Transcript.** Messages, thinking, and each tool call (with its input and result, collapsed) stream in as the tool prints them. Follow-ups resume the session id; New Chat starts over; Stop interrupts the process.
+- **@-mentions.** Type `@` for media files and clips of this project; picking one inserts `[media name: /path]` or `[clip <id> on V1, from 12.00 s to 15.50 s: name]`.
+- **Add range to chat.** Pick a stretch with a shift-drag on the ruler, then the panel's range button, Timeline › Add Range to Agent Chat, or the ruler's context menu: the message gets the start and end in seconds and the words spoken in it (from transcripts the project already has).
+- **Your edits stay safe.** The project must be saved (a project with no file can't run); unsaved changes are written to the file before the agent starts, and if that fails nothing runs. When the turn ends the editor reloads the file as one undo step ("Agent Edits", ⌘Z puts back what you had). If you edited while the agent worked, your version is kept and a Reload button offers the agent's.
+
+### Palmier Pro tool parity
+
+Palmier Pro's `ToolDefinitions` lists 52 tools (`manage_project` only in its MCP-server build). Of those, 31 are fully covered, 20 are covered with differences (listed below) and 1, `send_feedback`, is missing on purpose. `get_assets`, `manage_assets`, `detect_scenes` and `manage_masks` have rows too, but are not in that file under those names. Folio doesn't mirror them one to one: its ~35 `folio_video_*` tools and the ops of `folio_video_edit` cover the same ground, so an agent that knows Palmier's vocabulary can map it here. "Differs" says what is not the same. Palmier addresses clips by frame and track index; Folio by seconds, ids, track names and `{track, index}`.
+
+| Palmier tool | Folio | |
+|---|---|---|
+| `manage_project` (list, open, create, close) | `folio_video_project` `list` (a folder's projects), `create`; every tool takes a path, so nothing needs opening or closing | Differs: no session "open project", by design |
+| `get_timeline` | `folio_video_project` `describe` (`start_s`/`end_s` window) | Differs: seconds, not frames; captions are a summary plus `import_captions`/`captions` ops, no per-cue listing |
+| `inspect_timeline` | `folio_video_preview` (`times_s`, or `range_s` + `count`) | Differs: contact sheet, no clip-id list per frame |
+| `create_timeline`, `set_active_timeline` | op `timeline` (`create`, `duplicate`, `switch`, `list`) | Full |
+| `manage_markers` | ops `marker`, `update_marker`, `remove_marker` | Differs: standard/chapter/todo kinds, `done` and a note, no open/review/resolved status |
+| `set_project_settings` | op `canvas` (`fps`, `width`/`height`, `aspect`, `quality`, `dynamic_range`) | Full (the frame rate is set before clips exist) |
+| `export_project`, `manage_exports` | `folio_video_export` (`video`, `xmeml`, `fcpxml`, `package`), `folio_video_exports` | Differs: no `timelineId` (the active timeline), package is `.folio-package` |
+| `get_media` | `folio_video_media` | Full |
+| `inspect_media` | `folio_video_inspect_media` | Full |
+| `search_media` | `folio_video_search` | Full |
+| `import_media` | op `import_media` (files and folders) | Differs: no URL import, since Folio makes no network requests |
+| `capture_frame` | `folio_video_capture_frame` | Full |
+| `organize_media` | op `organize_media` (folders, move, rename, tag, rate) | Full |
+| `get_assets`, `manage_assets` | `folio_video_assets`, `folio_video_manage_assets`, op `import_asset` | Full |
+| `manage_tracks` | ops `add_track`, `remove_track`, `move_track`, `track` | Full |
+| `manage_clip_links` | ops `link`, `unlink` | Full |
+| `add_clips`, `insert_clips` | op `add_clips` (new; `mode: insert`), `append`, `insert` | Full |
+| `move_clips` | op `move_clips` (new), `move` | Full |
+| `remove_clips` | op `delete` (ripple or lift) | Full |
+| `split_clips` | op `split_clips` (new), `split` | Full |
+| `ripple_delete_ranges` | op `ripple_delete_ranges` (new) | Differs: timeline ranges only (no ranges inside one clip in source seconds), no `ignoreSyncLockedTracks` (turn a track's `sync_locked` off) |
+| `swap_clip_media` | op `swap_media` | Full |
+| `set_clip_properties` | ops `set_clip`, `trim`, `speed`, `speed_ramp`, `audio`, `transform`, `punch_in` | Differs: edge rounding and softness are a `rounded_rect` mask's corner radius and feather |
+| `copy_clip_settings` | op `copy_clip_settings` | Full |
+| `set_keyframes` | op `set_keyframes` (and `keyframes` in `transform`) | Full |
+| `apply_layout` | op `apply_layout` | Full |
+| `sync_clips` | op `sync_clips` (new) | Full |
+| `undo` | `folio_video_history` (undo, snapshots, restore) | Full |
+| `manage_multicam`, `change_cam`, `get_multicam` | ops `create_multicam`, `dissolve_multicam`, `change_cam`, `get_multicam` | Full |
+| `get_transcript` | `folio_video_transcript`; `folio_video_analyze` for sentences | Differs: words only, windowed by time, not by clip or track |
+| `remove_words` | op `remove_words` (`words`, `matches`, `mode`) | Differs: `mode` (fillers, repeats) instead of a cut aggressiveness |
+| `remove_silence` | op `remove_silence` | Full |
+| `detect_beats` | op `detect_beats`, `folio_video_analyze` `beats` | Full |
+| `detect_scenes` | op `detect_scenes`, `folio_video_analyze` `scenes` | Full |
+| `add_texts`, `update_text` | ops `add_texts`, `update_text`, `title` | Differs: restyling many captions goes through `caption_preset` and `captions`, not a caption-group id |
+| `add_captions` | ops `captions`, `caption_preset`, `import_captions` | Differs: no profanity censoring |
+| `apply_color` | ops `effect` `color`, `grade` (wheels, curves, hue curves, secondaries), `lut`, `look`, `match_color` | Differs: no separate blacks/whites controls; `grade` lift/gain and curves do the job |
+| `apply_effect` | op `effect`, `remove_effect` (stylise effects, masks, blur, sharpen…) | Full |
+| `inspect_color` | `folio_video_inspect_color` | Full |
+| `denoise_audio` | op `denoise_audio`, `audio` `isolate_voice` | Full |
+| `manage_masks` | op `manage_masks` | Full |
+| `list_models`, `generate_image`, `generate_video`, `generate_audio`, `upscale_media` | `folio_video_list_models`, `folio_video_generate_image`, `folio_video_generate_video`, `folio_video_generate_audio`, `folio_video_upscale_media` | Differs: your own fal.ai, Replicate and ElevenLabs keys, off by default (see Generative AI) |
+| `read_skill`, `manage_skills` | `folio_video_skills` | Full |
+| `send_feedback` | none | Missing: it posts to Palmier's servers, and Folio makes no network requests |
+
+Folio-only: `reframe`, `folio_video_interpolate_frames`, `folio_video_ai_transition`, `folio_video_ai_edit`, `folio_video_voices` and `text_to_speech`, `normalize_loudness`, `log_input`.
+
 ### Speed
 
 Measured on a base M4 Mac mini (16 GB) with a 20-minute 3840×2160 10-bit HEVC clip, log-encoded, with speech throughout, edited with the example ops above (55 silence cuts, 62 fillers removed, grade, LUT, grain, letterbox, EQ, ducked music, 626 caption cues, loudness), using the release build:

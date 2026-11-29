@@ -78,6 +78,9 @@ final class TimelineEditor {
     @ObservationIgnored let exportQueue = ExportQueue()
     var exportJobs: [ExportQueue.Job] = []
     var showsExportQueue = false
+    /// The agent chat panel at the window's right edge, and its state.
+    var showsChat = false
+    @ObservationIgnored let chat = AgentChat()
     /// The last file exported, for the status bar link.
     var lastExport: URL?
     private(set) var activities: [EditorActivity] = []
@@ -109,6 +112,7 @@ final class TimelineEditor {
         timeObserver = player.addPeriodicTimeObserver(forInterval: CMTime(value: 1, timescale: 30), queue: .main) { [weak self] time in
             MainActor.assumeIsolated { self?.playerMoved(to: time) }
         }
+        chat.editor = self
         observeProject()
         exportObserver = exportQueue.observe { [weak self] in
             Task { @MainActor in self?.exportQueueChanged() }

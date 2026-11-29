@@ -101,6 +101,10 @@ public struct TimelineCommands: Commands {
             .disabled(editor?.rangeSelection == nil)
         Button("Clear Range") { editor?.rangeSelection = nil }
             .disabled(editor?.rangeSelection == nil)
+        Button("Add Range to Agent Chat") { editor?.addRangeToChat() }
+            .disabled(editor?.rangeSelection == nil)
+        Button(editor?.showsChat == true ? "Hide Agent Chat" : "Show Agent Chat") { editor?.showsChat.toggle() }
+            .keyboardShortcut("a", modifiers: [.command, .option])
         Divider()
         Button("Zoom In") { editor?.zoom(by: 1.5) }
             .keyboardShortcut("=")

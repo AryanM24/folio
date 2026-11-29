@@ -603,7 +603,10 @@ final class TimelineCanvas: NSView {
             menu.addItem(item("Delete Marker") { $0.removeMarker(id) })
         default:
             menu.addItem(item("Add Marker") { $0.addMarker() })
-            if editor.rangeSelection != nil { menu.addItem(item("Add Range Marker") { $0.addRangeMarker() }) }
+            if editor.rangeSelection != nil {
+                menu.addItem(item("Add Range Marker") { $0.addRangeMarker() })
+                menu.addItem(item("Add Range to Agent Chat") { $0.addRangeToChat() })
+            }
             menu.addItem(item("Add Title") { $0.addTitle() })
             menu.addItem(item("Add Video Track") { $0.addTrack(.video) })
             menu.addItem(item("Add Audio Track") { $0.addTrack(.audio) })

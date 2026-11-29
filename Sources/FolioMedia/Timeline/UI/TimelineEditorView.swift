@@ -25,6 +25,7 @@ public struct TimelineEditorView: View {
                 ViewerView(editor: editor)
                 InspectorView(editor: editor)
                     .frame(width: 296)
+                if editor.showsChat { AgentChatView(editor: editor) }
             }
             .frame(minHeight: 300)
             resizeHandle
@@ -119,6 +120,7 @@ struct EditorToolbar: View {
             TimelinePicker(editor: editor)
             icon("slider.horizontal.3", "Project settings") { editor.showsSettings = true }
             icon("clock.arrow.circlepath", "History and snapshots") { editor.showsHistory = true }
+            icon("sparkles", editor.showsChat ? "Hide agent chat" : "Show agent chat", selected: editor.showsChat) { editor.showsChat.toggle() }
             HeroToolbarDivider()
             Menu {
                 ForEach(AspectPreset.allCases, id: \.self) { preset in
