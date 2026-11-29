@@ -210,6 +210,7 @@ private struct GeneralSettings: View {
                 detail: "There's no Save to forget. Use File › Revert To to go back to any earlier version of a file."
             ) { Image(systemName: "checkmark.circle.fill").foregroundStyle(Hero.success) }
         }
+        SpaceSettings()
     }
 
     /// New files are saved in the library folder; pick any folder, existing or new.
@@ -224,6 +225,55 @@ private struct GeneralSettings: View {
         guard panel.runModal() == .OK, let url = panel.url else { return }
         WorkspaceModel.shared.setLibrary(url)
         libraryPath = url.path(percentEncoded: false)
+    }
+}
+
+/// Whether Space (spacefs.com) is here, who is signed in, and its mounted drives.
+private struct SpaceSettings: View {
+    private var model: WorkspaceModel { .shared }
+    @State private var account: String?
+
+    var body: some View {
+        let drives = model.spaceDrives
+        let detected = SpaceDrives.isInstalled || !drives.isEmpty
+        SettingsSection(
+            title: "Space",
+            footer: "Folio only reads the files you open on a Space drive, so browsing a big folder doesn't download it."
+        ) {
+            SettingsRow(
+                title: detected ? "Space is detected" : "Space isn't detected",
+                detail: detected ? nil : "Install Space from spacefs.com and its drives show up in the sidebar."
+            ) {
+                HStack(spacing: 8) {
+                    Button("Open Space") {
+                        if let app = model.spaceAppURL {
+                            NSWorkspace.shared.openApplication(at: app, configuration: NSWorkspace.OpenConfiguration())
+                        }
+                    }
+                    .buttonStyle(.hero(.secondary, size: .sm))
+                    .disabled(model.spaceAppURL == nil)
+                    Button("Reveal in Finder") {
+                        NSWorkspace.shared.activateFileViewerSelecting([drives.first?.url ?? SpaceDrives.defaultRoot])
+                    }
+                    .buttonStyle(.hero(.ghost, size: .sm))
+                    .disabled(!detected)
+                }
+            }
+            if SpaceCLI.executable != nil {
+                SettingsRow(title: "Signed in as", detail: account ?? "Not signed in, or the space command didn't answer.") { EmptyView() }
+            }
+            SettingsRow(
+                title: "Mounted drives",
+                detail: drives.isEmpty ? "None mounted." : drives.map(\.name).joined(separator: ", ")
+            ) { EmptyView() }
+        }
+        .task {
+            model.refreshSpace()
+            account = await Task.detached {
+                let output = SpaceCLI.run(["whoami"], timeout: 5)
+                return output.succeeded ? SpaceHistory.parseWhoami(output.out) : nil
+            }.value
+        }
     }
 }
 

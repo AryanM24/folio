@@ -1,4 +1,5 @@
 import AppKit
+import FolioKit
 import Quartz
 
 /// Space-bar previews through the system Quick Look panel, like Finder.
@@ -24,11 +25,29 @@ final class QuickLook: NSObject {
         QLPreviewPanel.shared().reloadData()
     }
 
-    /// Follows the selection while the panel is open, as Finder does.
-    func follow(_ urls: [URL]) {
-        guard isVisible, !urls.isEmpty, urls != self.urls else { return }
+    /// Opens the panel on `urls` even when it's already open (it never toggles it closed).
+    func show(_ urls: [URL]) {
+        guard !urls.isEmpty else { return }
         self.urls = urls
+        QLPreviewPanel.shared().makeKeyAndOrderFront(nil)
         QLPreviewPanel.shared().reloadData()
+    }
+
+    private var pendingFollow: DispatchWorkItem?
+
+    /// Follows the selection while the panel is open, as Finder does. On Space each preview
+    /// downloads the file, so arrowing through a folder waits for the selection to settle.
+    func follow(_ urls: [URL]) {
+        pendingFollow?.cancel()
+        guard isVisible, !urls.isEmpty, urls != self.urls else { return }
+        let apply = { [self] in
+            self.urls = urls
+            QLPreviewPanel.shared().reloadData()
+        }
+        guard urls.contains(where: SpaceDrives.isOnSpace) else { return apply() }
+        let work = DispatchWorkItem(block: apply)
+        pendingFollow = work
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.4, execute: work)
     }
 }
 

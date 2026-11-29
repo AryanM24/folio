@@ -60,6 +60,12 @@ final class WorkspaceModel {
     private(set) var libraryItems: [FileItem] = []
     private(set) var locations: [URL] = []
     private(set) var freeSpace: (available: Int64, total: Int64)?
+    /// Mounted Space drives (spacefs.com), kept current as volumes mount and unmount.
+    private(set) var spaceDrives: [SpaceDrive] = []
+    /// The Space app, when it's installed, for the sidebar's "Mount a drive" row.
+    private(set) var spaceAppURL: URL?
+    /// The file whose Space versions sheet is open.
+    var spaceVersions: SpaceVersionsTarget?
     /// True until the first Recent results land, to show placeholders instead of "empty".
     private(set) var loadingRecent = true
 
@@ -151,7 +157,7 @@ final class WorkspaceModel {
     var currentRoot: URL? {
         guard case .folder(let url) = destination else { return nil }
         let path = url.standardizedFileURL.path(percentEncoded: false)
-        return ([libraryURL] + locations).first { root in
+        return ([libraryURL] + locations + spaceDrives.map(\.url)).first { root in
             let rootPath = root.standardizedFileURL.path(percentEncoded: false)
             return path == rootPath || path.hasPrefix(rootPath.hasSuffix("/") ? rootPath : rootPath + "/")
         }
@@ -196,6 +202,30 @@ final class WorkspaceModel {
         refreshRecent()
         startSpotlight()
         refreshFreeSpace()
+        watchSpace()
+    }
+
+    /// Looks for Space drives now, and again whenever a volume mounts or unmounts or Folio
+    /// comes to the front. The look touches the disk, so it runs off the main thread.
+    private func watchSpace() {
+        let center = NSWorkspace.shared.notificationCenter
+        for name in [NSWorkspace.didMountNotification, NSWorkspace.didUnmountNotification] {
+            center.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in
+                MainActor.assumeIsolated { self?.refreshSpace() }
+            }
+        }
+        NotificationCenter.default.addObserver(forName: NSApplication.didBecomeActiveNotification, object: nil, queue: .main) {
+            [weak self] _ in MainActor.assumeIsolated { self?.refreshSpace() }
+        }
+        refreshSpace()
+    }
+
+    func refreshSpace() {
+        Task {
+            let (drives, app) = await Task.detached { (SpaceDrives.refresh(), SpaceDrives.appURL) }.value
+            if drives != spaceDrives { spaceDrives = drives }
+            if app != spaceAppURL { spaceAppURL = app }
+        }
     }
 
     private func startSpotlight() {
@@ -275,6 +305,7 @@ final class WorkspaceModel {
     }
 
     private func loadFolder(_ url: URL) {
+        ThumbnailCache.shared.resetBudget(for: url)
         folderWatcher?.cancel()
         folderWatcher = url == libraryURL ? nil : FolderWatcher(url) { [weak self] in self?.reloadFolder() }
         if listedFolder != url {

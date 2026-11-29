@@ -291,6 +291,12 @@ struct CommandPalette: View {
                 subtitle: (url.path(percentEncoded: false) as NSString).abbreviatingWithTildeInPath, symbol: "folder", section: .go
             ) { [model] in model.go(.folder(url)) }
         }
+        out += model.spaceDrives.map { drive in
+            Entry(
+                id: "space:" + drive.url.path(percentEncoded: false), title: "Go to \(drive.name)", subtitle: "Space drive",
+                symbol: "externaldrive.badge.icloud", section: .go, keywords: "space cloud drive"
+            ) { [model] in model.go(.folder(drive.url)) }
+        }
         return out
     }
 

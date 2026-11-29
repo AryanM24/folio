@@ -4,6 +4,9 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 
 ## [Unreleased]
 
+### Added
+- **Works with Space** (spacefs.com, a cloud drive that mounts as a folder). Mounted drives appear in a sidebar section and in ⌘K ("Go to <drive>"), and Settings › General shows whether Space is detected, who is signed in and the mounted drives. *Space Versions…* in a file's menu lists its versions from `space history`, with Preview, Save a Copy and Restore This Version. Because a Space mount streams what an app reads, Folio makes thumbnails there only for files that stay on screen, with a small budget per folder, previews a file only after the selection settles, and watches Space folders by polling file metadata. Everything stays out of the way when Space isn't installed.
+
 ## [0.2.5] - 2026-11-29
 
 ### Added
