@@ -290,21 +290,24 @@ nonisolated enum Remux {
     /// Per video track and non-empty frame in file order: decode time minus presentation time (zero or less).
     ///
     /// The times come from the file, so their count is bounded: empty laces aren't recorded (`emit` skips them too),
-    /// and more than one frame per 16 bytes of file is refused rather than allocated. Reordering of more than
-    /// 2 s (beyond Int32 nanoseconds) isn't a real stream either.
+    /// and more than one frame per 16 bytes of file (all tracks together, at most 64 of them) is refused rather than
+    /// allocated. Reordering of more than 2 s (beyond Int32 nanoseconds) isn't a real stream either.
     static func decodeDelays(
         _ input: URL, tracks: Set<UInt64>, cancel: MatroskaConverter.Cancel, progress: (Double) -> Void
     ) throws -> [UInt64: [Int32]] {
         let demuxer = try MatroskaDemuxer(url: input)
+        guard tracks.count <= 64 else { throw ConvertError(.tooLarge, "This Matroska file has more than 64 video tracks.") }
         let limit = max(1024, Int(clamping: demuxer.reader.length / 16))
         var shown: [UInt64: [Int64]] = [:]
+        var recorded = 0  // across every track, so many tracks can't multiply the limit
         while let frame = try demuxer.next() {
             if cancel.isSet { throw CancellationError() }
             guard tracks.contains(frame.track), !frame.data.isEmpty else { continue }
-            shown[frame.track, default: []].append(frame.time)
-            if shown[frame.track]!.count > limit {
+            recorded += 1
+            guard recorded <= limit else {
                 throw ConvertError(.tooLarge, "This Matroska file holds more video frames than its size allows.")
             }
+            shown[frame.track, default: []].append(frame.time)
             progress(demuxer.progress)
         }
         return try shown.mapValues { times in

@@ -337,20 +337,26 @@ struct MatroskaTests {
 
 extension MatroskaTests {
     /// 256 KB of laces, 255 frames to a block: empty ones, then one byte each.
-    private func laced(_ size: Int) -> Data {
+    /// Blocks take turns among `tracks` video tracks.
+    private func laced(_ size: Int, tracks: Int = 1) -> Data {
         typealias W = EBMLWriter
         let header = W.master(MKV.ebml, [W.string(MKV.docType, "matroska")])
-        let track = W.master(
-            MKV.trackEntry,
-            [
-                W.uint(MKV.trackNumber, 1), W.uint(MKV.trackType, 1), W.string(MKV.codecID, "V_MPEG4/ISO/AVC"),
-                W.element(MKV.codecPrivate, Data([1, 0x64, 0, 0x1F, 0xFF, 0xE0, 0])),
-                W.master(MKV.video, [W.uint(MKV.pixelWidth, 16), W.uint(MKV.pixelHeight, 16)]),
-            ])
+        let entries = (1...tracks).map { n in
+            W.master(
+                MKV.trackEntry,
+                [
+                    W.uint(MKV.trackNumber, UInt64(n)), W.uint(MKV.trackType, 1), W.string(MKV.codecID, "V_MPEG4/ISO/AVC"),
+                    W.element(MKV.codecPrivate, Data([1, 0x64, 0, 0x1F, 0xFF, 0xE0, 0])),
+                    W.master(MKV.video, [W.uint(MKV.pixelWidth, 16), W.uint(MKV.pixelHeight, 16)]),
+                ])
+        }
         let frames = Array(repeating: Data(repeating: 0, count: size), count: 255)
-        let block = W.element(MKV.simpleBlock, W.block(track: 1, relative: 0, key: true, frames: frames, lacing: .xiph))
-        let cluster = W.master(MKV.cluster, [W.uint(MKV.timestamp, 0)] + Array(repeating: block, count: 262_144 / block.count))
-        return header + W.element(MKV.segment, W.master(MKV.tracks, [track]) + cluster)
+        let blocks = (1...tracks).map {
+            W.element(MKV.simpleBlock, W.block(track: UInt64($0), relative: 0, key: true, frames: frames, lacing: .xiph))
+        }
+        let count = 262_144 / blocks[0].count
+        let cluster = W.master(MKV.cluster, [W.uint(MKV.timestamp, 0)] + (0..<count).map { blocks[$0 % tracks] })
+        return header + W.element(MKV.segment, W.master(MKV.tracks, entries) + cluster)
     }
 
     @Test("Millions of tiny laces fail fast as CORRUPT_INPUT or TOO_LARGE, without a huge allocation")
@@ -365,6 +371,13 @@ extension MatroskaTests {
             #expect(result.status == .failed)
             #expect([.corruptInput, .tooLarge].contains(result.error?.code), "\(String(describing: result.error))")
             #expect(clock.now - start < .seconds(10))
+        }
+        // Many tracks share one limit: 8 tracks of 4-byte frames each stay under it alone, not together; 65 tracks is too many.
+        for (size, tracks) in [(4, 8), (1, 65)] {
+            let mkv = dir.appending(path: "tracks\(tracks).mkv")
+            try laced(size, tracks: tracks).write(to: mkv)
+            let result = await Engine.run(ConvertRequest(inputs: [mkv], target: .mov, quality: .lossless)).results[0]
+            #expect(result.error?.code == .tooLarge, "\(tracks) tracks: \(String(describing: result.error))")
         }
         #expect(throws: ConvertError.self) { try MatroskaDemuxer.lace(Data([1]), from: 0, mode: 2) }
     }
