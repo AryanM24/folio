@@ -47,6 +47,34 @@ struct MatroskaAudioTests {
         #expect(abs(frames - 13_248) < 2048, "\(frames)")
     }
 
+    @Test("Vorbis sound into mp4: the picture is copied as is and only the sound becomes AAC")
+    func vorbisToMP4() async throws {
+        let dir = try Fixture.folder()
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let mov = dir.appending(path: "clip.mov")
+        try await Fixture.clip(mov, seconds: 1, width: 160, height: 90, audio: false)
+        var source = try await EBMLWriter.read(mov)
+        let vorbis = try MatroskaDemuxer(EBMLReader(data: MatroskaFixtures.vorbis))
+        let track = try #require(vorbis.tracks.first)
+        (source.audioCodec, source.asc, source.rate, source.channels) = ("A_VORBIS", track.codecPrivate, track.sampleRate, track.channels)
+        while let frame = try vorbis.next() {
+            let t = Double(frame.time) / 1e9
+            source.audio.append(EBMLWriter.Sample(data: frame.data, pts: t, dts: t, key: true))
+        }
+        let mkv = dir.appending(path: "clip.mkv")
+        try EBMLWriter.mkv(source, EBMLWriter.Options(lacing: .none)).write(to: mkv)
+
+        let result = await Engine.run(ConvertRequest(inputs: [mkv], target: .mp4)).results[0]
+        #expect(result.status == .ok, "\(String(describing: result.error))")
+        #expect(result.method == "remux" && result.fidelity == .lossy)
+        #expect(result.details["video_codec"] == "h264" && result.details["audio_codec"] == "aac")
+        #expect(result.verification?.passed == true, "\(String(describing: result.verification))")
+        let output = URL(filePath: try #require(result.output))
+        #expect(try await MediaVerify.digests(output, types: [.video]) == MediaVerify.digests(mov, types: [.video]))
+        let sound = try await AVURLAsset(url: output).loadTracks(withMediaType: .audio)[0].load(.formatDescriptions)[0]
+        #expect(CMFormatDescriptionGetMediaSubType(sound) == kAudioFormatMPEG4AAC)
+    }
+
     @Test("Opus CodecDelay is trimmed: the 312 pre-skip samples don't play")
     func opusCodecDelay() async throws {
         let dir = try Fixture.folder()

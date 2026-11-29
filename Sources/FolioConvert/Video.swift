@@ -77,7 +77,8 @@ public nonisolated enum VideoConverter: FamilyConverter {
                 .losslessUnavailable, "Resizing or fitting a size budget means re-encoding, which isn't lossless.",
                 hint: "Use quality balanced, or drop max_dimension and max_bytes.")
         }
-        if job.quality == .lossless || (job.target != job.source && job.quality == .balanced && job.maxBytes == nil && !downscale) {
+        let copies = job.target != job.source && job.quality == .balanced && job.maxBytes == nil && !downscale
+        if job.quality == .lossless || copies {
             if let outcome = try await remux(job, asset) { return outcome }
             if job.quality == .lossless {
                 throw ConvertError(
@@ -85,7 +86,7 @@ public nonisolated enum VideoConverter: FamilyConverter {
                     hint: "Try mov, which holds almost anything, or quality balanced.")
             }
         }
-        return try await transcode(job, asset, info)
+        return try await transcode(job, asset, info, copyVideo: copies)
     }
 
     public static func inspect(_ url: URL, format: Format) async throws -> [String: JSONValue] {
@@ -298,27 +299,34 @@ public nonisolated enum VideoConverter: FamilyConverter {
 
     // MARK: Transcode
 
-    static func transcode(_ job: Job, _ asset: AVURLAsset, _ info: Info) async throws -> Outcome {
+    /// Re-encodes the picture to HEVC (H.264 for 3GP, ProRes for prores). With `copyVideo`, a picture the
+    /// target container holds is copied as it is and only the sound is encoded (Vorbis or Opus into MP4).
+    static func transcode(_ job: Job, _ asset: AVURLAsset, _ info: Info, copyVideo: Bool = false) async throws -> Outcome {
         guard let video = info.video else { throw ConvertError(.unsupportedInput, "This file has no video track.") }
         let small = job.quality == .small
-        let cap = Double(min(small ? 1920 : 3840, job.maxDimension ?? .max))
-        let scale = min(1, cap / max(info.size.width, info.size.height, 1))
-        let width = even(info.size.width * scale), height = even(info.size.height * scale)
-        let sourceFPS = info.fps > 0 ? info.fps : 30
-        let fps = min(sourceFPS, small ? 30 : 60)
-        let interval = sourceFPS > fps + 0.5 ? 1 / fps : 0
-
         let reader = try AVAssetReader(asset: asset)
         let writer = try AVAssetWriter(outputURL: job.output, fileType: fileType(job.target))
+        let copied =
+            copyVideo ? info.videoFormat.map { AVAssetWriterInput(mediaType: .video, outputSettings: nil, sourceFormatHint: $0) } : nil
+        let copying = copied.map(writer.canAdd) ?? false
+        let cap = Double(min(small ? 1920 : 3840, job.maxDimension ?? .max))
+        let scale = copying ? 1 : min(1, cap / max(info.size.width, info.size.height, 1))
+        let width = even(info.size.width * scale), height = even(info.size.height * scale)
+        let sourceFPS = info.fps > 0 ? info.fps : 30
+        let fps = copying ? sourceFPS : min(sourceFPS, small ? 30 : 60)
+        let interval = sourceFPS > fps + 0.5 ? 1 / fps : 0
+
         // Scaling in the decoder's output (IOSurface 420v) is about 40 % faster than scaling in the encoder.
         // shortcut: 8-bit 420v tone-clips HDR/10-bit sources to SDR; use 10-bit 420 buffers when HDR output matters.
         let videoOut = AVAssetReaderTrackOutput(
             track: video,
-            outputSettings: [
-                kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_420YpCbCr8BiPlanarVideoRange,
-                kCVPixelBufferIOSurfacePropertiesKey as String: [String: Any](),
-                kCVPixelBufferWidthKey as String: width, kCVPixelBufferHeightKey as String: height,
-            ])
+            outputSettings: copying
+                ? nil
+                : [
+                    kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_420YpCbCr8BiPlanarVideoRange,
+                    kCVPixelBufferIOSurfacePropertiesKey as String: [String: Any](),
+                    kCVPixelBufferWidthKey as String: width, kCVPixelBufferHeightKey as String: height,
+                ])
         videoOut.alwaysCopiesSampleData = false
         reader.add(videoOut)
 
@@ -357,50 +365,15 @@ public nonisolated enum VideoConverter: FamilyConverter {
             }
         }
 
-        var properties: [String: Any] = [
-            kVTCompressionPropertyKey_PrioritizeEncodingSpeedOverQuality as String: true, AVVideoExpectedSourceFrameRateKey: fps,
-        ]
-        var estimate = Engine.fileSize(job.input)
-        if let maxBytes = job.maxBytes, info.duration > 0 {
-            // 10 % for the container and rate-control overshoot; never above 0.7× the source,
-            // where a re-encode stops paying for itself.
-            var bitrate = Double(maxBytes) * 8 * 0.9 / info.duration - audioBitrate
-            if info.videoBitrate > 0 { bitrate = min(bitrate, info.videoBitrate * 0.7) }
-            guard bitrate >= 100_000 else {
-                throw ConvertError(
-                    .sizeUnreachable,
-                    "\(info.duration.rounded()) s of video can't fit in \(ByteCountFormatter.string(fromByteCount: maxBytes, countStyle: .file)).",
-                    hint: "Raise max_bytes or trim the clip.")
-            }
-            properties[AVVideoAverageBitRateKey] = Int(bitrate)
-            // A hard one-second cap too: the average alone overshoots on short clips.
-            properties[kVTCompressionPropertyKey_DataRateLimits as String] = [bitrate / 8, 1.0]
-            estimate = maxBytes
+        let videoIn: AVAssetWriterInput
+        let codecLabel: String
+        if let copied, copying {
+            try preflight(job, bytes: Engine.fileSize(job.input))
+            (videoIn, codecLabel) = (copied, info.videoCodec.map(codecName) ?? "unknown")
         } else {
-            properties[AVVideoQualityKey] = small ? 0.4 : 0.55
+            (videoIn, codecLabel) = try encoderInput(
+                job, info, writer: writer, width: width, height: height, fps: fps, audioBitrate: audioBitrate)
         }
-        // ProRes takes no compression properties; 3GP gets H.264, at a bit rate since not every H.264 encoder takes a quality.
-        let codec: AVVideoCodecType = job.target == .prores ? .proRes422 : job.target == .threegp ? .h264 : .hevc
-        let codecLabel = codec == .proRes422 ? "prores" : codec == .h264 ? "h264" : "hevc"
-        if codec == .h264, properties[AVVideoQualityKey] != nil {
-            properties[AVVideoQualityKey] = nil
-            properties[AVVideoAverageBitRateKey] = Int(Double(width * height) * fps * (small ? 0.06 : 0.1))
-        }
-        var videoSettings: [String: Any] = [AVVideoCodecKey: codec, AVVideoWidthKey: width, AVVideoHeightKey: height]
-        if codec != .proRes422 { videoSettings[AVVideoCompressionPropertiesKey] = properties }
-        guard
-            let accepted = VideoSettings.fitted(
-                videoSettings, writer: writer, fallbackBitRate: Int(Double(width * height) * fps * (small ? 0.06 : 0.1)))
-        else {
-            throw ConvertError(.unsupportedPair, "This Mac can't encode \(codecLabel) at \(width)×\(height).")
-        }
-        if codec == .proRes422 {
-            // About 147 Mbit/s at 1080p30 for 422 (Apple's ProRes white paper), scaled by pixels and frame rate.
-            estimate = Int64(Double(width * height) * fps * 2.4 / 8 * max(info.duration, 1))
-        }
-        try preflight(job, bytes: estimate)
-
-        let videoIn = AVAssetWriterInput(mediaType: .video, outputSettings: accepted)
         videoIn.expectsMediaDataInRealTime = false
         videoIn.transform = info.transform
         writer.add(videoIn)
@@ -490,8 +463,70 @@ public nonisolated enum VideoConverter: FamilyConverter {
                 job.output, duration: duration, width: width, height: height, tracks: info.tracks, frame: 1 / fps)
         }
         if interval > 0 { warnings.append("frame rate capped at \(Int(fps)) fps") }
+        if copying {
+            // The picture went in as it was: say so, and prove it.
+            details["hardware"] = nil
+            details["estimated_s"] = nil
+            if audioCodec == "aac", let source = info.audioCodec.map(codecName), source != "aac" {
+                warnings.append("Copied the picture as it is; encoded the \(source) sound to AAC, which \(job.target.title) holds.")
+            }
+            return Outcome(
+                fidelity: .lossy, method: "remux", details: details, dropped: ["metadata"], warnings: warnings,
+                verification: try await MediaVerify.samples(job.input, job.output, types: [.video]))
+        }
         return Outcome(
             fidelity: .lossy, method: "transcode", details: details, dropped: ["metadata"], warnings: warnings, verification: verification)
+    }
+
+    /// The video encoder's input: constant quality, or a bit rate that fits `maxBytes`; refuses when the disk can't hold the result.
+    private static func encoderInput(
+        _ job: Job, _ info: Info, writer: AVAssetWriter, width: Int, height: Int, fps: Double, audioBitrate: Double
+    ) throws -> (AVAssetWriterInput, String) {
+        let small = job.quality == .small
+        var properties: [String: Any] = [
+            kVTCompressionPropertyKey_PrioritizeEncodingSpeedOverQuality as String: true, AVVideoExpectedSourceFrameRateKey: fps,
+        ]
+        var estimate = Engine.fileSize(job.input)
+        if let maxBytes = job.maxBytes, info.duration > 0 {
+            // 10 % for the container and rate-control overshoot; never above 0.7× the source,
+            // where a re-encode stops paying for itself.
+            var bitrate = Double(maxBytes) * 8 * 0.9 / info.duration - audioBitrate
+            if info.videoBitrate > 0 { bitrate = min(bitrate, info.videoBitrate * 0.7) }
+            guard bitrate >= 100_000 else {
+                throw ConvertError(
+                    .sizeUnreachable,
+                    "\(info.duration.rounded()) s of video can't fit in \(ByteCountFormatter.string(fromByteCount: maxBytes, countStyle: .file)).",
+                    hint: "Raise max_bytes or trim the clip.")
+            }
+            properties[AVVideoAverageBitRateKey] = Int(bitrate)
+            // A hard one-second cap too: the average alone overshoots on short clips.
+            properties[kVTCompressionPropertyKey_DataRateLimits as String] = [bitrate / 8, 1.0]
+            estimate = maxBytes
+        } else {
+            properties[AVVideoQualityKey] = small ? 0.4 : 0.55
+        }
+        // ProRes takes no compression properties; 3GP gets H.264, at a bit rate since not every H.264 encoder takes a quality.
+        let codec: AVVideoCodecType = job.target == .prores ? .proRes422 : job.target == .threegp ? .h264 : .hevc
+        let codecLabel = codec == .proRes422 ? "prores" : codec == .h264 ? "h264" : "hevc"
+        if codec == .h264, properties[AVVideoQualityKey] != nil {
+            properties[AVVideoQualityKey] = nil
+            properties[AVVideoAverageBitRateKey] = Int(Double(width * height) * fps * (small ? 0.06 : 0.1))
+        }
+        var videoSettings: [String: Any] = [AVVideoCodecKey: codec, AVVideoWidthKey: width, AVVideoHeightKey: height]
+        if codec != .proRes422 { videoSettings[AVVideoCompressionPropertiesKey] = properties }
+        guard
+            let accepted = VideoSettings.fitted(
+                videoSettings, writer: writer, fallbackBitRate: Int(Double(width * height) * fps * (small ? 0.06 : 0.1)))
+        else {
+            throw ConvertError(.unsupportedPair, "This Mac can't encode \(codecLabel) at \(width)×\(height).")
+        }
+        if codec == .proRes422 {
+            // About 147 Mbit/s at 1080p30 for 422 (Apple's ProRes white paper), scaled by pixels and frame rate.
+            estimate = Int64(Double(width * height) * fps * 2.4 / 8 * max(info.duration, 1))
+        }
+        try preflight(job, bytes: estimate)
+
+        return (AVAssetWriterInput(mediaType: .video, outputSettings: accepted), codecLabel)
     }
 
     /// The last video frame's time, written by the video pump and read after it finishes.
@@ -685,6 +720,7 @@ public nonisolated enum VideoConverter: FamilyConverter {
         var transform: CGAffineTransform = .identity
         var fps: Double = 0
         var videoCodec: FourCharCode?
+        var videoFormat: CMFormatDescription?
         var audioCodec: FourCharCode?
         var audioFormat: CMFormatDescription?
         var videoBitrate: Double = 0
@@ -711,6 +747,7 @@ public nonisolated enum VideoConverter: FamilyConverter {
                     info.fps = Double(fps)
                     info.videoBitrate = Double(rate)
                     info.videoCodec = formats.first.map { CMFormatDescriptionGetMediaSubType($0) }
+                    info.videoFormat = formats.first
                 }
                 if let audio = audios.first {
                     let (rate, formats) = try await audio.load(.estimatedDataRate, .formatDescriptions)
