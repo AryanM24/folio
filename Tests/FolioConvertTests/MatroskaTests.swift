@@ -336,6 +336,39 @@ struct MatroskaTests {
 }
 
 extension MatroskaTests {
+    /// 256 KB of laces, 255 frames to a block: empty ones, then one byte each.
+    private func laced(_ size: Int) -> Data {
+        typealias W = EBMLWriter
+        let header = W.master(MKV.ebml, [W.string(MKV.docType, "matroska")])
+        let track = W.master(
+            MKV.trackEntry,
+            [
+                W.uint(MKV.trackNumber, 1), W.uint(MKV.trackType, 1), W.string(MKV.codecID, "V_MPEG4/ISO/AVC"),
+                W.element(MKV.codecPrivate, Data([1, 0x64, 0, 0x1F, 0xFF, 0xE0, 0])),
+                W.master(MKV.video, [W.uint(MKV.pixelWidth, 16), W.uint(MKV.pixelHeight, 16)]),
+            ])
+        let frames = Array(repeating: Data(repeating: 0, count: size), count: 255)
+        let block = W.element(MKV.simpleBlock, W.block(track: 1, relative: 0, key: true, frames: frames, lacing: .xiph))
+        let cluster = W.master(MKV.cluster, [W.uint(MKV.timestamp, 0)] + Array(repeating: block, count: 262_144 / block.count))
+        return header + W.element(MKV.segment, W.master(MKV.tracks, [track]) + cluster)
+    }
+
+    @Test("Millions of tiny laces fail fast as CORRUPT_INPUT or TOO_LARGE, without a huge allocation")
+    func lacedFlood() async throws {
+        let dir = try Fixture.folder()
+        defer { try? FileManager.default.removeItem(at: dir) }
+        for size in [0, 1] {
+            let mkv = dir.appending(path: "flood\(size).mkv")
+            try laced(size).write(to: mkv)
+            let clock = ContinuousClock(), start = clock.now
+            let result = await Engine.run(ConvertRequest(inputs: [mkv], target: .mov, quality: .lossless)).results[0]
+            #expect(result.status == .failed)
+            #expect([.corruptInput, .tooLarge].contains(result.error?.code), "\(String(describing: result.error))")
+            #expect(clock.now - start < .seconds(10))
+        }
+        #expect(throws: ConvertError.self) { try MatroskaDemuxer.lace(Data([1]), from: 0, mode: 2) }
+    }
+
     @Test("DisplayWidth and DisplayHeight become the pixel aspect ratio: anamorphic PAL 720×576 shown at 1024×576 is 64:45")
     func pixelAspect() throws {
         var track = MatroskaTrack()

@@ -364,7 +364,7 @@ nonisolated final class MatroskaDemuxer {
             }
         case 2:
             let total = data.endIndex - cursor
-            guard total % count == 0 else { throw EBML.corrupt("has fixed-size laces that don't divide evenly") }
+            guard total > 0, total % count == 0 else { throw EBML.corrupt("has fixed-size laces that don't divide evenly") }
             sizes = Array(repeating: total / count, count: count - 1)
         default: break
         }

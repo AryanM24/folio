@@ -287,22 +287,37 @@ nonisolated enum Remux {
     /// Matroska stores presentation times only. Frames arrive in decode order, so the n-th smallest presentation time
     /// is the n-th decode time, moved back by the deepest reordering anywhere in the track. That takes one read of the
     /// whole file before copying, so a stream that starts plain and reorders deeper later still decodes before it shows.
-    /// Per video track and frame in file order: decode time minus presentation time (zero or less).
+    /// Per video track and non-empty frame in file order: decode time minus presentation time (zero or less).
+    ///
+    /// The times come from the file, so their count is bounded: empty laces aren't recorded (`emit` skips them too),
+    /// and more than one frame per 16 bytes of file is refused rather than allocated. Reordering of more than
+    /// 2 s (beyond Int32 nanoseconds) isn't a real stream either.
     static func decodeDelays(
         _ input: URL, tracks: Set<UInt64>, cancel: MatroskaConverter.Cancel, progress: (Double) -> Void
-    ) throws -> [UInt64: [Int64]] {
+    ) throws -> [UInt64: [Int32]] {
         let demuxer = try MatroskaDemuxer(url: input)
+        let limit = max(1024, Int(clamping: demuxer.reader.length / 16))
         var shown: [UInt64: [Int64]] = [:]
         while let frame = try demuxer.next() {
             if cancel.isSet { throw CancellationError() }
-            guard tracks.contains(frame.track) else { continue }
+            guard tracks.contains(frame.track), !frame.data.isEmpty else { continue }
             shown[frame.track, default: []].append(frame.time)
+            if shown[frame.track]!.count > limit {
+                throw ConvertError(.tooLarge, "This Matroska file holds more video frames than its size allows.")
+            }
             progress(demuxer.progress)
         }
-        return shown.mapValues { times in
-            let decode = times.sorted()
-            let lead = max(0, zip(decode, times).map { $0 &- $1 }.max() ?? 0)
-            return zip(decode, times).map { $0 &- lead &- $1 }
+        return try shown.mapValues { times in
+            var decode = times.sorted()
+            var lead: Int64 = 0
+            for i in decode.indices {
+                decode[i] = decode[i] &- times[i]
+                lead = max(lead, decode[i])
+            }
+            return try decode.map {
+                guard let delay = Int32(exactly: $0 &- lead) else { throw EBML.corrupt("has frames reordered too far apart") }
+                return delay
+            }
         }
     }
 
@@ -358,7 +373,7 @@ nonisolated enum Remux {
                 usleep(1000)
             }
         }
-        guard started else { throw EBML.corrupt("has no frames") }
+        guard started, order.contains(where: { $0.count > 0 }) else { throw EBML.corrupt("has no frames") }
         for lane in order where !lane.closed { lane.close() }
     }
 
@@ -369,7 +384,7 @@ nonisolated enum Remux {
         let format: CMFormatDescription
         let media: AVMediaType
         /// Per video frame in file order, decode time minus presentation time (from `decodeDelays`).
-        var delays: [Int64] = []
+        var delays: [Int32] = []
         let rate: Int32
         /// Samples per packet when the codec fixes it (AAC 1024, AC-3 1536, MP3 1152).
         let fixed: Int64?
@@ -382,7 +397,7 @@ nonisolated enum Remux {
         private var ready: [CMSampleBuffer] = []
         private var head = 0
         private var hasher = SHA256()
-        private var count = 0
+        private(set) var count = 0
         private var next: Int64?
         private var last: Int64 = 1
         /// Opus CodecDelay (pre-skip) in samples: block times include it, so audio starts that much earlier,
@@ -436,10 +451,10 @@ nonisolated enum Remux {
 
         private func emit() throws {
             let frame = pending.removeFirst()
+            guard !frame.data.isEmpty else { return }  // an empty lace: nothing to show
             let index = emitted
             emitted += 1
-            guard !frame.data.isEmpty else { return }  // an empty lace: nothing to show
-            let delay = index < delays.count ? delays[index] : 0
+            let delay = index < delays.count ? Int64(delays[index]) : 0
             let timing = media == .video ? videoTiming(frame, dts: frame.time &+ delay) : audioTiming(frame)
             let buffer = try sampleBuffer(frame, timing)
             if trim > 0 {
