@@ -393,9 +393,9 @@ public nonisolated enum CLI {
             return emit(output, json: inv.has("json"))
         },
         Command(
-            name: "connect", summary: "Set up Folio in Claude Code, Claude Desktop, Cursor or Codex",
+            name: "connect", summary: "Set up Folio in an agent app (Claude, Cursor, Codex, VS Code, Windsurf, Zed, Gemini CLI, opencode)",
             help: """
-                Usage: folio connect claude|claude-desktop|cursor|codex [--print]
+                Usage: folio connect claude|claude-desktop|cursor|codex|vscode|windsurf|zed|gemini|opencode [--print]
 
                 Registers this folio binary as an MCP server for the client.
                   --print    show what would change without changing anything

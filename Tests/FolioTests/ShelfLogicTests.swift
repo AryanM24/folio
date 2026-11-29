@@ -55,6 +55,15 @@ struct ShelfLogicTests {
         #expect(!CaptureRules.isVorssaint(URL(fileURLWithPath: "/Users/a/Movies/NotVorssaintFolder/clip.mov")))
     }
 
+    @Test func tagsCleanShotAndShottrByDefaultNames() {
+        #expect(CaptureRules.app(of: URL(fileURLWithPath: "/Users/a/Desktop/CleanShot 2026-01-31 at 10.00.00@2x.png")) == .cleanShot)
+        #expect(CaptureRules.app(of: URL(fileURLWithPath: "/Users/a/Desktop/SCR-20260131-abcd.png")) == .shottr)
+        #expect(CaptureRules.app(of: URL(fileURLWithPath: "/Users/a/Movies/Vorssaint/clip.mov")) == .vorssaint)
+        #expect(CaptureRules.app(of: URL(fileURLWithPath: "/Users/a/Desktop/SCR-notes.png")) == nil)
+        #expect(CaptureRules.app(of: URL(fileURLWithPath: "/Users/a/Desktop/CleanShot notes.png")) == nil)
+        #expect(CaptureRules.app(of: URL(fileURLWithPath: "/Users/a/Desktop/Screenshot.png")) == nil)
+    }
+
     @Test func labelsAges() {
         let now = Date()
         #expect(CaptureRules.age(from: now.addingTimeInterval(-10), to: now) == "just now")

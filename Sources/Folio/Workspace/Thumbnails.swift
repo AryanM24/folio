@@ -39,7 +39,7 @@ final class ThumbnailCache {
 
     func load(_ item: FileItem, size: CGSize) async -> NSImage? {
         if let hit = cached(item) { return hit }
-        let onSpace = SpaceDrives.isOnSpace(item.url)
+        let onSpace = CloudFiles.isStreaming(item.url)  // Space or a cloud placeholder
         let folder = item.url.deletingLastPathComponent().path(percentEncoded: false)
         guard ThumbnailPolicy.allows(onSpace: onSpace, size: item.size, madeInFolder: madeInFolder[folder] ?? 0) else { return nil }
         if onSpace {

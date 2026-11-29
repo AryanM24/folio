@@ -103,7 +103,7 @@ struct AgentsSettings: View {
             let plan = try Connect.plan(for: client)
             switch plan.action {
             case .none: notice = (client.title, plan.summary)
-            case .manual: notice = ("Run one command", plan.summary)
+            case .manual: notice = (client == .zed ? "Add Folio in Zed" : "Run one command", plan.summary)
             case .run, .write: pending = plan
             }
         } catch {
