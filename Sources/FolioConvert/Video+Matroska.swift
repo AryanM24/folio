@@ -246,7 +246,7 @@ nonisolated enum Remux {
                 input.mediaTimeScale = ticks
             }
             writer.add(input)
-            let lane = Lane(track: track, input: input, format: format, media: media)
+            let lane = Lane(track: track, input: input, format: format, media: media, exact: strict)
             lanes[track.number] = lane
             order.append(lane)
         }
@@ -364,7 +364,7 @@ nonisolated enum Remux {
         private let delay: Int64
         private var trim: Int64
 
-        init(track: MatroskaTrack, input: AVAssetWriterInput, format: CMFormatDescription, media: AVMediaType) {
+        init(track: MatroskaTrack, input: AVAssetWriterInput, format: CMFormatDescription, media: AVMediaType, exact: Bool) {
             self.track = track
             self.input = input
             self.format = format
@@ -378,7 +378,11 @@ nonisolated enum Remux {
             fixed = asbd.flatMap { sizes[$0.mFormatID] }
             opus = asbd?.mFormatID == kAudioFormatOpus
             delay = opus ? Self.samples(Int64(clamping: track.codecDelay), rate) : 0
-            trim = delay
+            // AAC starts with encoder priming, which Matroska rarely records. Unmarked, the macOS 26 writer
+            // stores ~2112 samples of priming packets of its own in front, so the copy isn't exact.
+            // Only for exact copies: the temporary MOV route checks durations, and marking priming trims ~44 ms.
+            let aac = exact && asbd?.mFormatID == kAudioFormatMPEG4AAC
+            trim = aac ? (track.codecDelay > 0 ? Self.samples(Int64(clamping: track.codecDelay), rate) : 2112) : delay
         }
 
         var isEmpty: Bool { pending.isEmpty && head == ready.count }

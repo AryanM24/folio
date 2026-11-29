@@ -35,7 +35,7 @@ struct MatroskaTests {
         #expect(abs(seconds - 2) < 0.1, "timestamps survive the trip: \(seconds) s")
     }
 
-    /// macOS 26's MP4 writer added a priming packet of its own to copied AAC that wasn't marked as primed.
+    /// macOS 26's MP4 writer stored priming packets of its own in front of copied AAC that wasn't marked as primed.
     @Test("mkv → mp4 keeps every AAC packet as is: none added, none dropped")
     func mp4AudioPackets() async throws {
         let dir = try Fixture.folder()
@@ -45,15 +45,11 @@ struct MatroskaTests {
         try EBMLWriter.mkv(source).write(to: mkv)
         let out = dir.appending(path: "clip.mp4")
         _ = try Remux.run(mkv, to: out, type: .mp4, keep: [.audio], strict: false, cancel: .init(), progress: { _ in })
-        let asset = AVURLAsset(url: out)
-        let reader = try AVAssetReader(asset: asset)
-        let output = AVAssetReaderTrackOutput(track: try await asset.loadTracks(withMediaType: .audio)[0], outputSettings: nil)
-        reader.add(output)
-        reader.startReading()
+        // The sizes the file stores, from its sample table: a playback reader adds a preroll packet on macOS 26.
+        let track = try await AVURLAsset(url: out).loadTracks(withMediaType: .audio)[0]
+        let cursor = try #require(track.makeSampleCursorAtFirstSampleInDecodeOrder())
         var got: [Int] = []
-        while let buffer = output.copyNextSampleBuffer() {
-            for i in 0..<CMSampleBufferGetNumSamples(buffer) { got.append(CMSampleBufferGetSampleSize(buffer, at: i)) }
-        }
+        repeat { got.append(Int(cursor.currentSampleStorageRange.length)) } while cursor.stepInDecodeOrder(byCount: 1) == 1
         let want = source.audio.map(\.data.count)
         #expect(got == want, "got \(got.count): \(got.prefix(5)) … \(got.suffix(3)); want \(want.count): \(want.prefix(5)) …")
     }

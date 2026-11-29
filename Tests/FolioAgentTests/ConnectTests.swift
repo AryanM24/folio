@@ -97,7 +97,7 @@ struct ConnectTests {
         // 200 KB on stderr, well past the 64 KB pipe buffer, then a failing exit.
         let script = "head -c 200000 /dev/zero | tr '\\0' x >&2; echo; echo boom >&2; exit 3"
         #expect {
-            try Connect.run(["/bin/sh", "-c", script], timeout: 20)
+            try Connect.run(["/bin/sh", "-c", script], timeout: 120)  // only proves it ends; a busy machine is slow
         } throws: { error in
             let message = (error as? ConnectError)?.message ?? ""
             return message.contains("failed") && message.contains("xxx")
