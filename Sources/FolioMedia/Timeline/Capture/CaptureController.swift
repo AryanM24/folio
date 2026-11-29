@@ -10,6 +10,24 @@ extension TimelineEditor {
         guard onRecord == nil else { return }
         let capture = CaptureController(editor: self)
         onRecord = { kind, time in capture.open(kind, at: time) }
+        adoptPendingRecordings()
+    }
+
+    /// Takes that finished after this project's window closed go into its media bin now.
+    func adoptPendingRecordings() {
+        guard let fileURL else { return }
+        let urls = PendingRecordings.take(for: fileURL)
+        guard !urls.isEmpty else { return }
+        Task {
+            for url in urls {
+                do {
+                    let source = try await MediaImport.source(for: url)
+                    perform("Add Recording") { $0.sources.append(source) }
+                } catch {
+                    report(error, title: "Couldn’t add “\(url.lastPathComponent)”")
+                }
+            }
+        }
     }
 }
 
@@ -35,6 +53,8 @@ final class CaptureController {
     @ObservationIgnored private var recorder: (any Recorder)?
     @ObservationIgnored private var cursor: CursorRecorder?
     @ObservationIgnored private var url: URL?
+    /// The project file the take is for, so a take that outlives its window can wait for it.
+    @ObservationIgnored private var project: URL?
     @ObservationIgnored private var panel: NSPanel?
     @ObservationIgnored private let log = Log.make("Capture")
 
@@ -69,6 +89,7 @@ final class CaptureController {
                 guard state == .recording else { return finishPicker() }
                 let url = try RecordingFiles.newURL(for: kind)
                 self.url = url
+                project = editor?.fileURL
                 try await recorder.start(to: url)
                 startedAt = .now
                 if kind == .screen, let screen = recorder as? ScreenRecorder {
@@ -116,10 +137,18 @@ final class CaptureController {
                     }
                     self.cursor = nil
                 }
-                let source = try await MediaImport.source(for: url)
-                if let editor, !add(source, to: editor, pointer: pointer) {
+                if let editor {
+                    let source = try await MediaImport.source(for: url)
+                    if !add(source, to: editor, pointer: pointer) {
+                        throw FolioError(
+                            "“\(url.lastPathComponent)” is saved in Movies › Folio Recordings, but it couldn’t be added to the project.")
+                    }
+                } else if let project {
+                    // The window closed while recording: the take waits for the project to open again.
+                    try PendingRecordings.add(url, for: project)
+                } else {
                     throw FolioError(
-                        "“\(url.lastPathComponent)” is saved in Movies › Folio Recordings, but it couldn’t be added to the project.")
+                        "The project closed before it was saved, so “\(url.lastPathComponent)” is in Movies › Folio Recordings instead.")
                 }
                 state.handle(.finished)
                 self.recorder = nil

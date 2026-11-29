@@ -54,6 +54,42 @@ nonisolated enum RecordingFiles {
     }
 }
 
+/// Takes that finished after their project's window closed, waiting in a small JSON file next to the
+/// recordings until that project opens again and puts them in its media bin.
+nonisolated enum PendingRecordings {
+    struct Take: Codable, Equatable {
+        var recording: String
+        var project: String
+    }
+
+    static var file: URL { RecordingFiles.folder.appendingPathComponent(".pending.json") }
+
+    static func load(_ file: URL) -> [Take] {
+        (try? Data(contentsOf: file)).flatMap { try? JSONDecoder().decode([Take].self, from: $0) } ?? []
+    }
+
+    static func add(_ recording: URL, for project: URL, file: URL = file) throws {
+        let takes = load(file) + [Take(recording: recording.standardizedFileURL.path, project: project.standardizedFileURL.path)]
+        try FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try JSONEncoder().encode(takes).write(to: file, options: .atomic)
+    }
+
+    /// The takes waiting for `project` whose files still exist, removed from the list.
+    static func take(for project: URL, file: URL = file) -> [URL] {
+        let takes = load(file)
+        let path = project.standardizedFileURL.path
+        guard takes.contains(where: { $0.project == path }) else { return [] }
+        let rest = takes.filter { $0.project != path }
+        if rest.isEmpty {
+            try? FileManager.default.removeItem(at: file)
+        } else {
+            try? JSONEncoder().encode(rest).write(to: file, options: .atomic)
+        }
+        return takes.filter { $0.project == path && FileManager.default.fileExists(atPath: $0.recording) }
+            .map { URL(fileURLWithPath: $0.recording) }
+    }
+}
+
 /// One recording from “Record…” to the clip on the timeline. Pure, so the panel and the
 /// tests share the rules: an event that doesn't fit the current state is ignored.
 nonisolated enum CaptureState: Equatable, Sendable {

@@ -49,6 +49,25 @@ struct CaptureFilesTests {
         #expect(RecordingFiles.cursorLogURL(for: movie).lastPathComponent == "Camera 1970-01-01 at 00.00.00.cursor.json")
     }
 
+    @Test func takesWaitForTheirProjectToOpenAgain() throws {
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent("folio-pending-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let list = dir.appendingPathComponent(".pending.json")
+        let a = dir.appendingPathComponent("A.folioproj"), b = dir.appendingPathComponent("B.folioproj")
+        let take1 = dir.appendingPathComponent("Take 1.mov"), take2 = dir.appendingPathComponent("Take 2.mov")
+        let gone = dir.appendingPathComponent("Deleted.mov")
+        try PendingRecordings.add(take1, for: a, file: list)
+        try PendingRecordings.add(gone, for: a, file: list)
+        try PendingRecordings.add(take2, for: b, file: list)
+        try Data().write(to: take1)
+        try Data().write(to: take2)
+
+        #expect(PendingRecordings.take(for: a, file: list).map(\.lastPathComponent) == ["Take 1.mov"])
+        #expect(PendingRecordings.take(for: a, file: list).isEmpty, "taken once")
+        #expect(PendingRecordings.take(for: b, file: list).map(\.lastPathComponent) == ["Take 2.mov"])
+        #expect(!FileManager.default.fileExists(atPath: list.path))
+    }
+
     @Test func stateMachineRunsInOrderAndIgnoresTheRest() {
         var s = CaptureState.ready
         s.handle(.stop)
