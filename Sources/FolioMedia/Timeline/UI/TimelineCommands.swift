@@ -155,6 +155,7 @@ public struct TimelineCommands: Commands {
         Button("Stabilize") { editor?.stabilize() }
         Button("Blur Faces") { editor?.redactFaces() }
         Button("Isolate Voice") { editor?.isolateVoice() }
+        Button("Reduce Noise") { editor?.reduceNoise(0.5) }
         Button("Reverse Clip") { editor?.reverse() }
     }
 }

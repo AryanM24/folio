@@ -367,6 +367,9 @@ nonisolated struct AudioSettings: Codable, Equatable, Sendable {
     var fadeOut = Time.zero
     /// Run the sound through Voice Isolation (rendered once, cached).
     var isolateVoice = false
+    /// Spectral noise reduction, 0…1 (rendered once into a cached copy of the sound, after
+    /// voice isolation and before EQ). `nil` or 0 is off.
+    var noiseReduction: Double?
     /// Parametric EQ, rendered once into a cached copy of the sound. `nil` or empty is flat.
     var eq: [EQBand]?
 

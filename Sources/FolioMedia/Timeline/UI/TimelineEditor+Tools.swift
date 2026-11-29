@@ -222,6 +222,23 @@ extension TimelineEditor {
         }
     }
 
+    /// Reduces steady background noise (hiss, hum, fans) in the selected clips by `strength`
+    /// (0…1); `nil` or 0 turns it off. The cleaned sound is rendered once and cached.
+    func reduceNoise(_ strength: Double?) {
+        let work = toolFiles(video: false)
+        guard work.isEmpty == false else { return NSSound.beep() }
+        let on = (strength ?? 0) > 0
+        updateClips(on ? "Reduce Noise" : "Stop Reducing Noise", Set(work.map(\.clip.id))) { $0.audio.noiseReduction = on ? strength : nil }
+        guard let strength, on else { return }
+        let inputs = Array(Set(work.map { c in c.clip.audio.isolateVoice ? (VoiceIsolation.cachedFile(for: c.url) ?? c.url) : c.url }))
+        runActivity("Reducing noise") { progress in
+            let count = Double(inputs.count)
+            for (n, url) in inputs.enumerated() {
+                _ = try await SpectralDenoise.render(url, strength: strength) { progress((Double(n) + $0) / count) }
+            }
+        }
+    }
+
     /// Plays the selected clips backwards (or forwards again), rendering reversed copies once.
     func reverse() {
         let work = toolFiles(video: true) + toolFiles(video: false).filter { c in c.clip.sourceID.flatMap(project.source)?.kind == .audio }

@@ -20,4 +20,5 @@ nonisolated extension VideoOps {
         .merging(wordOps) { a, _ in a }
         .merging(speechOps) { a, _ in a }
         .merging(beatOps) { a, _ in a }
+        .merging(audioCleanupOps) { a, _ in a }
 }

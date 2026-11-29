@@ -302,6 +302,7 @@ public nonisolated enum VideoAgent {
                 switch p.kind {
                 case .reverse: "reverse"
                 case .voiceIsolation: "voice_isolation"
+                case .noiseReduction: "noise_reduction"
                 case .equalize: "eq"
                 case .denoise: "denoise"
                 case .stabilization: "stabilization"

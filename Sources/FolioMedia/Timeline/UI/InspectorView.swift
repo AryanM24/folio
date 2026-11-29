@@ -568,6 +568,20 @@ private struct AudioInspector: View {
                 )
                 .toggleStyle(.hero)
                 Toggle(
+                    "Reduce noise",
+                    isOn: Binding(get: { (clip.audio.noiseReduction ?? 0) > 0 }, set: { editor.reduceNoise($0 ? 0.5 : nil) })
+                )
+                .toggleStyle(.hero)
+                .help("Turns down steady background noise such as hiss, hum and fans, without boosting anything")
+                if let amount = clip.audio.noiseReduction, amount > 0 {
+                    HStack(spacing: 6) {
+                        ForEach([("Light", 0.3), ("Medium", 0.5), ("Strong", 0.8)], id: \.0) { name, value in
+                            Button(name) { editor.reduceNoise(value) }
+                                .buttonStyle(.hero(.tertiary, size: .sm, fullWidth: true, isSelected: abs(amount - value) < 0.05))
+                        }
+                    }
+                }
+                Toggle(
                     "Play sound",
                     isOn: editor.binding("Mute Clip", default: true, get: { $0.audio.isEnabled }, set: { $0.audio.isEnabled = $1 })
                 )
