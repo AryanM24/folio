@@ -1,5 +1,6 @@
 import AppKit
 import SwiftUI
+import UniformTypeIdentifiers
 
 // Bindings from inspector controls to the inspected clip. Every write goes through
 // `updateClips`, so it’s undoable; sliders wrap their drag in a gesture (one undo step).
@@ -139,9 +140,15 @@ extension TimelineEditor {
         }
     }
 
+    func applyCaptionPreset(_ preset: CaptionPreset) {
+        perform("Caption Look") { p in
+            if p.captions.isEmpty == false { preset.apply(to: &p.captions[0].style) }
+        }
+    }
+
     func importCaptions() {
         let panel = NSOpenPanel()
-        panel.allowedContentTypes = [.init(filenameExtension: "srt"), .init(filenameExtension: "vtt")].compactMap { $0 }
+        panel.allowedContentTypes = ["srt", "vtt", "ass", "ssa"].compactMap { UTType(filenameExtension: $0) }
         guard panel.runModal() == .OK, let url = panel.url else { return }
         do {
             let cues = try CaptionFiles.parse(String(contentsOf: url, encoding: .utf8))
