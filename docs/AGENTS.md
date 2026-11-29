@@ -42,6 +42,31 @@ The server speaks MCP `2025-11-25` (and accepts `2025-06-18` and `2025-03-26`) o
 | `folio_preview` | A PNG (≤ 768 px) of a PDF page, image, video frame or document | yes |
 | `folio_formats` | Every supported pair, the quality levels and the tool ids | yes |
 | `folio_rename` | Batch-rename files in place with tokens; a dry run unless `dry_run` is false | no |
+| `folio_make_pdf` | Typeset Markdown (inline or a file) into a designed PDF, in tens of milliseconds | no |
+
+### `folio_make_pdf`
+
+```json
+{"markdown": "# Q3 Review\n\nRevenue grew 12%…", "output": "/Users/me/Desktop/Q3 Review.pdf", "theme": "report"}
+```
+
+```json
+{"output": "/Users/me/Desktop/Q3 Review.pdf", "pages": 4, "bytes": 61220, "duration_ms": 21,
+ "theme": "report", "title": "Q3 Review", "warnings": []}
+```
+
+Arguments: `markdown` or `path` (a `.md` file; exactly one), `output` (a `.pdf` path or a folder; required with inline `markdown`, default next to `path`), `theme` (`report` | `memo` | `letter` | `resume` | `invoice`, default `report`), `paper` (`letter` | `a4`), `title`, `subtitle`, `author`, `date`, `cover`. Each can also come from front matter (`---` `key: value` lines at the top); arguments win. A taken output name gets “ 2”, as every Folio output does.
+
+The design is fixed so agents write content, not styling:
+
+- **Type.** Charter body at 10.5 pt with SF Pro headings on a 19 / 14.5 / 12 / 10.5 pt scale (report), about 75 characters a line, 1.45 leading, hyphenation, curly quotes and real dashes. The first `# Heading` becomes the title block unless `title` is given.
+- **Structure.** Headings and table header rows never end a page. Tables are booktabs-style (rules, no boxes) with column widths from their content, tabular figures and numeric columns right-aligned. Code blocks are shaded and syntax-highlighted. A paragraph that is only an image is a figure, scaled to the column, with its alt text as the caption. External links are clickable.
+- **Pages.** Running title and “3 of 7” page numbers (report, memo), a cover page with `cover: true`, and title, author and creator in the PDF metadata. All fonts ship with macOS and are embedded.
+- **Themes.** `report` (serif, the default), `memo` (compact sans; extra front-matter keys such as `to`, `from` and `re` become a details grid), `letter` (Iowan Old Style, no title block, line breaks kept for addresses), `resume` (dense Avenir Next with ruled sections) and `invoice` (sans; `number`, `due` and `bill to` become a details grid).
+
+Images are read only from allowed folders; remote images are never fetched (each skipped image is a warning). Relative image paths resolve against the Markdown file's folder, or the working folder for inline Markdown.
+
+Speed (M-series Mac, 6-page report with tables and code): about 20 ms per call in a running MCP server, which warms the renderer when it starts, and about 70 ms for a whole `folio pdf` process. There's no WebKit and no print system: Foundation's Markdown parser feeds TextKit 1, which paginates into a PDF context on any thread (`Sources/FolioCode/Formats/DesignedPDF*.swift`). `code.markdownToPDF` and the Markdown editor's PDF export use the same renderer.
 
 ### `folio_convert`
 
@@ -152,6 +177,8 @@ folio preview <file> [--page N] [--time S] [--max-dimension PX] [--out FILE.png]
 folio formats [--json]
 folio tools [--json]
 folio rename <files…> [--template T] [--find TEXT] [--replace TEXT] [--regex] [--start N] [--apply] [--json]
+folio pdf <file.md | -> [--out FILE.pdf|DIR] [--theme T] [--paper letter|a4] [--title T] [--subtitle T]
+          [--author T] [--date T] [--cover] [--json]
 folio mcp
 folio connect claude|claude-desktop|cursor|codex [--print]
 folio install

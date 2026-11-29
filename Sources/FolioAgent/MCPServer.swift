@@ -1,3 +1,4 @@
+import FolioCode
 import FolioConvert
 import Foundation
 
@@ -45,6 +46,7 @@ public actor MCPServer {
         let server = MCPServer { line in
             lock.withLock { try? rpc.write(contentsOf: Data((line + "\n").utf8)) }
         }
+        Task.detached(priority: .utility) { DesignedPDF.warmUp() }
         // stdin is read on its own thread: the main thread stays free for conversions that
         // hop to the main actor (PDF pagination, WebKit).
         let lines = AsyncStream<String> { continuation in

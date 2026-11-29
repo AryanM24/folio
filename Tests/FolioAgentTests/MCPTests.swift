@@ -24,7 +24,7 @@ struct MCPTests {
         #expect(first["jsonrpc"] == "2.0")
     }
 
-    @Test("tools/list has seven tools, each with schemas and annotations")
+    @Test("tools/list has eight tools, each with schemas and annotations")
     func toolsList() async throws {
         let (server, outbox) = makeServer(roots: [])
         await server.receive(request(1, "tools/list"))
@@ -32,6 +32,7 @@ struct MCPTests {
         #expect(
             tools.compactMap { $0["name"]?.string } == [
                 "folio_inspect", "folio_convert", "folio_run", "folio_extract", "folio_preview", "folio_formats", "folio_rename",
+                "folio_make_pdf",
             ])
         for tool in tools {
             #expect(tool["inputSchema"]?["type"] == "object")
