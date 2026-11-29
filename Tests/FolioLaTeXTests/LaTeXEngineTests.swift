@@ -132,9 +132,10 @@ struct TeXCompletionTests {
     }
 
     @Test func expandsSnippets() {
-        let (text, selection) = TeXCatalog.expand("frac{${1:a}}{${2:b}}$0")
+        let (text, selection, stops) = TeXCatalog.expand("frac{${1:a}}{${2:b}}$0")
         #expect(text == "frac{a}{b}")
         #expect(selection == NSRange(location: 5, length: 1))
+        #expect(stops == [NSRange(location: 5, length: 1), NSRange(location: 8, length: 1), NSRange(location: 10, length: 0)])
         let plain = TeXCatalog.expand("alpha")
         #expect(plain.selection == NSRange(location: 5, length: 0))
         let env = TeXCatalog.expand("itemize}\n\t\\item $1\n\\end{itemize}$0")

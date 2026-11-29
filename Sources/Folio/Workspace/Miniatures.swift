@@ -12,6 +12,7 @@ struct Miniature: View {
         case .spreadsheet: MiniSheet()
         case .text: MiniCode()
         case .markdown: MiniMarkdown()
+        case .latex: MiniLaTeX()
         case .pdf: MiniPDF()
         }
     }
@@ -151,6 +152,33 @@ private struct MiniMarkdown: View {
         .overlay(alignment: .bottomTrailing) {
             Text("M↓")
                 .font(.system(size: 6, weight: .bold))
+                .foregroundStyle(.white)
+                .padding(.horizontal, 3)
+                .frame(height: 10)
+                .background(ink, in: .rect(cornerRadius: 2))
+                .offset(x: 6, y: -6)
+        }
+    }
+}
+
+/// A typeset page: centered title, a displayed equation, justified lines.
+private struct MiniLaTeX: View {
+    var body: some View {
+        Page {
+            VStack(spacing: 4) {
+                Line(width: 24, color: ink, height: 3.5)
+                Line(width: 16)
+                ForEach([34, 34, 28], id: \.self) { Line(width: CGFloat($0)) }
+                Text("∑ x²")
+                    .font(.system(size: 8, design: .serif).italic())
+                    .foregroundStyle(ink)
+                ForEach([34, 22], id: \.self) { Line(width: CGFloat($0)) }
+            }
+            .frame(maxWidth: .infinity)
+        }
+        .overlay(alignment: .bottomTrailing) {
+            Text("TeX")
+                .font(.system(size: 6, weight: .bold, design: .serif))
                 .foregroundStyle(.white)
                 .padding(.horizontal, 3)
                 .frame(height: 10)

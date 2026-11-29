@@ -11,6 +11,8 @@ public nonisolated enum FileKind: String, CaseIterable, Identifiable, Sendable {
     case spreadsheet
     case image
     case code
+    /// .tex: a LaTeX source editor with a live PDF preview.
+    case latex
     case media
     /// Zip, tar, 7z, rar, iso…: browsed and extracted, never edited.
     case archive
@@ -29,6 +31,7 @@ public nonisolated enum FileKind: String, CaseIterable, Identifiable, Sendable {
         case .spreadsheet: "Spreadsheet"
         case .image: "Image"
         case .code: "Text & Code"
+        case .latex: "LaTeX"
         case .media: "Audio & Video"
         case .archive: "Archive"
         case .font: "Font"
@@ -44,6 +47,7 @@ public nonisolated enum FileKind: String, CaseIterable, Identifiable, Sendable {
         case .spreadsheet: "tablecells"
         case .image: "photo"
         case .code: "chevron.left.forwardslash.chevron.right"
+        case .latex: "function"
         case .media: "play.rectangle"
         case .archive: "archivebox"
         case .font: "textformat"
@@ -68,6 +72,7 @@ public nonisolated enum FileKind: String, CaseIterable, Identifiable, Sendable {
                 .plainText, .markdown, .json, .sourceCode, .script, .xml, .yaml, .propertyList, .css, .javaScript, .swiftSource,
                 .pythonScript, .srt, .webVTT, .ass, .toml, .json5, .jsonl,
             ]
+        case .latex: [.tex]
         case .media: [.audiovisualContent, .movie, .audio, .mpeg4Movie, .quickTimeMovie, .mp3, .wav, .mpeg4Audio]
         case .archive: [.zip, .tar, .gzip, .bz2, .xz, .tarXZ, .sevenZip, .rar, .iso, .cpio, .xar]
         case .font: [.ttf, .otf, .ttc, .woff, .woff2]
@@ -92,7 +97,7 @@ public nonisolated enum FileKind: String, CaseIterable, Identifiable, Sendable {
     /// Resolve the kind for a content type. More specific kinds win over broad ones
     /// (an HTML file is a document, not plain text; a .usda scene is a preview, not text).
     public static func kind(for type: UTType) -> FileKind? {
-        let order: [FileKind] = [.pdf, .spreadsheet, .document, .image, .media, .archive, .font, .preview, .code]
+        let order: [FileKind] = [.pdf, .spreadsheet, .document, .image, .media, .archive, .font, .preview, .latex, .code]
         return order.first { kind in kind.readableTypes.contains { type.conforms(to: $0) } }
     }
 }
@@ -183,6 +188,8 @@ public nonisolated extension UTType {
     // Data
     static let toml = UTType(importedAs: "io.toml", conformingTo: .plainText)
     static let json5 = UTType(importedAs: "org.json5.json5", conformingTo: .plainText)
+    /// TeX Users Group's identifier, which MacTeX's apps also declare.
+    static let tex = UTType(importedAs: "org.tug.tex", conformingTo: .plainText)
     // Folio's own documents, exported in Info.plist for the 0.3 video and image editors.
     static let folioVideoProject = UTType(exportedAs: "app.folio.video-project", conformingTo: .json)
     static let folioImageDocument = UTType(exportedAs: "app.folio.image-document", conformingTo: .package)

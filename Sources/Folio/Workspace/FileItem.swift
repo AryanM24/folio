@@ -80,6 +80,7 @@ nonisolated extension FileKind {
         case .spreadsheet: "Spreadsheets"
         case .image: "Images"
         case .code: "Text & Code"
+        case .latex: "LaTeX"
         case .media: "Audio & Video"
         case .archive: "Archives"
         case .font: "Fonts"

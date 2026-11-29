@@ -235,7 +235,7 @@ public nonisolated enum TeXCatalog {
 
     /// Fills a snippet: `${1:text}` → text, `$1`/`$0` → nothing. Returns the text and where the
     /// caret goes: the lowest-numbered placeholder selected, else `$0`, else the end.
-    public static func expand(_ snippet: String) -> (text: String, selection: NSRange) {
+    public static func expand(_ snippet: String) -> (text: String, selection: NSRange, stops: [NSRange]) {
         let units = Array(snippet.utf16)
         var out: [UInt16] = []
         var stops: [(number: Int, range: NSRange)] = []
@@ -264,6 +264,8 @@ public nonisolated enum TeXCatalog {
         let text = String(utf16CodeUnits: out, count: out.count)
         let first = stops.filter { $0.number > 0 }.min { $0.number < $1.number }?.range
         let final = stops.first { $0.number == 0 }?.range
-        return (text, first ?? final ?? NSRange(location: out.count, length: 0))
+        // Tab walks the placeholders in order, ending at `$0`.
+        let ordered = stops.filter { $0.number > 0 }.sorted { $0.number < $1.number }.map(\.range) + (final.map { [$0] } ?? [])
+        return (text, first ?? final ?? NSRange(location: out.count, length: 0), ordered)
     }
 }

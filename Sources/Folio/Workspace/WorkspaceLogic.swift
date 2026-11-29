@@ -16,7 +16,7 @@ nonisolated struct KindFilter: Hashable, Sendable {
     /// order, with how many items each would show.
     static func chips(for items: [FileItem]) -> [(filter: KindFilter, count: Int)] {
         let counts = Dictionary(grouping: items.compactMap(\.kind), by: { $0 }).mapValues(\.count)
-        let order: [FileKind] = [.pdf, .document, .spreadsheet, .image, .code, .media]
+        let order: [FileKind] = [.pdf, .document, .spreadsheet, .image, .code, .latex, .media]
         return [(.all, items.count)] + order.compactMap { kind in counts[kind].map { (KindFilter(kind: kind), $0) } }
     }
 }

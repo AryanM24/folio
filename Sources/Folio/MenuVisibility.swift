@@ -13,7 +13,7 @@ import UniformTypeIdentifiers
 enum MenuVisibility {
     /// Top-level menu titles owned by one editor.
     private static let owners: [String: FileKind] = [
-        "PDF": .pdf, "Image": .image, "Media": .media, "Text": .code, "Insert": .spreadsheet, "Data": .spreadsheet,
+        "PDF": .pdf, "Image": .image, "Media": .media, "Text": .code, "Insert": .spreadsheet, "Data": .spreadsheet, "LaTeX": .latex,
     ]
     /// The video editor’s menus. Its projects are JSON, so `FileKind` calls them code.
     private static let videoMenus: Set<String> = ["Timeline", "Tools"]

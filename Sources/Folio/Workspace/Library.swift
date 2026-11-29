@@ -1,6 +1,7 @@
 import FolioCode
 import FolioDocs
 import FolioKit
+import FolioLaTeX
 import FolioPDF
 import FolioSheets
 import Foundation
@@ -43,7 +44,7 @@ nonisolated enum Library {
 /// The kinds of new file the "Start something" row creates, each written to disk with
 /// its editor's own empty content before it opens, so new work is always saved somewhere.
 nonisolated enum NewFile: String, CaseIterable, Identifiable, Sendable {
-    case document, spreadsheet, text, markdown, pdf
+    case document, spreadsheet, text, markdown, latex, pdf
 
     var id: String { rawValue }
 
@@ -53,6 +54,7 @@ nonisolated enum NewFile: String, CaseIterable, Identifiable, Sendable {
         case .spreadsheet: "Spreadsheet"
         case .text: "Text & Code"
         case .markdown: "Markdown"
+        case .latex: "LaTeX"
         case .pdf: "PDF"
         }
     }
@@ -64,6 +66,7 @@ nonisolated enum NewFile: String, CaseIterable, Identifiable, Sendable {
         case .spreadsheet: "Excel .xlsx"
         case .text: "Plain .txt"
         case .markdown: "Notes .md"
+        case .latex: "Paper .tex"
         case .pdf: "Blank page"
         }
     }
@@ -75,6 +78,7 @@ nonisolated enum NewFile: String, CaseIterable, Identifiable, Sendable {
         case .spreadsheet: "Untitled spreadsheet"
         case .text: "Untitled"
         case .markdown: "Untitled notes"
+        case .latex: "Untitled paper"
         case .pdf: "Untitled PDF"
         }
     }
@@ -85,6 +89,7 @@ nonisolated enum NewFile: String, CaseIterable, Identifiable, Sendable {
         case .spreadsheet: "xlsx"
         case .text: "txt"
         case .markdown: "md"
+        case .latex: "tex"
         case .pdf: "pdf"
         }
     }
@@ -94,6 +99,7 @@ nonisolated enum NewFile: String, CaseIterable, Identifiable, Sendable {
         case .document: .document
         case .spreadsheet: .spreadsheet
         case .text, .markdown: .code
+        case .latex: .latex
         case .pdf: .pdf
         }
     }
@@ -104,6 +110,8 @@ nonisolated enum NewFile: String, CaseIterable, Identifiable, Sendable {
         case .document: RichTextDocument.emptyFileData()
         case .spreadsheet: try SpreadsheetDocument.emptyFileData()
         case .text, .markdown: Data()
+        // Starts from the article template, so a new paper compiles on its first open.
+        case .latex: LaTeXDocument.templateData()
         case .pdf: PDFFileDocument.emptyFileData()
         }
     }

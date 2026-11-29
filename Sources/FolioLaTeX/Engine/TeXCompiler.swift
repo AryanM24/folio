@@ -97,15 +97,20 @@ public nonisolated enum TeXCompiler {
         var arguments: [String]
         switch request.engine.kind {
         case .latexmk:
+            // -norc: a project's latexmkrc is Perl and runs on load; a downloaded project must not
+            // run code just by being compiled. No shell escape, for the same reason.
             arguments = [
-                "-interaction=nonstopmode", "-file-line-error", "-synctex=1", "-outdir=\(out.path)", "-f",
+                "-norc", "-no-shell-escape", "-interaction=nonstopmode", "-file-line-error", "-synctex=1", "-outdir=\(out.path)", "-f",
             ]
             arguments.append(engineFlag(for: request.root))
         case .tectonic:
-            arguments = ["-X", "compile", "-Z", "continue-on-errors", "--synctex", "--keep-logs", "--keep-intermediates", "-o", out.path]
+            arguments = [
+                "-X", "compile", "--untrusted", "-Z", "continue-on-errors", "--synctex", "--keep-logs", "--keep-intermediates", "-o", out.path,
+            ]
             if !request.allowDownloads { arguments.append("--only-cached") }
         }
-        arguments.append(request.root.lastPathComponent)
+        // "./name" so a file called "-something.tex" can't be read as an option.
+        arguments.append("./" + request.root.lastPathComponent)
 
         let run = try await ProcessRunner.run(
             request.engine.executable, arguments: arguments, in: request.root.deletingLastPathComponent(), timeout: request.timeout)
