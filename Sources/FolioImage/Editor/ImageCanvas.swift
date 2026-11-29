@@ -582,9 +582,9 @@ private struct CanvasToolLayer: View {
                     start: start, end: point))
         case .brush, .eraser:
             let erasing = model.tool == .eraser
-            if erasing, case .paint = model.selectedLayer?.content {
-            } else if erasing {
-                return model.showToast("Select a paint layer to erase")
+            switch model.selectedLayer?.content {
+            case .paint, .pixels: break
+            default: if erasing { return model.showToast("Select a paint or pixel layer to erase") }
             }
             let first = pressures.first ?? 1
             let located = points.count > 1 ? Array(zip(points, pressures)) : [(point, first), (point, first)]

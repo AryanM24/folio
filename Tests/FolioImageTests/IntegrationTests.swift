@@ -70,6 +70,28 @@ import Testing
         #expect(paint.strokes[0].points[0].location == CGPoint(x: 100, y: 100))
         #expect(paint.strokes[0].size == 10)
     }
+
+    @Test func eraserCutsPixelLayersWithoutChangingTheAsset() throws {
+        let model = ImageEditorModel(document: ImageDocument())
+        model.undoManager = UndoManager()
+        try model.addImageLayer(TestImages.data(.png, width: 40, height: 40))
+        let before = model.recipe.layers[0]
+        let toSource = try #require(model.recipe.layers.transformChain(to: before.id))
+        let fit = hypot(toSource.a, toSource.b)
+        model.addBrushStroke(
+            BrushStroke(points: [.init(location: CGPoint(x: 20, y: 20).applying(toSource))], size: 8 * fit, hardness: 1, isEraser: true))
+        var after = model.recipe.layers[0]
+        #expect(after.content == before.content, "the asset is untouched")
+        let marks = try #require(after.erasure)
+        #expect(marks.strokes.count == 1 && !marks.strokes[0].isEraser)
+        after.transform = .identity
+        let extent = CGRect(x: 0, y: 0, width: 40, height: 40)
+        let image = LayerCompositor.composite(
+            base: CIImage(color: .clear).cropped(to: extent), layers: [after], assets: model.document.assets, scale: 1)
+        let cg = try RenderPipeline.rasterize(image, extent: extent, format: .RGBA8, colorSpace: CGColorSpace(name: CGColorSpace.sRGB)!)
+        #expect(TestImages.pixel(cg, x: 20, y: 20).a == 0, "erased")
+        #expect(TestImages.pixel(cg, x: 2, y: 2).a == 255, "kept")
+    }
 }
 
 @MainActor @Suite struct NestedLayerTests {

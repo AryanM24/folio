@@ -97,18 +97,33 @@ extension ImageEditorModel {
     /// when the selection isn't one). One stroke is one undo step; every 50 strokes the layer
     /// is baked into pixels in the same step, so the recipe stays small.
     func addBrushStroke(_ stroke: BrushStroke) {
-        guard let layer = selectedLayer, case .paint(var paint) = layer.content else {
+        let layer = selectedLayer
+        if stroke.isEraser, let layer, case .pixels = layer.content {
+            // Pixel layers keep their asset; the eraser's marks are cut out when rendering.
+            var marks = layer.erasure ?? PaintSpec()
+            var mark = inLayerSpace(stroke, of: layer)
+            mark.isEraser = false
+            marks.strokes.append(mark)
+            if marks.strokes.count >= 50, let baked = bake(marks) { marks = PaintSpec(baked: baked) }
+            return updateLayer(layer.id, "Erase") { $0.erasure = marks }
+        }
+        guard let layer, case .paint(var paint) = layer.content else {
             if !stroke.isEraser { addLayer(Layer(name: "Paint", content: .paint(PaintSpec(strokes: [stroke])))) }
             return
         }
-        // A moved, scaled or grouped paint layer keeps its strokes in its own space.
+        let stroke = inLayerSpace(stroke, of: layer)
+        paint.strokes.append(stroke)
+        if paint.strokes.count >= 50, let baked = bake(paint) { paint = PaintSpec(baked: baked) }
+        updateLayer(layer.id, stroke.isEraser ? "Erase" : "Brush Stroke") { $0.content = .paint(paint) }
+    }
+
+    /// A moved, scaled or grouped layer keeps its strokes in its own space.
+    private func inLayerSpace(_ stroke: BrushStroke, of layer: Layer) -> BrushStroke {
         let toLayer = (recipe.layers.transformChain(to: layer.id) ?? .identity).inverted()
         var stroke = stroke
         stroke.points = stroke.points.map { BrushStroke.Point(location: $0.location.applying(toLayer), pressure: $0.pressure) }
         stroke.size *= hypot(toLayer.a, toLayer.b)
-        paint.strokes.append(stroke)
-        if paint.strokes.count >= 50, let baked = bake(paint) { paint = PaintSpec(baked: baked) }
-        updateLayer(layer.id, stroke.isEraser ? "Erase" : "Brush Stroke") { $0.content = .paint(paint) }
+        return stroke
     }
 
     // MARK: Layer properties
@@ -333,6 +348,7 @@ extension ImageEditorModel {
         guard let (asset, placed) = bake([flat], in: rect.isNull ? documentRect : rect) else { return }
         updateLayer(layer.id, "Rasterize Layer") {
             $0.content = .pixels(asset)
+            $0.erasure = nil  // baked in
             $0.transform = CGAffineTransform(translationX: placed.minX, y: placed.minY)
             $0.perspective = nil
             $0.mask = keptMask
