@@ -244,7 +244,7 @@ public nonisolated enum VideoAgent {
         guard let data = FileManager.default.contents(atPath: url.path(percentEncoded: false)) else {
             throw FolioError("No project at \(url.path(percentEncoded: false)). Create one with folio_video_project.")
         }
-        return try ProjectFile.decode(data)
+        return try ProjectFile.decode(data).rebased(onto: url.deletingLastPathComponent())
     }
 
     /// Written to a temporary file and moved into place, so a failed write never leaves half a project.

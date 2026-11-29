@@ -11,24 +11,13 @@ public nonisolated extension VideoAgent {
     static func render(_ project: URL, to requested: URL?, request: Data, progress: Progress? = nil) async throws -> Data {
         let a = try AgentArgs.parse(request, context: "render")
         try a.only([
-            "preset", "codec", "height", "quality", "fps", "dynamic_range", "captions", "loudness_lufs", "range", "max_mb", "chapters",
+            "preset", "codec", "height", "resolution", "quality", "fps", "dynamic_range", "captions", "loudness_lufs", "range", "max_mb",
+            "chapters",
         ])
         let started = ContinuousClock.now
         var p = try load(project)
         let plan = try VideoRender.plan(a, project: &p)
-        let ext = plan.job(renderSize: CGSize(width: p.settings.canvas.width, height: p.settings.canvas.height)).fileExtension
-        let output =
-            requested
-            ?? FolioTool.unique(in: project.deletingLastPathComponent(), name: project.deletingPathExtension().lastPathComponent, ext: ext)
-        guard
-            output.pathExtension.lowercased() == ext
-                || (["mov", "mp4", "m4v"].contains(ext) && ["mov", "mp4", "m4v"].contains(output.pathExtension.lowercased()))
-        else {
-            throw FolioError("This render makes a .\(ext) file; name the output “….\(ext)”.")
-        }
-        guard !FileManager.default.fileExists(atPath: output.path(percentEncoded: false)) else {
-            throw FolioError("\(output.lastPathComponent) already exists. Pick a new name; Folio never replaces a file.")
-        }
+        let output = try renderOutput(project, requested: requested, plan: plan, project: p)
 
         try Task.checkCancellation()
         try await VideoRender.prepare(p) { progress?($0 * 0.1, "preparing: " + $1) }
@@ -76,6 +65,33 @@ public nonisolated extension VideoAgent {
     }
 }
 
+public nonisolated extension VideoAgent {
+    /// The file a render with `request` would write: `requested`, or a new name next to the
+    /// project. Throws if the extension doesn't suit the codec or the file exists.
+    static func renderOutput(_ project: URL, requested: URL?, request: Data) throws -> URL {
+        var p = try load(project)
+        let plan = try VideoRender.plan(try AgentArgs.parse(request, context: "render"), project: &p)
+        return try renderOutput(project, requested: requested, plan: plan, project: p)
+    }
+
+    fileprivate static func renderOutput(_ project: URL, requested: URL?, plan: VideoRender.Plan, project p: Project) throws -> URL {
+        let ext = plan.job(renderSize: CGSize(width: p.settings.canvas.width, height: p.settings.canvas.height)).fileExtension
+        let output =
+            requested
+            ?? FolioTool.unique(in: project.deletingLastPathComponent(), name: project.deletingPathExtension().lastPathComponent, ext: ext)
+        guard
+            output.pathExtension.lowercased() == ext
+                || (["mov", "mp4", "m4v"].contains(ext) && ["mov", "mp4", "m4v"].contains(output.pathExtension.lowercased()))
+        else {
+            throw FolioError("This render makes a .\(ext) file; name the output “….\(ext)”.")
+        }
+        guard !FileManager.default.fileExists(atPath: output.path(percentEncoded: false)) else {
+            throw FolioError("\(output.lastPathComponent) already exists. Pick a new name; Folio never replaces a file.")
+        }
+        return output
+    }
+}
+
 /// The parts of a render: what to encode, and the analysis and loudness passes before it.
 nonisolated enum VideoRender {
     enum Captions: String, CaseIterable { case burnIn, soft, sidecar, none }
@@ -84,6 +100,7 @@ nonisolated enum VideoRender {
         var preset: DeliveryPreset?
         var codec = EncodeSettings.Codec.hevc
         var height: Int?
+        var resolution: ExportResolution?
         var quality = 0.7
         var fps: Double?
         var hdr: EncodeSettings.HDR?
@@ -94,7 +111,7 @@ nonisolated enum VideoRender {
         var maxBytes: Int64?
 
         func job(renderSize: CGSize) -> TimelineExportJob {
-            if let preset, hdr == nil, height == nil {
+            if let preset, hdr == nil, height == nil, resolution == nil {
                 var job = preset.job(renderSize: renderSize)
                 if case .encode(var s) = job, var v = s.video {
                     v.quality = quality
@@ -106,14 +123,15 @@ nonisolated enum VideoRender {
                 return job
             }
             var size = (Int(renderSize.width), Int(renderSize.height))
+            // A named resolution already set the canvas, so the render is that size.
             if let height {
                 size = DeliveryPreset.fit(
                     renderSize, into: (Int((Double(height) * renderSize.width / max(1, renderSize.height)).rounded()), height))
             }
             let master = codec == .proRes422 || codec == .proRes4444
             let video = EncodeSettings.Video(
-                codec: hdr != nil ? .hevc : codec, width: size.0, height: size.1, maxFrameRate: fps, quality: quality, tenBit: hdr != nil,
-                hdr: hdr)
+                codec: hdr != nil && !master ? .hevc : codec, width: size.0, height: size.1, maxFrameRate: fps, quality: quality,
+                tenBit: hdr != nil, hdr: hdr)
             var settings = EncodeSettings(video: video, audio: master ? .pcm : .aac(bitrate: 256_000), fileType: master ? .mov : .mp4)
             if !master { settings.maxBytes = maxBytes }
             return .encode(settings)
@@ -137,11 +155,20 @@ nonisolated enum VideoRender {
         }
         if let codec = try a.string("codec") {
             let codecs: [String: EncodeSettings.Codec] = [
-                "hevc": .hevc, "h264": .h264, "prores_422": .proRes422, "prores_4444": .proRes4444,
+                "hevc": .hevc, "h265": .hevc, "h264": .h264, "prores_422": .proRes422, "prores_4444": .proRes4444,
             ]
-            guard let c = codecs[codec] else { throw a.fail("“codec” is hevc, h264, prores_422 or prores_4444.") }
+            guard let c = codecs[codec] else { throw a.fail("“codec” is hevc (h265), h264, prores_422 or prores_4444.") }
             plan.codec = c
             plan.preset = nil
+        }
+        if let name = try a.string("resolution") {
+            guard let r = ExportResolution(rawValue: name.lowercased()) else {
+                throw a.fail("“resolution” is 720p, 1080p, 2k, 4k or match.")
+            }
+            guard try a.int("height") == nil else { throw a.fail("Give “resolution” or “height”, not both.") }
+            guard plan.preset == nil else { throw a.fail("A “preset” sets its own size. Use “codec” with “resolution” instead.") }
+            plan.resolution = r
+            p.settings.canvas = r.canvas(for: p.settings.canvas)
         }
         if let h = try a.int("height") {
             guard (144...4320).contains(h) else { throw a.fail("“height” must be 144 to 4320.") }
@@ -165,7 +192,10 @@ nonisolated enum VideoRender {
             p.settings.colorSpace = .rec2020PQ
         default: throw a.fail("“dynamic_range” is sdr, hdr_hlg or hdr_pq.")
         }
-        if plan.hdr != nil { plan.preset = nil }
+        if plan.hdr != nil {
+            plan.preset = nil
+            if try a.string("codec") == "h264" { throw a.fail("HDR needs “codec” hevc, prores_422 or prores_4444.") }
+        }
         plan.captions = try a.choice("captions", Captions.self) ?? (p.captions.contains { $0.isEnabled && $0.burnIn } ? .burnIn : .none)
         plan.chapters = try a.bool("chapters") ?? true
         plan.loudness = try a.double("loudness_lufs", in: -40 ... -5)

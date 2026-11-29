@@ -65,9 +65,12 @@ nonisolated enum VideoOps {
             let args = AgentArgs(values, context: "op \(n) (\(name))")
             try args.only(keys)
             do {
-                var result =
-                    try await extensions[name].map { try await $0.apply(args, &p, context) }
-                    ?? apply(name, args, to: &p, context: context)
+                var result: [String: Any]
+                if let handler = extensions[name] {
+                    result = try await handler.apply(args, &p, context)
+                } else {
+                    result = try await apply(name, args, to: &p, context: context)
+                }
                 result["op"] = name
                 results.append(result)
             } catch let error as FolioError where error.message.hasPrefix("op ") {

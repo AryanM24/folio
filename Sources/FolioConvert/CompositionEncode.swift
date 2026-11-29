@@ -23,7 +23,7 @@ public nonisolated struct EncodeSettings: Sendable, Equatable {
         var hasAlpha: Bool { self == .hevcWithAlpha || self == .proRes4444 }
     }
 
-    /// HDR transfer function. Either one means 10-bit HEVC with BT.2020 colour.
+    /// HDR transfer function. Either one means 10-bit HEVC or ProRes with BT.2020 colour.
     public enum HDR: String, Sendable { case hlg, pq }
 
     public struct Video: Sendable, Equatable {
@@ -35,7 +35,7 @@ public nonisolated struct EncodeSettings: Sendable, Equatable {
         public var maxFrameRate: Double?
         /// Constant quality, 0…1. Ignored for ProRes and when `maxBytes` is set.
         public var quality: Double
-        /// 10-bit 4:2:0 (HEVC only); implied by `hdr`.
+        /// 10-bit (HEVC and ProRes only); implied by `hdr`.
         public var tenBit: Bool
         public var hdr: HDR?
 
@@ -177,8 +177,9 @@ public nonisolated enum CompositionEncoder {
         if let video = settings.video {
             guard !videoTracks.isEmpty else { throw ConvertError(.unsupportedInput, "There's no picture to encode.") }
             let tenBit = video.tenBit || video.hdr != nil
-            if tenBit, video.codec != .hevc {
-                throw ConvertError(.unsupportedPair, "10-bit and HDR export need HEVC.", hint: "Pick HEVC, or turn HDR off.")
+            if tenBit, video.codec != .hevc, !video.codec.isProRes {
+                throw ConvertError(
+                    .unsupportedPair, "10-bit and HDR export need HEVC or ProRes.", hint: "Pick HEVC or ProRes, or turn HDR off.")
             }
             if video.codec.isProRes, settings.maxBytes != nil {
                 throw ConvertError(.unsupportedPair, "ProRes can't be squeezed to a size.", hint: "Pick HEVC or H.264.")
@@ -197,7 +198,7 @@ public nonisolated enum CompositionEncoder {
             half = 0.5 / sourceFPS
 
             let format: OSType =
-                video.codec.hasAlpha
+                video.codec.hasAlpha && !tenBit
                 ? kCVPixelFormatType_32BGRA
                 : tenBit ? kCVPixelFormatType_420YpCbCr10BiPlanarVideoRange : kCVPixelFormatType_420YpCbCr8BiPlanarVideoRange
             let compositionOut = AVAssetReaderVideoCompositionOutput(

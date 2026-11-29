@@ -45,7 +45,9 @@ final class TimelineEditor {
     let store: ProjectStore
     let player = AVPlayer()
     /// The project file, once saved: where save panels start.
-    var fileURL: URL?
+    var fileURL: URL? {
+        didSet { if let folder = fileURL?.deletingLastPathComponent() { store.rebase(onto: folder) } }
+    }
     private(set) var playhead = Time.zero
     private(set) var isPlaying = false
     var selection: Set<ClipID> = []
