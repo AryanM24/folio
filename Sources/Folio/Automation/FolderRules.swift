@@ -1,3 +1,4 @@
+import FolioKit
 import Foundation
 import UniformTypeIdentifiers
 
@@ -74,6 +75,16 @@ nonisolated struct RuleAction: Codable, Hashable, Sendable, Identifiable {
     var kind: Kind
     var value = ""
     var options: [String: String] = [:]
+
+    /// The options worth saving in Rules.json: known, not a secret (passwords never go in
+    /// the file), and not the tool's default, so a rule follows a changed default.
+    static func storedOptions(_ values: [String: String], for tool: FolioTool) -> [String: String] {
+        var stored: [String: String] = [:]
+        for option in tool.options where option.kind != .secret {
+            if let value = values[option.id], value != option.defaultValue { stored[option.id] = value }
+        }
+        return stored
+    }
 }
 
 /// What the conditions look at, read once per file.

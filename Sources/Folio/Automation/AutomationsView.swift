@@ -311,11 +311,25 @@ struct RuleEditor: View {
                     .frame(width: 170)
                     switch action.kind {
                     case .tool:
-                        Picker("Tool", selection: $action.value) {
+                        // Another tool's options mean nothing to this one.
+                        let toolID = Binding(
+                            get: { action.value },
+                            set: {
+                                action.value = $0
+                                action.options = [:]
+                            })
+                        Picker("Tool", selection: toolID) {
                             Text("Choose a tool").tag("")
                             ForEach(Self.tools) { Text($0.title).tag($0.id) }
                         }
                         .labelsHidden()
+                        if let tool = AgentCatalog.tool(id: action.value), tool.options.contains(where: { $0.kind != .secret }) {
+                            Button(action.options.isEmpty ? "Options…" : "Options (\(action.options.count))…") {
+                                editOptions(of: tool, in: $action)
+                            }
+                            .buttonStyle(.hero(.tertiary, size: .sm))
+                            .help("Choose how the tool runs; unchanged options follow the tool's defaults")
+                        }
                     case .move:
                         Text(action.value.isEmpty ? "No folder chosen" : URL(fileURLWithPath: action.value).lastPathComponent)
                             .font(.system(size: 13))
@@ -359,6 +373,18 @@ struct RuleEditor: View {
                 .font(.system(size: 12))
                 .foregroundStyle(Hero.muted)
         }
+    }
+
+    /// The same option controls as running a tool by hand, without secrets: a rule can't store a password.
+    private func editOptions(of tool: FolioTool, in action: Binding<RuleAction>) {
+        var values = Dictionary(uniqueKeysWithValues: tool.options.map { ($0.id, $0.defaultValue) })
+        values.merge(action.wrappedValue.options) { _, saved in saved }
+        guard
+            let chosen = ToolRunner.askOptions(
+                tool.options.filter { $0.kind != .secret }, title: tool.title, detail: "Used each time this rule runs the tool.",
+                button: "Done", values: values)
+        else { return }
+        action.wrappedValue.options = RuleAction.storedOptions(chosen, for: tool)
     }
 
     private func section<Content: View>(_ title: String, @ViewBuilder content: () -> Content) -> some View {

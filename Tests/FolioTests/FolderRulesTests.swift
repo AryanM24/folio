@@ -1,4 +1,5 @@
 import AppKit  // not Foundation: with Testing it needs an overlay the Command Line Tools lack
+import FolioKit
 import Testing
 
 @testable import Folio
@@ -62,6 +63,19 @@ struct FolderRulesTests {
         try Data("{ not json".utf8).write(to: store.url)
         #expect(store.load().isEmpty)
         #expect(try Data(contentsOf: store.url.appendingPathExtension("unreadable")) == Data("{ not json".utf8))
+    }
+
+    @Test func savesOnlyChangedOptionsAndNeverSecrets() {
+        let tool = FolioTool(
+            id: "t", title: "T", subtitle: "", symbol: "doc", inputTypes: [.data],
+            options: [
+                .init(id: "quality", label: "Quality", choices: [("balanced", "Balanced"), ("small", "Small")], defaultValue: "balanced"),
+                .text(id: "suffix", label: "Suffix", defaultValue: "copy"),
+                .secret(id: "password", label: "Password"),
+            ]
+        ) { _, _ in [] }
+        let chosen = ["quality": "small", "suffix": "copy", "password": "hunter2", "stale": "x"]
+        #expect(RuleAction.storedOptions(chosen, for: tool) == ["quality": "small"])
     }
 
     @Test func libraryAndSystemFoldersAreRefused() {

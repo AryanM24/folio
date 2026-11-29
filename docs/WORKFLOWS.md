@@ -49,7 +49,7 @@ A small Hazel. Open **Automations** in the workspace sidebar (or *Rules…* in t
 
 - **A folder**, chosen in an open panel, optionally with its subfolders. Folders inside `~/Library` and system folders are refused, using the same deny list as agents (`PathPolicy`), even if `Rules.json` is edited by hand.
 - **Conditions**, all of which must hold: kind (`image`, `movie`, `audio`, `pdf`, `text`, `archive`, or any UTType), extension (`png, jpg`), name pattern (`Invoice *.pdf`, ignoring case), larger or smaller than some MB, older than some days, or a Finder tag. Folders, hidden files and partial downloads (`.download`, `.crdownload`, `.part`) never match.
-- **Actions**, run in order: run any catalog tool (its outputs land next to the file, with the tool's default options), move to a folder you choose (under a free name, never over another file), add a Finder tag, or move to the Trash. There is no delete action.
+- **Actions**, run in order: run any catalog tool (its outputs land next to the file; *Options…* sets the same options as running the tool by hand, saved in the rule, except passwords, which a rule never stores), move to a folder you choose (under a free name, never over another file), add a Finder tag, or move to the Trash. There is no delete action.
 
 The editor shows a **live preview**: the files in the folder that match right now, recalculated as you edit. *Save rule* leaves those files alone and handles new ones as they arrive; *Save and run on N files* handles them now too.
 
