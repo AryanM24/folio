@@ -14,6 +14,9 @@ public struct TimelineCommands: Commands {
     public var body: some Commands {
         CommandMenu("Timeline") { timeline.disabled(editor == nil) }
         CommandMenu("Tools") { tools.disabled(editor == nil) }
+        CommandGroup(after: .newItem) {
+            Button("Open Project Package…") { TimelineEditor.openPackage() }
+        }
     }
 
     @ViewBuilder private var timeline: some View {
@@ -75,6 +78,23 @@ public struct TimelineCommands: Commands {
         }
         Button("Export…") { editor?.showsExport = true }
             .keyboardShortcut("e", modifiers: [.command, .shift])
+        Button("Export Queue…") { editor?.showsExportQueue = true }
+        Menu("Export For Editing") {
+            Button("Final Cut Pro XML (FCPXML)…") { editor?.exportInterchange(.fcpxml(version: "1.10")) }
+            Menu("FCPXML Version") {
+                ForEach(InterchangeFormat.fcpxmlVersions, id: \.self) { version in
+                    Button("FCPXML \(version)…") { editor?.exportInterchange(.fcpxml(version: version)) }
+                }
+            }
+            Button("Premiere Pro / Final Cut 7 XML…") { editor?.exportInterchange(.xmeml) }
+            Divider()
+            Button("Project Package (with media)…") { editor?.exportPackage() }
+        }
+        Menu("Save Frame at Playhead") {
+            Button("PNG…") { editor?.captureFrame(as: .png) }
+            Button("JPEG…") { editor?.captureFrame(as: .jpeg) }
+            Button("HEIC…") { editor?.captureFrame(as: .heic) }
+        }
     }
 
     @ViewBuilder private var tools: some View {

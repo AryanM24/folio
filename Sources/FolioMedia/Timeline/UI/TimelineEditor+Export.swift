@@ -28,6 +28,10 @@ nonisolated struct ExportOptions: Equatable, Sendable {
     var codec = EncodeSettings.Codec.hevc
     /// Output height; `nil` keeps the canvas size.
     var height: Int?
+    /// A named frame size for custom exports; the timeline renders at it.
+    var resolution = ExportResolution.match
+    /// HDR (HEVC or ProRes); `nil` is SDR.
+    var hdr: EncodeSettings.HDR?
     var maxFrameRate: Double?
     var quality = 0.6
     /// Compress to fit `megabytes` (any H.264/HEVC target).
@@ -50,7 +54,10 @@ nonisolated struct ExportOptions: Equatable, Sendable {
         case .custom:
             let box = height.map { h in (width: Int((Double(h) * renderSize.width / max(1, renderSize.height)).rounded()), height: h) }
             let (w, h) = box.map { DeliveryPreset.fit(renderSize, into: $0) } ?? (Int(renderSize.width), Int(renderSize.height))
-            let video = EncodeSettings.Video(codec: codec, width: w, height: h, maxFrameRate: maxFrameRate, quality: quality)
+            let hdrCodec = codec == .hevc || codec.isMaster
+            let video = EncodeSettings.Video(
+                codec: codec, width: w, height: h, maxFrameRate: maxFrameRate, quality: quality, tenBit: hdr != nil && hdrCodec,
+                hdr: hdrCodec ? hdr : nil)
             let audio: EncodeSettings.Audio = codec.isMaster ? .pcm : .aac(bitrate: 192_000)
             job = .encode(EncodeSettings(video: video, audio: audio, fileType: codec.isMaster || codec.keepsAlpha ? .mov : .mp4))
         }
@@ -75,17 +82,14 @@ nonisolated struct ExportOptions: Equatable, Sendable {
             let shortEdge = min(p.settings.canvas.width, p.settings.canvas.height)
             p.settings.canvas = CanvasSize(aspect, shortEdge: shortEdge)
         }
+        if target == .custom {
+            p.settings.canvas = resolution.canvas(for: p.settings.canvas)
+            if hdr != nil, codec == .hevc || codec.isMaster { p.settings.colorSpace = hdr == .hlg ? .rec2020HLG : .rec2020PQ }
+        }
         for i in p.captions.indices { p.captions[i].burnIn = captions == .burnIn }
         if chapters == false { p.markers.removeAll { $0.kind == .chapter } }
         return p
     }
-}
-
-/// The export sheet’s running state.
-struct ExportProgress {
-    var destination: URL
-    var fraction = 0.0
-    var task: Task<Void, Never>?
 }
 
 extension TimelineEditor {
@@ -94,8 +98,8 @@ extension TimelineEditor {
             ?? (project.sources.first.map { ($0.name as NSString).deletingPathExtension } ?? "Untitled")
     }
 
-    /// Asks where to save, then exports. Returns the progress the sheet shows, or `nil` if cancelled.
-    func beginExport(_ options: ExportOptions) async -> ExportProgress? {
+    /// Asks where to save, then queues the export. Returns the queued job, or `nil` if cancelled.
+    func beginExport(_ options: ExportOptions) async -> ExportQueue.Job? {
         let project = options.prepared(store.project)
         let size = CGSize(width: project.settings.canvas.width, height: project.settings.canvas.height)
         let job = options.job(renderSize: size)
@@ -109,39 +113,35 @@ extension TimelineEditor {
         return export(project, job: job, options: options, to: url)
     }
 
-    /// Renders `project` at full size and writes it to `url`; a cancel or failure leaves no file.
-    func export(_ project: Project, job: TimelineExportJob, options: ExportOptions, to url: URL) -> ExportProgress {
-        var progress = ExportProgress(destination: url)
-        progress.task = Task {
-            do {
-                var renderOptions = RenderOptions()
-                renderOptions.analysis = CachedAnalysis()
-                renderOptions.burnInCaptions = options.captions == .burnIn
-                let render = try await TimelineBuilder.build(project, options: renderOptions)
-                var movie = TimelineMovie(render, project: project)
-                if options.captions == .soft, let track = project.captions.first(where: \.isEnabled) {
-                    movie.subtitles = project.subtitleCues(track)
-                    movie.subtitleLanguage = track.language
-                } else {
-                    movie.subtitles = []
-                }
-                try await TimelineExport.run(movie, job: job, to: url) { fraction in
-                    Task { @MainActor [weak self] in self?.exporting?.fraction = fraction }
-                }
-                if options.captions == .sidecar, let track = project.captions.first(where: \.isEnabled) {
-                    let srt = url.deletingPathExtension().appendingPathExtension("srt")
-                    try CaptionFiles.srt(project.subtitleCues(track)).write(to: srt, atomically: true, encoding: .utf8)
-                }
-                lastExport = url
-            } catch is CancellationError {
-                log.info("Export cancelled")
-            } catch {
-                report(error, title: "Couldn’t export “\(url.lastPathComponent)”")
+    /// Queues a render of `project` at full size to `url`. Exports run one after another; a cancel
+    /// or failure leaves no file.
+    @discardableResult
+    func export(_ project: Project, job: TimelineExportJob, options: ExportOptions, to url: URL) -> ExportQueue.Job {
+        exportQueue.enqueue(title: url.lastPathComponent, output: url) { report in
+            var renderOptions = RenderOptions()
+            renderOptions.analysis = CachedAnalysis()
+            renderOptions.burnInCaptions = options.captions == .burnIn
+            let render = try await TimelineBuilder.build(project, options: renderOptions)
+            var movie = TimelineMovie(render, project: project)
+            if options.captions == .soft, let track = project.captions.first(where: \.isEnabled) {
+                movie.subtitles = project.subtitleCues(track)
+                movie.subtitleLanguage = track.language
+            } else {
+                movie.subtitles = []
             }
-            exporting = nil
+            try await TimelineExport.run(movie, job: job, to: url) { report($0, "rendering") }
+            if options.captions == .sidecar, let track = project.captions.first(where: \.isEnabled) {
+                let srt = url.deletingPathExtension().appendingPathExtension("srt")
+                try CaptionFiles.srt(project.subtitleCues(track)).write(to: srt, atomically: true, encoding: .utf8)
+            }
+            return ExportQueue.Outcome()
         }
-        exporting = progress
-        return progress
+    }
+
+    /// Called on the main actor whenever the queue changes.
+    func exportQueueChanged() {
+        exportJobs = exportQueue.jobs()
+        if let done = exportJobs.last(where: { $0.status == .completed }) { lastExport = URL(filePath: done.output) }
     }
 
     /// Captions as an SRT or VTT file, without exporting the movie.

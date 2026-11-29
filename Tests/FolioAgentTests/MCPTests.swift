@@ -155,3 +155,21 @@ struct MCPTests {
         #expect(result["content"]?.array?.first?["text"]?.string?.contains(output.structured.encoded) == true)
     }
 }
+
+@Suite("Video export tools")
+struct VideoExportToolTests {
+    @Test("exports lists nothing at first, rejects unknown jobs, and capture_frame needs a source")
+    func basics() async throws {
+        let folder = try makeTempFolder()
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let context = ToolContext(policy: PathPolicy(roots: [folder]))
+        let list = try await VideoExportTools.exports.call(Arguments([:]), context)
+        #expect(!list.isError && list.structured["jobs"]?.array != nil)
+        let missing = try await VideoExportTools.exports.call(Arguments(["action": "cancel", "job_id": "exp-nope"]), context)
+        #expect(missing.isError)
+        let frame = try await VideoExportTools.captureFrame.call(Arguments([:]), context)
+        #expect(frame.isError)
+        let denied = try await VideoExportTools.inspectMedia.call(Arguments(["path": "/etc/hosts"]), context)
+        #expect(denied.isError)
+    }
+}

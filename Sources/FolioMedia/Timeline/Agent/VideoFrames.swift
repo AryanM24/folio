@@ -105,7 +105,7 @@ public nonisolated extension VideoAgent {
         return out
     }
 
-    private static func encoded(_ image: CGImage, as type: UTType, quality: Double) throws -> Data {
+    internal static func encoded(_ image: CGImage, as type: UTType, quality: Double) throws -> Data {
         let data = NSMutableData()
         guard let destination = CGImageDestinationCreateWithData(data, type.identifier as CFString, 1, nil) else {
             throw FolioError("This Mac can't write \(type.preferredFilenameExtension ?? type.identifier) images.")

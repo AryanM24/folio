@@ -57,7 +57,7 @@ nonisolated enum ProjectPackage {
     /// Never replaces anything: `destination` must not exist, and a failure or cancel leaves
     /// no folder behind. `progress` reports bytes copied, 0…1.
     static func create(
-        _ project: Project, at destination: URL, permit: (URL) throws -> Void = { _ in },
+        _ project: Project, at destination: URL, permit: @Sendable (URL) throws -> Void = { _ in },
         progress: @escaping @Sendable (Double) -> Void = { _ in }
     ) async throws -> Report {
         let fm = FileManager.default

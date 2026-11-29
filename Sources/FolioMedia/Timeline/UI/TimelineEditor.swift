@@ -57,8 +57,10 @@ final class TimelineEditor {
     var inspectorTab = InspectorTab.video
     var binTab = BinTab.media
     var showsExport = false
-    /// The export in progress, shown in the export sheet.
-    var exporting: ExportProgress?
+    /// Exports run one at a time through this queue; `exportJobs` mirrors it for the views.
+    @ObservationIgnored let exportQueue = ExportQueue()
+    var exportJobs: [ExportQueue.Job] = []
+    var showsExportQueue = false
     /// The last file exported, for the status bar link.
     var lastExport: URL?
     private(set) var activities: [EditorActivity] = []
@@ -79,6 +81,7 @@ final class TimelineEditor {
 
     /// The timeline’s visible width, for Zoom to Fit.
     @ObservationIgnored var visibleWidth: CGFloat = 900
+    @ObservationIgnored private var exportObserver: UUID?
     @ObservationIgnored private var rebuildTask: Task<Void, Never>?
     @ObservationIgnored private var timeObserver: Any?
     @ObservationIgnored private var loadedPreviews: Set<SourceID> = []
@@ -90,6 +93,9 @@ final class TimelineEditor {
             MainActor.assumeIsolated { self?.playerMoved(to: time) }
         }
         observeProject()
+        exportObserver = exportQueue.observe { [weak self] in
+            Task { @MainActor in self?.exportQueueChanged() }
+        }
     }
 
     var project: Project { store.project }
