@@ -21,7 +21,11 @@ struct AgentCommandTests {
         #expect(Array(c.arguments.prefix(4)) == ["-p", "--output-format", "stream-json", "--verbose"])
         #expect(c.arguments.contains("--strict-mcp-config"))
         let allowed = try #require(c.arguments.firstIndex(of: "--allowedTools"))
-        #expect(c.arguments[allowed + 1] == "mcp__folio__*")
+        #expect(c.arguments[allowed + 1].split(separator: ",").allSatisfy { $0.hasPrefix("mcp__folio__folio_video_") })
+        #expect(!c.arguments[allowed + 1].contains("folio_script") && !c.arguments[allowed + 1].contains("folio_batch"))
+        let tools = try #require(c.arguments.firstIndex(of: "--tools"))
+        #expect(c.arguments[tools + 1] == "")  // no shell, file or web tools
+        #expect(c.arguments.contains("--setting-sources"))
         let system = try #require(c.arguments.firstIndex(of: "--append-system-prompt"))
         #expect(c.arguments[system + 1] == "SYSTEM")
         let config = try #require(c.arguments.firstIndex(of: "--mcp-config"))
@@ -33,12 +37,13 @@ struct AgentCommandTests {
         #expect(c.stdin == "cut the ums; rm -rf ~")
         #expect(!c.arguments.contains { $0.contains("rm -rf") })
         #expect(!c.arguments.contains("--resume"))
-        #expect(c.directory.path == "/Users/me/Movies/O'Neil \"Cut\"")
+        #expect(c.directory == AgentCommand.workspace)  // never the project's folder, whose settings could steer the agent
     }
 
     @Test("A follow-up resumes the session")
     func claudeResume() {
-        let c = AgentCommand.make(cli: .claude, executable: claudeTool, helper: helper, project: project, system: "S", prompt: "p", session: "abc-123")
+        let c = AgentCommand.make(
+            cli: .claude, executable: claudeTool, helper: helper, project: project, system: "S", prompt: "p", session: "abc-123")
         let i = c.arguments.firstIndex(of: "--resume")
         #expect(i.map { c.arguments[$0 + 1] } == "abc-123")
     }
@@ -51,7 +56,8 @@ struct AgentCommandTests {
         #expect(c.arguments.contains("mcp_servers.folio.command=\"/Applications/Folio.app/Contents/Helpers/folio\""))
         #expect(c.arguments.contains("mcp_servers.folio.args=[\"mcp\"]"))
         #expect(c.stdin == "SYSTEM\n\n---\n\nhello")
-        let resumed = AgentCommand.make(cli: .codex, executable: codexTool, helper: helper, project: project, system: "SYSTEM", prompt: "more", session: "t-1")
+        let resumed = AgentCommand.make(
+            cli: .codex, executable: codexTool, helper: helper, project: project, system: "SYSTEM", prompt: "more", session: "t-1")
         let r = try #require(resumed.arguments.firstIndex(of: "resume"))
         #expect(resumed.arguments[r + 1] == "t-1")
         #expect(resumed.arguments.last == "-")
@@ -77,7 +83,8 @@ struct AgentCommandTests {
         try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: tool.path)
         #expect(AgentCLI.codex.locate(in: ["/nonexistent", folder.path]) == tool)
         #expect(AgentCLI.claude.locate(in: [folder.path]) == nil)
-        let env = AgentCommand.environment(for: tool, base: ["HOME": "/h", "PATH": "/old"], searchPath: ["/opt/homebrew/bin", folder.path])
+        let env = AgentCommand.environment(
+            for: tool, base: ["HOME": "/h", "PATH": "/old"], searchPath: ["/opt/homebrew/bin", folder.path])
         #expect(env["PATH"]?.hasPrefix(folder.path + ":/opt/homebrew/bin") == true)
         #expect(env["HOME"] == "/h")
         #expect(AgentCLI.searchPath(path: "/one:/two").prefix(2) == ["/one", "/two"])
@@ -165,7 +172,9 @@ struct AgentPromptTests {
         p.setTranscript(
             Transcript(
                 sourceID: talk.id, locale: "en-US",
-                words: said.enumerated().map { i, t in Word(text: t, range: TimeRange(start: Time(seconds: Double(i)), end: Time(seconds: Double(i) + 0.8))) }))
+                words: said.enumerated().map { i, t in
+                    Word(text: t, range: TimeRange(start: Time(seconds: Double(i)), end: Time(seconds: Double(i) + 0.8)))
+                }))
         return p
     }
 
@@ -260,7 +269,8 @@ struct AgentChatTurnTests {
 
     @Test("A turn streams into the transcript and the project reloads with the agent's edit")
     func wholeTurn() async throws {
-        var edited = Project(editing: MediaSource(name: "talk.mov", kind: .video, duration: Time(seconds: 10), frameRate: .fps30, hasAudio: true))
+        var edited = Project(
+            editing: MediaSource(name: "talk.mov", kind: .video, duration: Time(seconds: 10), frameRate: .fps30, hasAudio: true))
         edited.markers.append(Marker(time: Time(seconds: 2), name: "From the agent"))
         let f = try fixture(
             script: { edited, args, stdin in
@@ -268,7 +278,7 @@ struct AgentChatTurnTests {
                 #!/bin/sh
                 printf '%s\\n' "$@" > '\(args.path)'
                 cat > '\(stdin.path)'
-                cp '\(edited.path)' "$PWD/Talk.folio-video"
+                cp '\(edited.path)' '\(args.deletingLastPathComponent().appending(path: "Talk.folio-video").path)'
                 echo '{"type":"system","subtype":"init","session_id":"sess-1"}'
                 echo '{"type":"assistant","message":{"content":[{"type":"text","text":"Added a marker."},{"type":"tool_use","id":"t1","name":"mcp__folio__folio_video_edit","input":{"ops":[]}}]}}'
                 echo '{"type":"user","message":{"content":[{"type":"tool_result","tool_use_id":"t1","content":"ok"}]}}'
@@ -310,7 +320,9 @@ struct AgentChatTurnTests {
 
     @Test("Stop ends the turn and says so")
     func stopping() async throws {
-        let f = try fixture(script: { _, _, _ in "#!/bin/sh\ncat > /dev/null\necho '{\"type\":\"system\",\"subtype\":\"init\",\"session_id\":\"s\"}'\nexec sleep 30\n" })
+        let f = try fixture(script: { _, _, _ in
+            "#!/bin/sh\ncat > /dev/null\necho '{\"type\":\"system\",\"subtype\":\"init\",\"session_id\":\"s\"}'\nexec sleep 30\n"
+        })
         defer { try? FileManager.default.removeItem(at: f.folder) }
         f.chat.draft = "go"
         f.chat.send()
@@ -350,10 +362,14 @@ struct AgentChatTurnTests {
 
     @Test("Edits made in the editor during a turn are kept, and the agent's are offered as a reload")
     func concurrentEdits() async throws {
-        var edited = Project(editing: MediaSource(name: "talk.mov", kind: .video, duration: Time(seconds: 10), frameRate: .fps30, hasAudio: true))
+        var edited = Project(
+            editing: MediaSource(name: "talk.mov", kind: .video, duration: Time(seconds: 10), frameRate: .fps30, hasAudio: true))
         edited.markers.append(Marker(time: Time(seconds: 1), name: "Agent"))
         let f = try fixture(
-            script: { edited, _, _ in "#!/bin/sh\ncat > /dev/null\nsleep 1\ncp '\(edited.path)' \"$PWD/Talk.folio-video\"\n" }, edited: edited)
+            script: { edited, args, _ in
+                "#!/bin/sh\ncat > /dev/null\nsleep 1\ncp '\(edited.path)' '\(args.deletingLastPathComponent().appending(path: "Talk.folio-video").path)'\n"
+            },
+            edited: edited)
         defer { try? FileManager.default.removeItem(at: f.folder) }
         f.chat.draft = "go"
         f.chat.send()

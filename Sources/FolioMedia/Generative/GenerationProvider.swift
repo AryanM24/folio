@@ -56,9 +56,11 @@ public nonisolated struct GenerationRequest: Sendable {
             throw FolioError("\(model.title) takes aspect_ratio \(allowed.joined(separator: ", ")); got “\(a)”.")
         }
         if let d = duration, !(d > 0 && d <= 600) { throw FolioError("“duration” must be between 0 and 600 seconds.") }
-        for list in files.values { for url in list where !FileManager.default.fileExists(atPath: url.path(percentEncoded: false)) {
-            throw FolioError("No file at \(url.path(percentEncoded: false)).")
-        } }
+        for list in files.values {
+            for url in list where !FileManager.default.fileExists(atPath: url.path(percentEncoded: false)) {
+                throw FolioError("No file at \(url.path(percentEncoded: false)).")
+            }
+        }
     }
 }
 
@@ -182,7 +184,9 @@ nonisolated enum RequestFiles {
     static func read(_ url: URL) throws -> Data {
         let size = (try? url.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0
         guard size <= maxBytes else {
-            throw FolioError("\(url.lastPathComponent) is \(size / 1_000_000) MB; Folio sends files up to \(maxBytes / 1_000_000) MB. Trim or compress it first.")
+            throw FolioError(
+                "\(url.lastPathComponent) is \(size / 1_000_000) MB; Folio sends files up to \(maxBytes / 1_000_000) MB. Trim or compress it first."
+            )
         }
         return try Data(contentsOf: url)
     }

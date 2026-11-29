@@ -34,7 +34,8 @@ private let ci = CIContext(options: [.workingColorSpace: NSNull(), .outputColorS
 private func pixel(_ image: CIImage, _ x: Int, _ y: Int) -> [Double] {
     var bytes = [UInt8](repeating: 0, count: 4)
     let rect = CGRect(x: image.extent.minX + Double(x), y: image.extent.maxY - Double(y) - 1, width: 1, height: 1)
-    CIContext().render(image, toBitmap: &bytes, rowBytes: 4, bounds: rect, format: .RGBA8, colorSpace: CGColorSpace(name: CGColorSpace.sRGB)!)
+    CIContext().render(
+        image, toBitmap: &bytes, rowBytes: 4, bounds: rect, format: .RGBA8, colorSpace: CGColorSpace(name: CGColorSpace.sRGB)!)
     return bytes.map { Double($0) / 255 }
 }
 
@@ -74,7 +75,9 @@ struct HueCurveTests {
     @Test("Hue vs saturation removes it from one hue only; hue vs luminance lifts")
     func hueVsSatAndLum() {
         var g = Grade()
-        g.hueCurves = HueCurves(hueVsSat: [CurvePoint(x: 0, y: 0), CurvePoint(x: 0.25, y: 0.5), CurvePoint(x: 0.5, y: 0.5), CurvePoint(x: 0.75, y: 0.5)])
+        g.hueCurves = HueCurves(hueVsSat: [
+            CurvePoint(x: 0, y: 0), CurvePoint(x: 0.25, y: 0.5), CurvePoint(x: 0.5, y: 0.5), CurvePoint(x: 0.75, y: 0.5),
+        ])
         let red = GradeCube.evaluate(g, [0.8, 0.2, 0.2])
         #expect(red.max()! - red.min()! < 0.1)  // nearly grey now
         let blue = GradeCube.evaluate(g, [0.2, 0.3, 0.8])
@@ -272,7 +275,9 @@ struct MaskTests {
         var m = ClipMask()
         m.rect.set(Rect(x: 0, y: 0.4, width: 0.2, height: 0.2), at: .zero)
         m.rect.set(Rect(x: 0.8, y: 0.4, width: 0.2, height: 0.2), at: Time(seconds: 2))
-        let at = { (s: Double) in MaskRender.matte([m], in: CGRect(x: 0, y: 0, width: 100, height: 100), context([m], offset: Time(seconds: s))) }
+        let at = { (s: Double) in
+            MaskRender.matte([m], in: CGRect(x: 0, y: 0, width: 100, height: 100), context([m], offset: Time(seconds: s)))
+        }
         #expect(pixel(at(0), 10, 50)[0] > 0.99 && pixel(at(0), 90, 50)[0] < 0.01)
         #expect(pixel(at(2), 90, 50)[0] > 0.99 && pixel(at(2), 10, 50)[0] < 0.01)
     }
@@ -317,7 +322,8 @@ struct MaskTests {
 struct TrackingTests {
     @Test("Tracker samples become clip-relative keyframes")
     func keyframes() throws {
-        let clip = Clip(content: .media(source: SourceID()), start: Time(seconds: 10), duration: Time(seconds: 4), sourceStart: Time(seconds: 2))
+        let clip = Clip(
+            content: .media(source: SourceID()), start: Time(seconds: 10), duration: Time(seconds: 4), sourceStart: Time(seconds: 2))
         let samples = [
             ObjectTracker.Sample(time: Time(seconds: 2), rect: Rect(x: 0.1, y: 0.1, width: 0.2, height: 0.2)),
             ObjectTracker.Sample(time: Time(seconds: 4), rect: Rect(x: 0.5, y: 0.1, width: 0.2, height: 0.2)),
@@ -373,7 +379,8 @@ struct TrackingTests {
         input.markAsFinished()
         await writer.finishWriting()
         let start = Rect(x: 20.0 / 320, y: 70.0 / 180, width: 40.0 / 320, height: 40.0 / 180)
-        let result = try await ObjectTracker.track(url, from: start, at: .zero, until: Time(seconds: 1.8), interval: Time(value: 1, timescale: 5))
+        let result = try await ObjectTracker.track(
+            url, from: start, at: .zero, until: Time(seconds: 1.8), interval: Time(value: 1, timescale: 5))
         let last = try #require(result.samples.last)
         #expect(result.samples.count >= 4)
         #expect(last.rect.x > start.x + 0.25)  // moved right by roughly 0.45
@@ -512,7 +519,8 @@ struct ColorOpTests {
             [
                 ["op": "effect", "clips": "all", "type": "grade", "params": ["saturation": 0.2]],
                 [
-                    "op": "manage_masks", "action": "add", "clip": ["track": "V1", "index": 0], "kind": "ellipse", "rect": [0.3, 0.3, 0.4, 0.4],
+                    "op": "manage_masks", "action": "add", "clip": ["track": "V1", "index": 0], "kind": "ellipse",
+                    "rect": [0.3, 0.3, 0.4, 0.4],
                     "feather": 0.02, "effects": ["grade"], "name": "face",
                 ],
             ])
@@ -524,7 +532,10 @@ struct ColorOpTests {
         try await edit(
             project,
             [
-                ["op": "manage_masks", "action": "update", "clip": ["track": "V1", "index": 0], "mask": "face", "rect": [0.5, 0.3, 0.4, 0.4], "at": 1],
+                [
+                    "op": "manage_masks", "action": "update", "clip": ["track": "V1", "index": 0], "mask": "face",
+                    "rect": [0.5, 0.3, 0.4, 0.4], "at": 1,
+                ],
                 ["op": "manage_masks", "action": "update", "clip": ["track": "V1", "index": 0], "mask": "face", "invert": true],
             ])
         clip = try VideoAgent.load(project).tracks[0].clips[0]
@@ -548,7 +559,12 @@ struct ColorOpTests {
         let (_, project, _) = try await makeProject(level: 200)
         try await edit(
             project,
-            [["op": "manage_masks", "action": "add", "clip": ["track": "V1", "index": 0], "points": [[0.2, 0.2], [0.8, 0.2], [0.5, 0.8]]]])
+            [
+                [
+                    "op": "manage_masks", "action": "add", "clip": ["track": "V1", "index": 0],
+                    "points": [[0.2, 0.2], [0.8, 0.2], [0.5, 0.8]],
+                ]
+            ])
         let mask = try #require(try VideoAgent.load(project).tracks[0].clips[0].masks?.first)
         #expect(mask.kind == .polygon && mask.points.count == 3 && mask.target == .layer)
         let (png, _) = try await VideoAgent.preview(project, times: [0.5], maxDimension: 160)
@@ -568,7 +584,10 @@ struct ColorOpTests {
                     "op": "add_texts", "style": ["weight": "heavy", "gradient": ["from": "#FF0000", "to": "#0000FF"]],
                     "texts": [
                         ["text": "One", "at": 0, "duration": 1, "placement": "top", "animation_in": "pop"],
-                        ["text": "Two words", "at": 1, "duration": 1, "animation_in": "word_by_word", "style": ["size": 0.1, "tracking": 0.05]],
+                        [
+                            "text": "Two words", "at": 1, "duration": 1, "animation_in": "word_by_word",
+                            "style": ["size": 0.1, "tracking": 0.05],
+                        ],
                     ],
                 ]
             ])
@@ -580,11 +599,18 @@ struct ColorOpTests {
         #expect(p.clip(ClipID(UUID(uuidString: clips[0])!))!.transform.position.value.y < 0)
         try await edit(
             project,
-            [["op": "update_text", "clip": clips[1], "text": "Three words now", "style": ["gradient": NSNull(), "color": "#00FF00", "line_spacing": 0.2], "animation_out": "blur_in"]])
+            [
+                [
+                    "op": "update_text", "clip": clips[1], "text": "Three words now",
+                    "style": ["gradient": NSNull(), "color": "#00FF00", "line_spacing": 0.2], "animation_out": "blur_in",
+                ]
+            ])
         p = try VideoAgent.load(project)
         guard case .title(let two) = p.clip(ClipID(UUID(uuidString: clips[1])!))!.content else { Issue.record("not a title"); return }
         #expect(two.text == "Three words now" && two.style.gradient == nil && two.style.size == 0.1 && two.animationOut == .blurIn)
-        await #expect(throws: FolioError.self) { _ = try await edit(project, [["op": "update_text", "clip": ["track": "V1", "index": 0], "text": "x"]]) }
+        await #expect(throws: FolioError.self) {
+            _ = try await edit(project, [["op": "update_text", "clip": ["track": "V1", "index": 0], "text": "x"]])
+        }
         await #expect(throws: FolioError.self) {
             _ = try await edit(project, [["op": "update_text", "clip": clips[1], "style": ["colour": "red"]]])
         }
@@ -594,15 +620,22 @@ struct ColorOpTests {
     func captions() async throws {
         let (folder, project, _) = try await makeProject(level: 100)
         let srt = folder.appending(path: "a.srt")
-        try "1\n00:00:00,500 --> 00:00:01,000\nFirst\n\n2\n00:00:01,000 --> 00:00:01,800\nSecond\n".write(to: srt, atomically: true, encoding: .utf8)
+        try "1\n00:00:00,500 --> 00:00:01,000\nFirst\n\n2\n00:00:01,000 --> 00:00:01,800\nSecond\n".write(
+            to: srt, atomically: true, encoding: .utf8)
         let r = try await edit(
-            project, [["op": "import_captions", "path": srt.path, "preset": "karaoke"], ["op": "caption_preset", "preset": "boxed", "style": ["size": 0.06]]])
+            project,
+            [
+                ["op": "import_captions", "path": srt.path, "preset": "karaoke"],
+                ["op": "caption_preset", "preset": "boxed", "style": ["size": 0.06]],
+            ])
         let p = try VideoAgent.load(project)
         #expect(p.captions[0].cues.map(\.text) == ["First", "Second"])
         #expect(p.captions[0].style.preset == "boxed" && p.captions[0].style.text.size == 0.06 && p.captions[0].style.text.box != nil)
         #expect((r["results"] as? [[String: Any]])?.first?["cues"] as? Int == 2)
         let ass = folder.appending(path: "b.ass")
-        try "[Events]\nFormat: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text\nDialogue: 0,0:00:00.00,0:00:00.40,Default,,0,0,0,,Late\n".write(to: ass, atomically: true, encoding: .utf8)
+        try
+            "[Events]\nFormat: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text\nDialogue: 0,0:00:00.00,0:00:00.40,Default,,0,0,0,,Late\n"
+            .write(to: ass, atomically: true, encoding: .utf8)
         try await edit(project, [["op": "import_captions", "path": ass.path, "offset_s": 1.2]])
         #expect(try VideoAgent.load(project).captions[0].cues.last?.text == "Late")
         let bad = folder.appending(path: "c.txt")

@@ -25,7 +25,9 @@ nonisolated struct ReplicateProvider: GenerationProvider {
         form.file("content", file.lastPathComponent, try RequestFiles.read(file))
         let (data, _) = try await http.send(
             request(URL(string: "\(Self.base)/files")!, key: key, method: "POST", body: form.body, type: form.contentType), secret: key)
-        guard let urls = try http.json(data)["urls"] as? [String: Any], let get = urls["get"] as? String, URL(string: get)?.scheme == "https" else {
+        guard let urls = try http.json(data)["urls"] as? [String: Any], let get = urls["get"] as? String,
+            URL(string: get)?.scheme == "https"
+        else {
             throw FolioError("Replicate didn't accept the file upload.")
         }
         return get
@@ -44,7 +46,8 @@ nonisolated struct ReplicateProvider: GenerationProvider {
     }
 
     private func interpret(_ o: [String: Any], http: HTTP) throws -> Started {
-        guard let rid = o["id"] as? String, let urls = o["urls"] as? [String: Any], let get = (urls["get"] as? String).flatMap(URL.init(string:)),
+        guard let rid = o["id"] as? String, let urls = o["urls"] as? [String: Any],
+            let get = (urls["get"] as? String).flatMap(URL.init(string:)),
             http.provider.isTrusted(get)
         else { throw FolioError("Replicate's answer had no job address.") }
         var job = RemoteJob(id: rid)
@@ -109,7 +112,9 @@ nonisolated struct Multipart {
 
     mutating func file(_ name: String, _ filename: String, _ data: Data) {
         let safe = filename.filter { $0.isLetter || $0.isNumber || ".-_ ".contains($0) }
-        add("--\(boundary)\r\nContent-Disposition: form-data; name=\"\(name)\"; filename=\"\(safe)\"\r\nContent-Type: application/octet-stream\r\n\r\n")
+        add(
+            "--\(boundary)\r\nContent-Disposition: form-data; name=\"\(name)\"; filename=\"\(safe)\"\r\nContent-Type: application/octet-stream\r\n\r\n"
+        )
         parts.append(data)
         add("\r\n")
     }

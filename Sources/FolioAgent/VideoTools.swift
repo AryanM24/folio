@@ -155,7 +155,10 @@ public nonisolated enum VideoTools {
                 return (json, "Created \(url.lastPathComponent)", nil)
             }
             let url = try existing(path, context)
-            return (try VideoAgent.describe(url, from: try args.double("start_s"), to: try args.double("end_s")), "\(url.lastPathComponent): \(VideoAgent.describeLine(url))", nil)
+            return (
+                try VideoAgent.describe(url, from: try args.double("start_s"), to: try args.double("end_s")),
+                "\(url.lastPathComponent): \(VideoAgent.describeLine(url))", nil
+            )
         }
     }
 

@@ -112,7 +112,8 @@ nonisolated class Compositor: NSObject, AVVideoCompositing, @unchecked Sendable 
             image = f.image
             if f.blur > 0, !image.extent.isEmpty {
                 let sigma = f.blur * size.height
-                image = image.clampedToExtent().applyingGaussianBlur(sigma: sigma).cropped(to: image.extent.insetBy(dx: -3 * sigma, dy: -3 * sigma))
+                image = image.clampedToExtent().applyingGaussianBlur(sigma: sigma).cropped(
+                    to: image.extent.insetBy(dx: -3 * sigma, dy: -3 * sigma))
             }
         }
         guard !image.extent.isEmpty, !image.extent.isInfinite else { return nil }
@@ -132,8 +133,10 @@ nonisolated class Compositor: NSObject, AVVideoCompositing, @unchecked Sendable 
         image = EffectGraph.apply(clip.effects, to: image, context)
         if let cut = clip.masks?.filter({ $0.isEnabled && $0.target == .layer }), !cut.isEmpty {
             let matte = MaskRender.matte(cut, in: image.extent, context)
-            image = image.applyingFilter("CIBlendWithMask", parameters: [kCIInputBackgroundImageKey: CIImage.empty(), kCIInputMaskImageKey: matte])
-                .cropped(to: image.extent)
+            image = image.applyingFilter(
+                "CIBlendWithMask", parameters: [kCIInputBackgroundImageKey: CIImage.empty(), kCIInputMaskImageKey: matte]
+            )
+            .cropped(to: image.extent)
         }
         let e = image.extent
         image = image.transformed(by: CGAffineTransform(translationX: -e.minX, y: -e.minY))

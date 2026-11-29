@@ -44,7 +44,8 @@ nonisolated enum AgentPrompt {
         for source in project.sources where matches(source.name) {
             out.append(
                 Mention(
-                    kind: .media, title: source.name, detail: source.kind.rawValue + (source.duration.map { " · " + seconds($0.seconds) } ?? ""),
+                    kind: .media, title: source.name,
+                    detail: source.kind.rawValue + (source.duration.map { " · " + seconds($0.seconds) } ?? ""),
                     text: "[media \(source.name): \(source.path)]"))
         }
         for track in project.tracks {
@@ -55,7 +56,9 @@ nonisolated enum AgentPrompt {
                 out.append(
                     Mention(
                         kind: .clip, title: name, detail: "\(track.name) · \(seconds(clip.start.seconds))–\(seconds(clip.end.seconds))",
-                        text: "[clip \(clip.id.description) on \(track.name), from \(seconds(clip.start.seconds)) to \(seconds(clip.end.seconds)): \(name)]"))
+                        text:
+                            "[clip \(clip.id.description) on \(track.name), from \(seconds(clip.start.seconds)) to \(seconds(clip.end.seconds)): \(name)]"
+                    ))
             }
         }
         return Array(out.prefix(limit))

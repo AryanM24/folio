@@ -90,7 +90,9 @@ nonisolated struct GenerativeTests {
         var r = try request("fal:fal-ai/flux/schnell", task: .textToImage)
         r.prompt = "a cat"
         await #expect(throws: (any Error).self) { try await service.run(r, into: try folder(), name: "x") }
-        do { _ = try await service.run(r, into: try folder(), name: "x") } catch { #expect("\(error.localizedDescription)".contains("off")) }
+        do { _ = try await service.run(r, into: try folder(), name: "x") } catch {
+            #expect("\(error.localizedDescription)".contains("off"))
+        }
         #expect(MockProtocol.requests.isEmpty)
         #expect(!GenerativeSettings(defaults: UserDefaults(suiteName: "folio.tests.generative.fresh")!, keys: store).isEnabled)
     }
@@ -102,7 +104,9 @@ nonisolated struct GenerativeTests {
         MockProtocol.reset { _ in (200, [:], Data()) }
         var r = try request("fal:fal-ai/flux/schnell", task: .textToImage)
         r.prompt = "a cat"
-        do { _ = try await service.run(r, into: try folder(), name: "x") } catch { #expect("\(error.localizedDescription)".contains("API key")) }
+        do { _ = try await service.run(r, into: try folder(), name: "x") } catch {
+            #expect("\(error.localizedDescription)".contains("API key"))
+        }
         #expect(MockProtocol.requests.isEmpty)
     }
 
@@ -135,12 +139,16 @@ nonisolated struct GenerativeTests {
             if r.httpMethod == "POST" {
                 return reply([
                     "request_id": "r1", "status_url": "https://queue.fal.run/fal-ai/flux/requests/r1/status",
-                    "response_url": "https://queue.fal.run/fal-ai/flux/requests/r1", "cancel_url": "https://queue.fal.run/fal-ai/flux/requests/r1/cancel",
+                    "response_url": "https://queue.fal.run/fal-ai/flux/requests/r1",
+                    "cancel_url": "https://queue.fal.run/fal-ai/flux/requests/r1/cancel",
                 ])
             }
             if url.hasSuffix("/status") {
-                let n = polls.withLock { (n: inout Int) -> Int in n += 1; return n }
-                return reply(n < 2 ? ["status": "IN_QUEUE", "queue_position": 0] as [String: Any] : ["status": "COMPLETED"] as [String: Any])
+                let n = polls.withLock { (n: inout Int) -> Int in
+                    n += 1; return n
+                }
+                return reply(
+                    n < 2 ? ["status": "IN_QUEUE", "queue_position": 0] as [String: Any] : ["status": "COMPLETED"] as [String: Any])
             }
             if url.hasSuffix("/requests/r1") { return reply(["images": [["url": "https://v3.fal.media/files/a/out.png"]]]) }
             return (200, ["Content-Type": "image/png"], image)
@@ -162,7 +170,9 @@ nonisolated struct GenerativeTests {
         let body = try json(post.httpBody)
         #expect(body["prompt"] as? String == "a cat" && body["image_size"] as? String == "landscape_16_9" && body["seed"] as? Int == 7)
         // The key goes nowhere but fal.run.
-        for q in MockProtocol.requests where !(q.url!.host()!.hasSuffix("fal.run")) { #expect(q.value(forHTTPHeaderField: "Authorization") == nil) }
+        for q in MockProtocol.requests where !(q.url!.host()!.hasSuffix("fal.run")) {
+            #expect(q.value(forHTTPHeaderField: "Authorization") == nil)
+        }
     }
 
     @Test("fal.ai image to video sends the first and last frame as data URLs, with the right duration format")
@@ -170,7 +180,12 @@ nonisolated struct GenerativeTests {
         let (service, store) = service()
         defer { cleanup(store) }
         MockProtocol.reset { [self] (r: URLRequest) -> (Int, [String: String], Data) in
-            if r.httpMethod == "POST" { return reply(["request_id": "r", "status_url": "https://queue.fal.run/x/requests/r/status", "response_url": "https://queue.fal.run/x/requests/r"]) }
+            if r.httpMethod == "POST" {
+                return reply([
+                    "request_id": "r", "status_url": "https://queue.fal.run/x/requests/r/status",
+                    "response_url": "https://queue.fal.run/x/requests/r",
+                ])
+            }
             if r.url!.path.hasSuffix("/status") { return reply(["status": "COMPLETED"]) }
             if r.url!.path.hasSuffix("/requests/r") { return reply(["video": ["url": "https://v3.fal.media/f/v.mp4"]]) }
             return (200, ["Content-Type": "video/mp4"], Data(repeating: 1, count: 64))
@@ -199,11 +214,22 @@ nonisolated struct GenerativeTests {
         let image = png
         MockProtocol.reset { [self] (r: URLRequest) -> (Int, [String: String], Data) in
             if r.httpMethod == "POST" {
-                return reply(["id": "p1", "status": "starting", "urls": ["get": "https://api.replicate.com/v1/predictions/p1", "cancel": "https://api.replicate.com/v1/predictions/p1/cancel"]])
+                return reply([
+                    "id": "p1", "status": "starting",
+                    "urls": [
+                        "get": "https://api.replicate.com/v1/predictions/p1",
+                        "cancel": "https://api.replicate.com/v1/predictions/p1/cancel",
+                    ],
+                ])
             }
             if r.url!.host() == "api.replicate.com" {
-                let n = polls.withLock { (n: inout Int) -> Int in n += 1; return n }
-                return reply(n < 2 ? ["status": "processing"] as [String: Any] : ["status": "succeeded", "output": ["https://replicate.delivery/x/out.png"]] as [String: Any])
+                let n = polls.withLock { (n: inout Int) -> Int in
+                    n += 1; return n
+                }
+                return reply(
+                    n < 2
+                        ? ["status": "processing"] as [String: Any]
+                        : ["status": "succeeded", "output": ["https://replicate.delivery/x/out.png"]] as [String: Any])
             }
             return (200, ["Content-Type": "image/png"], image)
         }
@@ -221,7 +247,9 @@ nonisolated struct GenerativeTests {
                 ? reply(["id": "p2", "urls": ["get": "https://api.replicate.com/v1/predictions/p2"]])
                 : reply(["status": "failed", "error": "NSFW content detected"])
         }
-        do { _ = try await service.run(r, into: try folder(), name: "dog") } catch { #expect("\(error.localizedDescription)".contains("NSFW")) }
+        do { _ = try await service.run(r, into: try folder(), name: "dog") } catch {
+            #expect("\(error.localizedDescription)".contains("NSFW"))
+        }
     }
 
     @Test("ElevenLabs: speech comes back as audio; a rejected key reads clearly and never echoes the key")
@@ -254,7 +282,9 @@ nonisolated struct GenerativeTests {
         MockProtocol.reset { [self] (r: URLRequest) -> (Int, [String: String], Data) in
             if r.httpMethod == "POST" { return reply(["dubbing_id": "d1"]) }
             if r.url!.path == "/v1/dubbing/d1" {
-                let n = polls.withLock { (n: inout Int) -> Int in n += 1; return n }
+                let n = polls.withLock { (n: inout Int) -> Int in
+                    n += 1; return n
+                }
                 return reply(["status": n < 2 ? "dubbing" : "dubbed"])
             }
             return (200, ["Content-Type": "video/mp4"], Data(repeating: 2, count: 40))
@@ -297,7 +327,12 @@ nonisolated struct GenerativeTests {
         let (service, store) = service()
         defer { cleanup(store) }
         MockProtocol.reset { [self] (r: URLRequest) -> (Int, [String: String], Data) in
-            if r.httpMethod == "POST" { return reply(["request_id": "r", "status_url": "https://queue.fal.run/x/requests/r/status", "response_url": "https://queue.fal.run/x/requests/r"]) }
+            if r.httpMethod == "POST" {
+                return reply([
+                    "request_id": "r", "status_url": "https://queue.fal.run/x/requests/r/status",
+                    "response_url": "https://queue.fal.run/x/requests/r",
+                ])
+            }
             if r.url!.path.hasSuffix("/status") { return reply(["status": "COMPLETED"]) }
             return reply(["images": [["url": "https://169.254.169.254/latest/meta-data"]]])
         }
@@ -323,7 +358,12 @@ nonisolated struct GenerativeTests {
         let (service, store) = service()
         defer { cleanup(store) }
         MockProtocol.reset { [self] (r: URLRequest) -> (Int, [String: String], Data) in
-            if r.httpMethod == "POST" { return reply(["request_id": "r", "status_url": "https://queue.fal.run/x/requests/r/status", "response_url": "https://queue.fal.run/x/requests/r"]) }
+            if r.httpMethod == "POST" {
+                return reply([
+                    "request_id": "r", "status_url": "https://queue.fal.run/x/requests/r/status",
+                    "response_url": "https://queue.fal.run/x/requests/r",
+                ])
+            }
             if r.url!.path.hasSuffix("/status") { return reply(["status": "COMPLETED"]) }
             if r.url!.path.hasSuffix("/requests/r") { return reply(["images": [["url": "https://v3.fal.media/a/payload.exe"]]]) }
             return (200, ["Content-Type": "application/x-msdownload"], Data(repeating: 1, count: 10))
@@ -357,7 +397,10 @@ nonisolated struct GenerativeTests {
         defer { cleanup(store) }
         MockProtocol.reset { [self] (r: URLRequest) -> (Int, [String: String], Data) in
             if r.httpMethod == "POST" {
-                return reply(["request_id": "r", "status_url": "https://queue.fal.run/x/requests/r/status", "response_url": "https://queue.fal.run/x/requests/r", "cancel_url": "https://queue.fal.run/x/requests/r/cancel"])
+                return reply([
+                    "request_id": "r", "status_url": "https://queue.fal.run/x/requests/r/status",
+                    "response_url": "https://queue.fal.run/x/requests/r", "cancel_url": "https://queue.fal.run/x/requests/r/cancel",
+                ])
             }
             return reply(["status": "IN_PROGRESS"])
         }
@@ -397,7 +440,8 @@ nonisolated struct GenerativeTests {
         _ = try await VideoAgent.create(project, sources: [], request: Data("{}".utf8))
         let allow: VideoAgent.PathCheck = { path, _ in URL(filePath: path) }
         let out = try await VideoGenerate.generate(
-            .audio, request: Data(#"{"mode":"sfx","prompt":"door slam","project":"\#(project.path())"}"#.utf8), check: allow, service: service)
+            .audio, request: Data(#"{"mode":"sfx","prompt":"door slam","project":"\#(project.path())"}"#.utf8), check: allow,
+            service: service)
         let o = try json(out)
         let files = try #require(o["files"] as? [String])
         #expect(files[0].contains("/Generated/") && o["sent_to"] as? String == "ElevenLabs")
@@ -407,7 +451,9 @@ nonisolated struct GenerativeTests {
         let deny: VideoAgent.PathCheck = { path, _ in throw FolioErrorForTest() }
         MockProtocol.reset { _ in (200, [:], Data()) }
         await #expect(throws: (any Error).self) {
-            try await VideoGenerate.generate(.video, request: Data(#"{"video":"/etc/hosts","audio":"/etc/hosts","output_folder":"/tmp"}"#.utf8), check: deny, service: service)
+            try await VideoGenerate.generate(
+                .video, request: Data(#"{"video":"/etc/hosts","audio":"/etc/hosts","output_folder":"/tmp"}"#.utf8), check: deny,
+                service: service)
         }
         #expect(MockProtocol.requests.isEmpty)
     }
@@ -450,7 +496,8 @@ nonisolated struct GenerativeTests {
         p.sources = [wide]
         let id = try p.append([Clip(source: wide, frameRate: .fps30)], track: p.tracks[0].id)[0]
         let context = VideoOps.Context(check: { path, _ in URL(filePath: path) }, progress: nil)
-        let results = try await VideoOps.apply([["op": "reframe", "clips": "all", "aspect": "9:16", "subject": "center"]], to: &p, context: context)
+        let results = try await VideoOps.apply(
+            [["op": "reframe", "clips": "all", "aspect": "9:16", "subject": "center"]], to: &p, context: context)
         #expect(p.settings.canvas.width < p.settings.canvas.height)
         let clip = try #require(p.clip(id))
         #expect(clip.transform.fit == .fill && !clip.transform.position.isAnimated)

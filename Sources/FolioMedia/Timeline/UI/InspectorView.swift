@@ -707,9 +707,12 @@ private struct TextInspector: View {
                     HStack {
                         ColorPicker(
                             "From",
-                            selection: Binding(get: { gradient.from.color }, set: { c in edit("Text Gradient") { $0.style.gradient?.from = RGBA(c) } }))
+                            selection: Binding(
+                                get: { gradient.from.color }, set: { c in edit("Text Gradient") { $0.style.gradient?.from = RGBA(c) } }))
                         ColorPicker(
-                            "To", selection: Binding(get: { gradient.to.color }, set: { c in edit("Text Gradient") { $0.style.gradient?.to = RGBA(c) } }))
+                            "To",
+                            selection: Binding(
+                                get: { gradient.to.color }, set: { c in edit("Text Gradient") { $0.style.gradient?.to = RGBA(c) } }))
                     }
                     .font(.system(size: 12))
                     InspectorSlider(
@@ -749,7 +752,8 @@ private struct TextInspector: View {
                     value: Binding(
                         get: { title.animationDuration.seconds },
                         set: { v in edit("Animation Length") { $0.animationDuration = editor.rate.snap(Time(seconds: v)) } }),
-                    range: 0.1...2, step: 0.05, format: { String(format: "%.2f s", $0) }, onEditingChanged: editor.editing("Animation Length"))
+                    range: 0.1...2, step: 0.05, format: { String(format: "%.2f s", $0) },
+                    onEditingChanged: editor.editing("Animation Length"))
             }
             InspectorSection("Placement") {
                 HStack {

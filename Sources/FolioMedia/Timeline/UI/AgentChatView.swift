@@ -111,8 +111,10 @@ struct AgentChatView: View {
     private var setupHelp: some View {
         VStack(alignment: .leading, spacing: 10) {
             Text("Set up an agent").font(.system(size: 13, weight: .semibold)).foregroundStyle(Hero.foreground)
-            Text("The chat runs Claude Code or Codex from your Mac. Neither is installed where Folio looks (your PATH, ~/.local/bin, Homebrew, npm and nvm folders).")
-                .font(.system(size: 12)).foregroundStyle(Hero.muted)
+            Text(
+                "The chat runs Claude Code or Codex from your Mac. Neither is installed where Folio looks (your PATH, ~/.local/bin, Homebrew, npm and nvm folders)."
+            )
+            .font(.system(size: 12)).foregroundStyle(Hero.muted)
             ForEach(AgentCLI.allCases) { cli in
                 VStack(alignment: .leading, spacing: 2) {
                     Text(cli.title).font(.system(size: 12, weight: .medium)).foregroundStyle(Hero.foreground)

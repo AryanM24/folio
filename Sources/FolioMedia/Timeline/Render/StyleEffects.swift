@@ -14,7 +14,9 @@ nonisolated extension EffectGraph {
                 "CIBloom", parameters: [kCIInputRadiusKey: max(1, size * 0.08 * h), kCIInputIntensityKey: amount * 2]
             ).cropped(to: e)
         case .posterize:
-            return display(image) { $0.applyingFilter("CIColorPosterize", parameters: ["inputLevels": max(2, (32 - amount * 30).rounded())]) }
+            return display(image) {
+                $0.applyingFilter("CIColorPosterize", parameters: ["inputLevels": max(2, (32 - amount * 30).rounded())])
+            }
         case .pixelate:
             return image.clampedToExtent().applyingFilter(
                 "CIPixellate",
@@ -50,7 +52,8 @@ nonisolated extension EffectGraph {
             return mix(image, gray, amount)
         case .edge:
             let lines = image.applyingFilter("CIEdges", parameters: [kCIInputIntensityKey: max(0.1, amount * 10)])
-            return s.option == "overlay" ? lines.applyingFilter("CIScreenBlendMode", parameters: [kCIInputBackgroundImageKey: image]) : lines
+            return s.option == "overlay"
+                ? lines.applyingFilter("CIScreenBlendMode", parameters: [kCIInputBackgroundImageKey: image]) : lines
         case .noiseReduction:
             return image.applyingFilter(
                 "CINoiseReduction", parameters: ["inputNoiseLevel": amount * 0.05, kCIInputSharpnessKey: size * 2])

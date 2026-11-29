@@ -10,14 +10,19 @@ import Foundation
 public nonisolated enum VideoGenerateTools {
     public static let all: [MCPTool] = [listModels, generateImage, generateVideo, generateAudio, upscale, interpolate, transition, aiEdit]
 
-    private static let privacy = " CLOUD: sends the prompt and any files named to the provider shown in the result's sent_to (fal.ai, Replicate or ElevenLabs), with the person's own key; fails without sending anything while Settings › Generative AI is off."
-    private static let placing = "project? (a .folio-video; results go in its Generated folder), output_folder? (a folder to save in), place? \"bin\" (default with project), \"append\" or {at, track?} to put the result on the timeline."
+    private static let privacy =
+        " CLOUD: sends the prompt and any files named to the provider shown in the result's sent_to (fal.ai, Replicate or ElevenLabs), with the person's own key; fails without sending anything while Settings › Generative AI is off."
+    private static let placing =
+        "project? (a .folio-video; results go in its Generated folder), output_folder? (a folder to save in), place? \"bin\" (default with project), \"append\" or {at, track?} to put the result on the timeline."
 
     private static func run(
-        _ args: Arguments, _ context: ToolContext, text: String, _ body: @escaping (Data, @escaping VideoAgent.PathCheck, @escaping VideoAgent.Progress) async throws -> Data
+        _ args: Arguments, _ context: ToolContext, text: String,
+        _ body: @escaping (Data, @escaping VideoAgent.PathCheck, @escaping VideoAgent.Progress) async throws -> Data
     ) async -> ToolOutput {
         await VideoTools.output {
-            let json = try await body(try VideoTools.request(args, dropping: []), VideoTools.checker(context.policy)) { context.progress?($0, $1) }
+            let json = try await body(try VideoTools.request(args, dropping: []), VideoTools.checker(context.policy)) {
+                context.progress?($0, $1)
+            }
             return (json, text, nil)
         }
     }
@@ -25,7 +30,9 @@ public nonisolated enum VideoGenerateTools {
     private static let mediaProps: [String: JSONValue] = [
         "project": ["type": "string"], "output_folder": ["type": "string"],
         "place": ["description": "bin | append | {at: seconds, track?: name}"],
-        "model": ["type": "string", "description": "provider:model from folio_video_list_models; default is the first ready model for the task"],
+        "model": [
+            "type": "string", "description": "provider:model from folio_video_list_models; default is the first ready model for the task",
+        ],
         "provider": ["type": "string", "enum": ["fal", "replicate", "elevenlabs"]],
         "prompt": ["type": "string"], "negative_prompt": ["type": "string"],
         "duration": ["type": "number", "description": "seconds; models accept fixed lengths (list_models durations_s)"],
@@ -43,7 +50,10 @@ public nonisolated enum VideoGenerateTools {
             description:
                 "The cloud models Folio can call with the person's own keys, and what runs on this Mac. Each model has an id (provider:model, for the model argument), task (text_to_image, image_to_image, text_to_video, image_to_video, reference_to_video, video_to_video, lip_sync, text_to_speech, voice_clone, music, sound_effect, dubbing, voice_changer, voice_isolation, upscale_image, upscale_video, interpolate_video), the inputs it takes (prompt, image, first_frame, last_frame, reference, video, audio, text, voice, language, duration, aspect_ratio, seed, scale), which are required, the output, notes, and ready (Generative AI is on and the provider has a key). Also says whether Generative AI is enabled. Makes no request. Folio lists no prices; check the provider's.",
             input: VideoTools.schema(
-                ["task": ["type": "string"], "provider": ["type": "string", "enum": ["fal", "replicate", "elevenlabs"]], "kind": ["type": "string", "enum": ["image", "video", "audio"]]],
+                [
+                    "task": ["type": "string"], "provider": ["type": "string", "enum": ["fal", "replicate", "elevenlabs"]],
+                    "kind": ["type": "string", "enum": ["image", "video", "audio"]],
+                ],
                 required: []),
             output: VideoTools.anyObject, readOnly: true, idempotent: true)
     ) { args, context in
@@ -61,7 +71,9 @@ public nonisolated enum VideoGenerateTools {
             description:
                 "Make a picture from a prompt (text_to_image), or edit and restyle pictures from a prompt (image_to_image: give image, and reference for more pictures). Arguments: prompt, image?, reference? (list of paths), model?, provider?, aspect_ratio?, seed?, "
                 + placing + " Returns files, model, sent_to and what was placed." + privacy,
-            input: VideoTools.schema(properties(["image": ["type": "string"], "reference": ["type": "array", "items": ["type": "string"]]]), required: ["prompt"]),
+            input: VideoTools.schema(
+                properties(["image": ["type": "string"], "reference": ["type": "array", "items": ["type": "string"]]]), required: ["prompt"]
+            ),
             output: VideoTools.anyObject, readOnly: false, idempotent: false)
     ) { args, context in
         await run(args, context, text: "Generated image") { data, check, progress in
@@ -75,11 +87,16 @@ public nonisolated enum VideoGenerateTools {
             "folio_video_generate_video", title: "Generate a video",
             description:
                 "Make a clip. mode (inferred from the inputs when omitted): text_to_video (prompt), image_to_video (first_frame or image, optional last_frame, prompt), reference_to_video (reference: list of images, prompt), video_to_video (video, prompt: restyle or edit), lip_sync (video and audio: the mouth follows the new speech). Arguments: prompt, model?, provider?, duration?, aspect_ratio?, "
-                + placing + " Clips take minutes: progress is reported and cancelling cancels the provider job. Returns files, model, sent_to and what was placed. Check models with folio_video_list_models first (not every model takes a last frame)." + privacy,
+                + placing
+                + " Clips take minutes: progress is reported and cancelling cancels the provider job. Returns files, model, sent_to and what was placed. Check models with folio_video_list_models first (not every model takes a last frame)."
+                + privacy,
             input: VideoTools.schema(
                 properties([
-                    "mode": ["type": "string", "enum": ["text_to_video", "image_to_video", "reference_to_video", "video_to_video", "lip_sync"]],
-                    "image": ["type": "string"], "first_frame": ["type": "string"], "last_frame": ["type": "string"], "video": ["type": "string"],
+                    "mode": [
+                        "type": "string", "enum": ["text_to_video", "image_to_video", "reference_to_video", "video_to_video", "lip_sync"],
+                    ],
+                    "image": ["type": "string"], "first_frame": ["type": "string"], "last_frame": ["type": "string"],
+                    "video": ["type": "string"],
                     "audio": ["type": "string"], "reference": ["type": "array", "items": ["type": "string"]],
                 ]), required: []),
             output: VideoTools.anyObject, readOnly: false, idempotent: false)
@@ -98,7 +115,9 @@ public nonisolated enum VideoGenerateTools {
                 + placing + " Returns files, model, sent_to and what was placed. Voice cloning needs the speaker's consent." + privacy,
             input: VideoTools.schema(
                 properties([
-                    "mode": ["type": "string", "enum": ["tts", "clone_voice", "music", "sfx", "dub", "voice_changer", "isolate", "voices"]],
+                    "mode": [
+                        "type": "string", "enum": ["tts", "clone_voice", "music", "sfx", "dub", "voice_changer", "isolate", "voices"],
+                    ],
                     "text": ["type": "string"], "voice": ["type": "string"], "language": ["type": "string"], "audio": ["type": "string"],
                     "video": ["type": "string"], "samples": ["type": "array", "items": ["type": "string"]],
                 ]), required: ["mode"]),
@@ -119,7 +138,10 @@ public nonisolated enum VideoGenerateTools {
                 "Make a picture or video sharper at a larger size. engine device (default): on this Mac, nothing is sent; pictures 1.5-4x (Apple's super-resolution model at 2x where macOS has it, otherwise Lanczos with sharpening, which is not AI), videos 2x up to 1920x1080 in, written beside the input. engine cloud: a provider's upscaler (model?, provider?, scale?), which sends the file away. Arguments: path, scale?, engine?, "
                 + placing + " Returns files, method (on_device or cloud) and detail." + privacy,
             input: VideoTools.schema(
-                properties(["path": ["type": "string"], "scale": ["type": "number"], "engine": ["type": "string", "enum": ["device", "cloud"], "default": "device"]]),
+                properties([
+                    "path": ["type": "string"], "scale": ["type": "number"],
+                    "engine": ["type": "string", "enum": ["device", "cloud"], "default": "device"],
+                ]),
                 required: ["path"]),
             output: VideoTools.anyObject, readOnly: false, idempotent: false)
     ) { args, context in
@@ -136,7 +158,10 @@ public nonisolated enum VideoGenerateTools {
                 "Smoother motion or slow motion by adding frames between the originals; factor 2-4 times the frames, same length, audio kept. engine device (default): Apple's frame-rate conversion (optical flow) on this Mac where macOS has it, else blending neighbouring frames (fast motion ghosts); nothing is sent. engine cloud: a provider's interpolation model. Arguments: path, factor?, engine?, "
                 + placing + " Returns files, method and detail." + privacy,
             input: VideoTools.schema(
-                properties(["path": ["type": "string"], "factor": ["type": "integer", "default": 2], "engine": ["type": "string", "enum": ["device", "cloud"], "default": "device"]]),
+                properties([
+                    "path": ["type": "string"], "factor": ["type": "integer", "default": 2],
+                    "engine": ["type": "string", "enum": ["device", "cloud"], "default": "device"],
+                ]),
                 required: ["path"]),
             output: VideoTools.anyObject, readOnly: false, idempotent: false)
     ) { args, context in
@@ -152,11 +177,14 @@ public nonisolated enum VideoGenerateTools {
         definition: MCPTools.definition(
             "folio_video_ai_transition", title: "AI transition between two clips",
             description:
-                "Fills the space between two clips on one track with a generated clip: image-to-video from the left clip's last frame to the right clip's first frame (needs a model that takes a last frame). Over a gap if there is one, otherwise inserted between them, which moves what follows. Arguments: project, left_clip, right_clip (ids or {track, index}), prompt?, duration? (rounded up to what the model makes), model?, provider?, aspect_ratio?, output_folder?. The result carries action_id: folio_video_history undoes it. Two stills from the footage and the prompt are sent to the provider." + privacy,
+                "Fills the space between two clips on one track with a generated clip: image-to-video from the left clip's last frame to the right clip's first frame (needs a model that takes a last frame). Over a gap if there is one, otherwise inserted between them, which moves what follows. Arguments: project, left_clip, right_clip (ids or {track, index}), prompt?, duration? (rounded up to what the model makes), model?, provider?, aspect_ratio?, output_folder?. The result carries action_id: folio_video_history undoes it. Two stills from the footage and the prompt are sent to the provider."
+                + privacy,
             input: VideoTools.schema(
                 [
-                    "project": ["type": "string"], "left_clip": ["description": "clip id or {track, index}"], "right_clip": ["description": "clip id or {track, index}"],
-                    "prompt": ["type": "string"], "duration": ["type": "number"], "model": ["type": "string"], "provider": ["type": "string", "enum": ["fal", "replicate"]],
+                    "project": ["type": "string"], "left_clip": ["description": "clip id or {track, index}"],
+                    "right_clip": ["description": "clip id or {track, index}"],
+                    "prompt": ["type": "string"], "duration": ["type": "number"], "model": ["type": "string"],
+                    "provider": ["type": "string", "enum": ["fal", "replicate"]],
                     "aspect_ratio": ["type": "string"], "output_folder": ["type": "string"],
                 ], required: ["project", "left_clip", "right_clip"]),
             output: VideoTools.anyObject, readOnly: false, idempotent: false)
@@ -171,11 +199,14 @@ public nonisolated enum VideoGenerateTools {
         definition: MCPTools.definition(
             "folio_video_ai_edit", title: "AI edit of a clip",
             description:
-                "Restyle or change a clip's trimmed range from a prompt (video_to_video). The range is cut to 720p and sent to the provider; the result replaces that range on the same track (mode replace, default; the original sound is detached and stays) or goes on a new track above (mode overlay, optional track). Clips up to 30 s, at normal speed. Arguments: project, clip, prompt, mode?, track?, model?, provider?, negative_prompt?, output_folder?. The result carries action_id: folio_video_history undoes it." + privacy,
+                "Restyle or change a clip's trimmed range from a prompt (video_to_video). The range is cut to 720p and sent to the provider; the result replaces that range on the same track (mode replace, default; the original sound is detached and stays) or goes on a new track above (mode overlay, optional track). Clips up to 30 s, at normal speed. Arguments: project, clip, prompt, mode?, track?, model?, provider?, negative_prompt?, output_folder?. The result carries action_id: folio_video_history undoes it."
+                + privacy,
             input: VideoTools.schema(
                 [
-                    "project": ["type": "string"], "clip": ["description": "clip id or {track, index}"], "prompt": ["type": "string"], "negative_prompt": ["type": "string"],
-                    "mode": ["type": "string", "enum": ["replace", "overlay"], "default": "replace"], "track": ["type": "string"], "model": ["type": "string"],
+                    "project": ["type": "string"], "clip": ["description": "clip id or {track, index}"], "prompt": ["type": "string"],
+                    "negative_prompt": ["type": "string"],
+                    "mode": ["type": "string", "enum": ["replace", "overlay"], "default": "replace"], "track": ["type": "string"],
+                    "model": ["type": "string"],
                     "provider": ["type": "string", "enum": ["fal", "replicate"]], "output_folder": ["type": "string"],
                 ], required: ["project", "clip", "prompt"]),
             output: VideoTools.anyObject, readOnly: false, idempotent: false)

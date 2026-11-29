@@ -43,8 +43,21 @@ nonisolated struct AgentCommand: Equatable, Sendable {
     var stdin: String
     var directory: URL
 
-    /// The Folio tools the agent may use, as Claude Code names them.
-    static let claudeAllowedTools = "mcp__folio__*"
+    /// The video tools the chat may use. Not `folio_script` or `folio_batch`, which reach every
+    /// file tool, and not the file tools themselves: the chat edits the open project, nothing else.
+    /// A FolioAgent test keeps this equal to `VideoTools.all`.
+    static let videoTools = [
+        "probe", "analyze", "project", "edit", "preview", "render", "history", "inspect_color", "export", "exports", "capture_frame",
+        "inspect_media", "transcript", "voices", "media", "search", "assets", "manage_assets", "skills", "list_models",
+        "generate_image", "generate_video", "generate_audio", "upscale_media", "interpolate_frames", "ai_transition", "ai_edit",
+    ].map { "folio_video_" + $0 }
+
+    /// The tools Claude Code may use, as it names them: the video tools, and none of its own.
+    static let claudeAllowedTools = videoTools.map { "mcp__folio__" + $0 }.joined(separator: ",")
+
+    /// An empty folder of Folio's own to run the command in, so settings, rules or MCP servers a
+    /// project's folder might carry (`.claude/`, `AGENTS.md`, `.mcp.json`) never configure the agent.
+    static let workspace = FileManager.default.temporaryDirectory.appending(path: "Folio Agent Chat")
 
     /// - Parameters:
     ///   - helper: the `folio` binary whose `mcp` command serves the tools.
@@ -54,7 +67,7 @@ nonisolated struct AgentCommand: Equatable, Sendable {
     static func make(
         cli: AgentCLI, executable: URL, helper: URL, project: URL, system: String, prompt: String, session: String? = nil
     ) -> AgentCommand {
-        let directory = project.deletingLastPathComponent()
+        let directory = workspace
         switch cli {
         case .claude:
             let config = Self.json(["mcpServers": ["folio": ["command": helper.path, "args": ["mcp"]]]])
@@ -62,6 +75,8 @@ nonisolated struct AgentCommand: Equatable, Sendable {
                 "-p", "--output-format", "stream-json", "--verbose",
                 "--strict-mcp-config", "--mcp-config", config,
                 "--allowedTools", claudeAllowedTools,
+                // No built-in tools (shell, file edits, web), and only the person's own settings.
+                "--tools", "", "--setting-sources", "user",
                 "--append-system-prompt", system,
             ]
             if let session { args += ["--resume", session] }
@@ -90,7 +105,8 @@ nonisolated struct AgentCommand: Equatable, Sendable {
     }
 
     private static func json(_ object: [String: Any]) -> String {
-        let data = (try? JSONSerialization.data(withJSONObject: object, options: [.sortedKeys, .withoutEscapingSlashes])) ?? Data("{}".utf8)
+        let data =
+            (try? JSONSerialization.data(withJSONObject: object, options: [.sortedKeys, .withoutEscapingSlashes])) ?? Data("{}".utf8)
         return String(decoding: data, as: UTF8.self)
     }
 

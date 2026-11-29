@@ -60,7 +60,8 @@ nonisolated extension VideoOps {
             return ["clips": clips]
         },
         "update_text": OpHandler(keys: [
-            "clip", "clips", "track", "text", "style", "animation_in", "animation_out", "animation_s", "position", "placement", "background",
+            "clip", "clips", "track", "text", "style", "animation_in", "animation_out", "animation_s", "position", "placement",
+            "background",
         ]) { a, p, _ in
             let ids = try clipIDs(a, in: p)
             let animationLength = try a.time("animation_s").map { p.snap($0) }

@@ -53,7 +53,9 @@ nonisolated struct Skill: Equatable, @unchecked Sendable {  // holds plain JSON,
     static func parse(_ object: Any) throws -> Skill {
         guard let o = object as? [String: Any] else { throw FolioError("A skill is a JSON object with name, description and ops.") }
         let allowed: Set<String> = ["name", "description", "version", "ops", "parameters"]
-        if let extra = Set(o.keys).subtracting(allowed).sorted().first { throw FolioError("A skill has no “\(extra)”. Keys: \(allowed.sorted().joined(separator: ", ")).") }
+        if let extra = Set(o.keys).subtracting(allowed).sorted().first {
+            throw FolioError("A skill has no “\(extra)”. Keys: \(allowed.sorted().joined(separator: ", ")).")
+        }
         guard let name = o["name"] as? String, Self.validName(name) else {
             throw FolioError("A skill needs a “name” of 1 to 60 letters, numbers, spaces, dots, dashes or underscores.")
         }
@@ -163,7 +165,8 @@ nonisolated struct SkillLibrary: Sendable {
         if let custom = ProcessInfo.processInfo.environment["FOLIO_SKILLS_FOLDER"], !custom.isEmpty {
             return SkillLibrary(root: URL(filePath: (custom as NSString).expandingTildeInPath))
         }
-        let movies = FileManager.default.urls(for: .moviesDirectory, in: .userDomainMask).first
+        let movies =
+            FileManager.default.urls(for: .moviesDirectory, in: .userDomainMask).first
             ?? FileManager.default.homeDirectoryForCurrentUser.appending(path: "Movies")
         return SkillLibrary(root: movies.appending(path: "Folio Skills"))
     }
@@ -215,7 +218,9 @@ nonisolated struct SkillLibrary: Sendable {
         try skill.validate()
         try FileManager.default.createDirectory(at: base, withIntermediateDirectories: true)
         let existing = list().skills.first { $0.name.caseInsensitiveCompare(skill.name) == .orderedSame }
-        if existing != nil, !replace { throw FolioError("There's already a skill called “\(skill.name)”. Pass replace: true to overwrite it.") }
+        if existing != nil, !replace {
+            throw FolioError("There's already a skill called “\(skill.name)”. Pass replace: true to overwrite it.")
+        }
         let url = file(for: existing?.name ?? skill.name)
         let data = try JSONSerialization.data(withJSONObject: skill.json, options: [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes])
         guard data.count <= Skill.maxBytes else { throw FolioError("That skill is too big.") }

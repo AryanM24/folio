@@ -121,9 +121,13 @@ nonisolated enum GradeCube {
         }
 
         init(_ g: Grade) {
-            hue = g.hueCurves.flatMap { $0.isNeutral ? nil : Hue(
-                hueVsHue: ResponseCurve($0.hueVsHue, periodic: true), hueVsSat: ResponseCurve($0.hueVsSat, periodic: true),
-                hueVsLum: ResponseCurve($0.hueVsLum, periodic: true), lumVsSat: ResponseCurve($0.lumVsSat, periodic: false)) }
+            hue = g.hueCurves.flatMap {
+                $0.isNeutral
+                    ? nil
+                    : Hue(
+                        hueVsHue: ResponseCurve($0.hueVsHue, periodic: true), hueVsSat: ResponseCurve($0.hueVsSat, periodic: true),
+                        hueVsLum: ResponseCurve($0.hueVsLum, periodic: true), lumVsSat: ResponseCurve($0.lumVsSat, periodic: false))
+            }
             master = Curve(g.curve)
             red = Curve(g.redCurve)
             green = Curve(g.greenCurve)

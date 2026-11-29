@@ -7,7 +7,8 @@ nonisolated struct ElevenLabsProvider: GenerationProvider {
     let id = GenerationProviderID.elevenlabs
     static let base = "https://api.elevenlabs.io/v1"
 
-    private func request(_ path: String, key: String, method: String = "POST", body: Data? = nil, type: String? = nil) throws -> URLRequest {
+    private func request(_ path: String, key: String, method: String = "POST", body: Data? = nil, type: String? = nil) throws -> URLRequest
+    {
         guard let url = URL(string: Self.base + path) else { throw FolioError("Bad ElevenLabs address.") }
         var r = URLRequest(url: url)
         r.httpMethod = method
@@ -41,7 +42,9 @@ nonisolated struct ElevenLabsProvider: GenerationProvider {
         switch r.model.task {
         case .textToSpeech:
             let (d, resp) = try await http.send(
-                try request("/text-to-speech/\(try id(r.voice))?output_format=mp3_44100_128", key: key, body: try json(["text": r.text ?? "", "model_id": r.model.model])),
+                try request(
+                    "/text-to-speech/\(try id(r.voice))?output_format=mp3_44100_128", key: key,
+                    body: try json(["text": r.text ?? "", "model_id": r.model.model])),
                 secret: key)
             return try audio(d, resp)
         case .soundEffect:
@@ -58,7 +61,8 @@ nonisolated struct ElevenLabsProvider: GenerationProvider {
             var form = Multipart()
             let f = try file("audio")
             form.file("audio", f.lastPathComponent, try RequestFiles.read(f))
-            let (d, resp) = try await http.send(try request("/audio-isolation", key: key, body: form.body, type: form.contentType), secret: key)
+            let (d, resp) = try await http.send(
+                try request("/audio-isolation", key: key, body: form.body, type: form.contentType), secret: key)
             return try audio(d, resp)
         case .voiceChanger:
             var form = Multipart()
@@ -66,7 +70,9 @@ nonisolated struct ElevenLabsProvider: GenerationProvider {
             form.file("audio", f.lastPathComponent, try RequestFiles.read(f))
             form.field("model_id", r.model.model)
             let (d, resp) = try await http.send(
-                try request("/speech-to-speech/\(try id(r.voice))?output_format=mp3_44100_128", key: key, body: form.body, type: form.contentType), secret: key)
+                try request(
+                    "/speech-to-speech/\(try id(r.voice))?output_format=mp3_44100_128", key: key, body: form.body, type: form.contentType),
+                secret: key)
             return try audio(d, resp)
         case .voiceClone:
             var form = Multipart()
@@ -86,7 +92,8 @@ nonisolated struct ElevenLabsProvider: GenerationProvider {
             form.field("target_lang", language)
             form.field("name", f.deletingPathExtension().lastPathComponent)
             let (d, _) = try await http.send(try request("/dubbing", key: key, body: form.body, type: form.contentType), secret: key)
-            guard let jid = try http.json(d)["dubbing_id"] as? String, jid.range(of: "^[A-Za-z0-9_-]+$", options: .regularExpression) != nil else {
+            guard let jid = try http.json(d)["dubbing_id"] as? String, jid.range(of: "^[A-Za-z0-9_-]+$", options: .regularExpression) != nil
+            else {
                 throw FolioError("ElevenLabs didn't return a dubbing id.")
             }
             return .queued(RemoteJob(id: jid, info: ["language": language]))

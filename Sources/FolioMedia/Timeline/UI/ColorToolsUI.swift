@@ -17,7 +17,9 @@ extension TimelineEditor {
     func changeGrade(_ name: String, _ change: @escaping (inout Grade) -> Void) {
         guard let id = inspectedClip?.id else { return NSSound.beep() }
         updateClips(name, [id]) { clip in
-            if let i = clip.effects.firstIndex(where: { if case .grade = $0.kind { true } else { false } }), case .grade(var g) = clip.effects[i].kind {
+            if let i = clip.effects.firstIndex(where: { if case .grade = $0.kind { true } else { false } }),
+                case .grade(var g) = clip.effects[i].kind
+            {
                 change(&g)
                 clip.effects[i].kind = .grade(g)
             } else {
@@ -238,7 +240,9 @@ private struct HueCurveEditor: View {
 
     @ViewBuilder private var strip: some View {
         if curve.wraps {
-            LinearGradient(colors: (0...12).map { Color(hue: Double($0) / 12, saturation: 0.9, brightness: 0.9) }, startPoint: .leading, endPoint: .trailing)
+            LinearGradient(
+                colors: (0...12).map { Color(hue: Double($0) / 12, saturation: 0.9, brightness: 0.9) }, startPoint: .leading,
+                endPoint: .trailing)
         } else {
             LinearGradient(colors: [.black, .white], startPoint: .leading, endPoint: .trailing)
         }
@@ -330,7 +334,9 @@ struct EffectRow: View {
                         ForEach(Array(masks.enumerated()), id: \.element.id) { n, mask in
                             Toggle(
                                 mask.name ?? "Mask \(n + 1)",
-                                isOn: Binding(get: { effect.maskIDs?.contains(mask.id) == true }, set: { _ in editor.toggleEffectMask(effect.id, mask.id) }))
+                                isOn: Binding(
+                                    get: { effect.maskIDs?.contains(mask.id) == true },
+                                    set: { _ in editor.toggleEffectMask(effect.id, mask.id) }))
                         }
                     } label: {
                         Image(systemName: effect.maskIDs == nil ? "circle.dashed" : "circle.dashed.inset.filled")
@@ -382,7 +388,9 @@ private struct StyleControls: View {
         format: @escaping (Double) -> String = { "\(Int(($0 * 100).rounded())) %" }
     ) -> some View {
         InspectorSlider(
-            label: label, value: Binding(get: { style[keyPath: path] }, set: { v in editor.changeStyle(id, "Change \(label)") { $0[keyPath: path] = v } }),
+            label: label,
+            value: Binding(
+                get: { style[keyPath: path] }, set: { v in editor.changeStyle(id, "Change \(label)") { $0[keyPath: path] = v } }),
             range: range, step: step, format: format, onEditingChanged: editor.editing("Change \(label)"))
     }
 }
@@ -408,7 +416,9 @@ struct MasksSection: View {
                 Button("Follow Subject") { editor.addMask(.subject) }
             }
             .fixedSize()
-            note("A mask cuts the picture, or limits effects to its inside: use the dashed circle beside an effect. Track follows an object from the playhead.")
+            note(
+                "A mask cuts the picture, or limits effects to its inside: use the dashed circle beside an effect. Track follows an object from the playhead."
+            )
         }
     }
 }
@@ -423,7 +433,8 @@ private struct MaskRow: View {
             HStack {
                 Toggle(
                     mask.name ?? "\(mask.kind.title) \(index + 1)",
-                    isOn: Binding(get: { mask.isEnabled }, set: { on in editor.changeMask(mask.id, "Mask On or Off") { m, _ in m.isEnabled = on } })
+                    isOn: Binding(
+                        get: { mask.isEnabled }, set: { on in editor.changeMask(mask.id, "Mask On or Off") { m, _ in m.isEnabled = on } })
                 )
                 .font(.system(size: 13))
                 if mask.isTracked { Image(systemName: "scope").foregroundStyle(Hero.accentSoftForeground).help("Tracked") }
@@ -449,7 +460,9 @@ private struct MaskRow: View {
                 label: "Opacity", value: animated("Mask Opacity", \.opacity), range: 0...1, format: { "\(Int(($0 * 100).rounded())) %" },
                 onEditingChanged: editor.editing("Mask Opacity"))
             HStack {
-                Toggle("Invert", isOn: Binding(get: { mask.invert }, set: { on in editor.changeMask(mask.id, "Invert Mask") { m, _ in m.invert = on } }))
+                Toggle(
+                    "Invert",
+                    isOn: Binding(get: { mask.invert }, set: { on in editor.changeMask(mask.id, "Invert Mask") { m, _ in m.invert = on } }))
                 if mask.kind == .roundedRect || mask.kind == .polygon {
                     Toggle(
                         mask.kind == .polygon ? "Smooth" : "Round",
@@ -466,7 +479,8 @@ private struct MaskRow: View {
             HStack {
                 Picker(
                     "Cuts",
-                    selection: Binding(get: { mask.target }, set: { t in editor.changeMask(mask.id, "Mask Target") { m, _ in m.target = t } })
+                    selection: Binding(
+                        get: { mask.target }, set: { t in editor.changeMask(mask.id, "Mask Target") { m, _ in m.target = t } })
                 ) {
                     Text("Picture").tag(ClipMask.Target.layer)
                     Text("Effects only").tag(ClipMask.Target.effects)
@@ -606,7 +620,9 @@ struct ScopesPanel: View {
         generator.maximumSize = CGSize(width: 480, height: 480)
         guard let frame = try? await generator.image(at: editor.playhead.cmTime).image, !Task.isCancelled else { return }
         let input = UncheckedSendable(frame)
-        let drawn = await Task.detached { ColorScopes(input.value).image(size: CGSize(width: 960, height: 320)).map(UncheckedSendable.init) }.value
+        let drawn = await Task.detached {
+            ColorScopes(input.value).image(size: CGSize(width: 960, height: 320)).map(UncheckedSendable.init)
+        }.value
         if !Task.isCancelled, let drawn { image = drawn.value }
     }
 }

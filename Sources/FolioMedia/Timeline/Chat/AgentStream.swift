@@ -108,7 +108,8 @@ nonisolated struct AgentStreamParser {
             if announced.insert(id).inserted { events.append(.toolCall(id: id, name: name, input: Self.compact(item["arguments"]))) }
             if done {
                 let failed = item["status"] as? String == "failed" || item["error"] != nil
-                let text = failed ? Self.flatten(item["error"]) : Self.flatten((item["result"] as? [String: Any])?["content"] ?? item["result"])
+                let text =
+                    failed ? Self.flatten(item["error"]) : Self.flatten((item["result"] as? [String: Any])?["content"] ?? item["result"])
                 events.append(.toolResult(id: id, text: text, isError: failed))
             }
             return events

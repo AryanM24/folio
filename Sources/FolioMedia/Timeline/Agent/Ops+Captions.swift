@@ -24,7 +24,8 @@ nonisolated extension VideoOps {
             let size = (try? url.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0
             guard size <= 20_000_000 else { throw a.fail("That subtitle file is too large (over 20 MB).") }
             guard let data = FileManager.default.contents(atPath: url.path(percentEncoded: false)),
-                let text = String(data: data, encoding: .utf8) ?? String(data: data, encoding: .utf16) ?? String(data: data, encoding: .isoLatin1)
+                let text = String(data: data, encoding: .utf8) ?? String(data: data, encoding: .utf16)
+                    ?? String(data: data, encoding: .isoLatin1)
             else { throw a.fail("Couldn't read “\(url.lastPathComponent)”.") }
             let offset = try a.double("offset_s") ?? 0
             guard abs(offset) <= 86_400 else { throw a.fail("“offset_s” is out of range.") }

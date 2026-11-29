@@ -29,7 +29,8 @@ public nonisolated enum VideoGenerate {
             "generative_ai_enabled": settings.isEnabled, "providers_with_keys": configured.map(\.rawValue).sorted(),
             "privacy": GenerativeSettings.disclosure,
             "on_device": [
-                "upscale_media": DeviceUpscale.methodDescription + " (pictures too)", "interpolate_frames": FrameInterpolation.methodDescription,
+                "upscale_media": DeviceUpscale.methodDescription + " (pictures too)",
+                "interpolate_frames": FrameInterpolation.methodDescription,
                 "reframe": "Follows the subject with Vision (faces, then people, then saliency); op reframe in folio_video_edit",
             ],
             "models": models.map { modelJSON($0, ready: settings.isEnabled && configured.contains($0.provider)) },
@@ -85,7 +86,8 @@ public nonisolated enum VideoGenerate {
     }
 
     static let common: Set<String> = [
-        "project", "output_folder", "place", "model", "provider", "prompt", "image", "first_frame", "last_frame", "reference", "video", "audio",
+        "project", "output_folder", "place", "model", "provider", "prompt", "image", "first_frame", "last_frame", "reference", "video",
+        "audio",
         "duration", "aspect_ratio", "seed", "samples",
     ]
 
@@ -93,7 +95,9 @@ public nonisolated enum VideoGenerate {
         let mode = try a.string("mode")
         switch kind {
         case .image:
-            guard mode == nil || ["text_to_image", "image_to_image"].contains(mode!) else { throw a.fail("“mode” is text_to_image or image_to_image.") }
+            guard mode == nil || ["text_to_image", "image_to_image"].contains(mode!) else {
+                throw a.fail("“mode” is text_to_image or image_to_image.")
+            }
             return mode.flatMap(GenerationTask.init(rawValue:)) ?? (a.has("image") || a.has("reference") ? .imageToImage : .textToImage)
         case .video:
             let allowed: [GenerationTask] = [.textToVideo, .imageToVideo, .referenceToVideo, .videoToVideo, .lipSync]
@@ -146,14 +150,18 @@ public nonisolated enum VideoGenerate {
 
     static func outputFolder(_ a: AgentArgs, project: URL?, fallback: URL?, check: VideoAgent.PathCheck) throws -> URL {
         if let path = try a.string("output_folder") { return try check(path, true) }
-        if let project { return try check(project.deletingLastPathComponent().appending(path: "Generated").path(percentEncoded: false), true) }
+        if let project {
+            return try check(project.deletingLastPathComponent().appending(path: "Generated").path(percentEncoded: false), true)
+        }
         if let fallback { return try check(fallback.path(percentEncoded: false), true) }
         throw a.fail("Say where to save: “output_folder”, or a “project” (results go in its Generated folder).")
     }
 
     /// `place`: "bin" (default; add to the project's media), "append" (end of a track), or
     /// {at, track?} (insert at a time). Returns the edit's summary.
-    static func place(_ files: [URL], in project: URL, how: Any?, check: @escaping VideoAgent.PathCheck, progress: VideoAgent.Progress?) async throws -> [String: Any] {
+    static func place(
+        _ files: [URL], in project: URL, how: Any?, check: @escaping VideoAgent.PathCheck, progress: VideoAgent.Progress?
+    ) async throws -> [String: Any] {
         var ops: [[String: Any]] = []
         for file in files {
             let path = file.path(percentEncoded: false)
@@ -169,7 +177,8 @@ public nonisolated enum VideoGenerate {
             default: throw FolioError("“place” is \"bin\", \"append\" or {\"at\": seconds, \"track\"?: …}.")
             }
         }
-        let data = try await VideoAgent.edit(project, ops: try JSONSerialization.data(withJSONObject: ops), dryRun: false, check: check, progress: progress)
+        let data = try await VideoAgent.edit(
+            project, ops: try JSONSerialization.data(withJSONObject: ops), dryRun: false, check: check, progress: progress)
         let json = try JSONSerialization.jsonObject(with: data) as? [String: Any] ?? [:]
         return ["action_id": json["action_id"] as Any, "results": json["results"] as Any]
     }

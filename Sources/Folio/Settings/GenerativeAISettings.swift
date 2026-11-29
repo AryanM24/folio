@@ -17,12 +17,14 @@ struct GenerativeAISettings: View {
             ) {
                 SettingsToggle(
                     title: "Use generative AI services",
-                    detail: "Sends prompts and media off this Mac to the service you pick: fal.ai, Replicate or ElevenLabs.", isOn: $enabled)
+                    detail: "Sends prompts and media off this Mac to the service you pick: fal.ai, Replicate or ElevenLabs.", isOn: $enabled
+                )
                 SettingsRow(title: "What leaves your Mac", detail: GenerativeSettings.disclosure) { EmptyView() }
             }
             SettingsSection(
                 title: "Your API keys",
-                footer: "Keys are stored in your Keychain, never in a file or a log, and only sent to the service they belong to. Folio makes the requests; the service bills your own account."
+                footer:
+                    "Keys are stored in your Keychain, never in a file or a log, and only sent to the service they belong to. Folio makes the requests; the service bills your own account."
             ) {
                 ForEach(GenerationProviderID.allCases, id: \.self) { KeyRow(provider: $0) }
             }

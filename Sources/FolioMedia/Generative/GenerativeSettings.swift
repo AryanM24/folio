@@ -28,10 +28,13 @@ public nonisolated enum GenerationProviderID: String, Codable, CaseIterable, Sen
     /// Hosts results may be downloaded from: the provider's own API and CDN, https only. Anything
     /// else (an IP address, a look-alike, another service) is refused, however the name resolves.
     public func isDownloadHost(_ url: URL) -> Bool {
-        guard url.scheme == "https", url.user == nil, url.port == nil || url.port == 443, let host = url.host()?.lowercased() else { return false }
+        guard url.scheme == "https", url.user == nil, url.port == nil || url.port == 443, let host = url.host()?.lowercased() else {
+            return false
+        }
         func within(_ domain: String) -> Bool { host == domain || host.hasSuffix("." + domain) }
         switch self {
-        case .fal: return within("fal.media") || within("fal.run") || (host == "storage.googleapis.com" && url.path.hasPrefix("/falserverless/"))
+        case .fal:
+            return within("fal.media") || within("fal.run") || (host == "storage.googleapis.com" && url.path.hasPrefix("/falserverless/"))
         case .replicate: return within("replicate.delivery") || host == "api.replicate.com"
         case .elevenlabs: return host == "api.elevenlabs.io"
         }
@@ -129,7 +132,8 @@ public nonisolated struct GenerativeSettings: @unchecked Sendable {
     public func authorize(_ provider: GenerationProviderID) throws -> String {
         guard isEnabled else {
             throw FolioError(
-                "Generative AI is off, so nothing was sent. Turn it on in Folio › Settings › Generative AI to send prompts and media to \(provider.title).")
+                "Generative AI is off, so nothing was sent. Turn it on in Folio › Settings › Generative AI to send prompts and media to \(provider.title)."
+            )
         }
         guard let key = keys.key(for: provider) else {
             throw FolioError("There's no \(provider.title) API key. Add yours in Folio › Settings › Generative AI.")

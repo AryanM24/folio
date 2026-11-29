@@ -35,7 +35,8 @@ nonisolated enum MaskRender {
 
     /// The mask's rectangle in Core Image's y-up pixels.
     static func pixels(_ r: Rect, in e: CGRect) -> CGRect {
-        CGRect(x: e.minX + r.x * e.width, y: e.minY + (1 - r.y - r.height) * e.height, width: r.width * e.width, height: r.height * e.height)
+        CGRect(
+            x: e.minX + r.x * e.width, y: e.minY + (1 - r.y - r.height) * e.height, width: r.width * e.width, height: r.height * e.height)
     }
 
     private static func shape(_ mask: ClipMask, in e: CGRect, _ context: EffectGraph.Context) -> CIImage {
@@ -50,8 +51,11 @@ nonisolated enum MaskRender {
                 by: CGAffineTransform(translationX: -m.minX, y: -m.minY)
                     .concatenating(CGAffineTransform(scaleX: e.width / m.width, y: e.height / m.height))
                     .concatenating(CGAffineTransform(translationX: e.minX, y: e.minY))
-            ).applyingFilter("CIColorMatrix", parameters: ["inputAVector": CIVector(x: 0, y: 0, z: 0, w: 0), "inputBiasVector": CIVector(x: 0, y: 0, z: 0, w: 1)])
-                .cropped(to: e)
+            ).applyingFilter(
+                "CIColorMatrix",
+                parameters: ["inputAVector": CIVector(x: 0, y: 0, z: 0, w: 0), "inputBiasVector": CIVector(x: 0, y: 0, z: 0, w: 1)]
+            )
+            .cropped(to: e)
         }
         let box = pixels(mask.rect.value(at: context.offset), in: e)
         guard box.width >= 1, box.height >= 1 else { return black }

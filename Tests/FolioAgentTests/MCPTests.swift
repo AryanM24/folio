@@ -3,6 +3,7 @@ import FolioConvert
 import Testing
 
 @testable import FolioAgent
+@testable import FolioMedia
 
 @Suite("MCP server", .timeLimit(.minutes(1)))
 struct MCPTests {
@@ -231,5 +232,13 @@ struct VideoLibraryToolTests {
         #expect(search.isError)
         let voices = try await VideoAudioTools.voices.call(Arguments(["query": "zzzz-no-such-voice"]), context)
         #expect(!voices.isError && voices.structured["count"] == 0)
+    }
+}
+
+@Suite("Agent chat tool list")
+struct AgentChatToolListTests {
+    @Test("The chat panel allows exactly the video tools")
+    func matchesVideoTools() {
+        #expect(Set(AgentCommand.videoTools) == Set(VideoTools.all.map(\.name)))
     }
 }

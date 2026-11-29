@@ -41,7 +41,9 @@ nonisolated enum TextRenderer {
     private static func draw(
         _ text: String, style: TextStyle, height: Double, visibleCount: Int?, highlight: (range: NSRange, color: RGBA)?
     ) -> CIImage {
-        guard let gradient = style.gradient else { return drawSolid(text, style: style, height: height, visibleCount: visibleCount, highlight: highlight) }
+        guard let gradient = style.gradient else {
+            return drawSolid(text, style: style, height: height, visibleCount: visibleCount, highlight: highlight)
+        }
         // The letters as a stencil (same layout, white, no shadow or box), filled with the gradient and laid over the usual drawing.
         var plain = style
         plain.gradient = nil
@@ -167,7 +169,8 @@ nonisolated enum TextRenderer {
                 frame.scale *= 0.6 + 0.4 * p
                 frame.opacity *= p
             case .typewriter: visible = min(visible ?? count, Int((Double(count) * p).rounded()))
-            case .wordByWord: visible = min(visible ?? count, wordEnd(title.text, shown: Int((Double(wordCount(title.text)) * p).rounded(.up))))
+            case .wordByWord:
+                visible = min(visible ?? count, wordEnd(title.text, shown: Int((Double(wordCount(title.text)) * p).rounded(.up))))
             case .pop:
                 // Overshoots by about 12 % on the way in, then settles.
                 frame.scale *= 0.5 + 0.5 * p + 0.12 * sin(.pi * p)

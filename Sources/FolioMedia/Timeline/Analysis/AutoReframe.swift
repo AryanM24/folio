@@ -53,7 +53,9 @@ nonisolated enum AutoReframe {
     static func track(
         _ url: URL, clip: Clip, offsets: [Time], mode: Subject, progress: AnalysisProgress? = nil
     ) async throws -> [Point] {
-        let wanted = offsets.compactMap { o in clip.sourceTime(atOffset: o).map { (offset: o, source: $0) } }.sorted { $0.source < $1.source }
+        let wanted = offsets.compactMap { o in clip.sourceTime(atOffset: o).map { (offset: o, source: $0) } }.sorted {
+            $0.source < $1.source
+        }
         guard let first = wanted.first, let last = wanted.last else { return [] }
         let orientation = try await VideoFrameReader.info(url, maxDimension: 480).2.orientation
         let range = CMTimeRange(start: first.source.cmTime, end: (last.source + Time(value: 1, timescale: 10)).cmTime)

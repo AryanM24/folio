@@ -1,6 +1,6 @@
 import CoreImage
-import FolioIntelligence
 import FolioImage
+import FolioIntelligence
 import FolioKit
 import Foundation
 import UniformTypeIdentifiers

@@ -12,10 +12,12 @@ extension TimelineEditor {
             ?? URL.moviesDirectory.appending(path: "Folio Generated", directoryHint: .isDirectory)
     }
 
-    nonisolated static func apply(_ ops: Data, to project: Project, progress: @escaping @Sendable (Double) -> Void) async throws -> Project {
+    nonisolated static func apply(_ ops: Data, to project: Project, progress: @escaping @Sendable (Double) -> Void) async throws -> Project
+    {
         var p = project
         _ = try await VideoOps.apply(
-            try JSONSerialization.jsonObject(with: ops) as? [[String: Any]] ?? [], to: &p, context: VideoOps.Context(check: { path, _ in URL(filePath: path) }, progress: { f, _ in progress(f) }))
+            try JSONSerialization.jsonObject(with: ops) as? [[String: Any]] ?? [], to: &p,
+            context: VideoOps.Context(check: { path, _ in URL(filePath: path) }, progress: { f, _ in progress(f) }))
         return p
     }
 
@@ -46,7 +48,8 @@ extension TimelineEditor {
     func interpolateSelection(factor: Int) {
         guard let first = toolFiles(video: true).first else { return NSSound.beep() }
         runActivity("Adding frames") { progress in
-            let file = try await FrameInterpolation.interpolate(first.url, factor: factor, into: first.url.deletingLastPathComponent(), progress: progress)
+            let file = try await FrameInterpolation.interpolate(
+                first.url, factor: factor, into: first.url.deletingLastPathComponent(), progress: progress)
             await self.importMedia([file], append: false)
         }
     }
@@ -56,7 +59,9 @@ extension TimelineEditor {
     /// Why a cloud command can't run yet, or `nil` when it can.
     var generativeBlocker: String? {
         let settings = GenerativeSettings.shared
-        if !settings.isEnabled { return "Generative AI is off. Turn it on in Settings › Generative AI to send prompts and media to a provider." }
+        if !settings.isEnabled {
+            return "Generative AI is off. Turn it on in Settings › Generative AI to send prompts and media to a provider."
+        }
         return settings.configuredProviders.isEmpty ? "Add a fal.ai or Replicate API key in Settings › Generative AI." : nil
     }
 
@@ -64,10 +69,15 @@ extension TimelineEditor {
     func aiTransition(prompt: String) {
         let clips = selectedClips.sorted { $0.start < $1.start }
         guard clips.count == 2 else { return report(FolioError("Select the two clips to join."), title: "AI transition") }
-        let args = try? JSONSerialization.data(withJSONObject: ["left_clip": clips[0].id.description, "right_clip": clips[1].id.description, "prompt": prompt].filter { !$0.value.isEmpty })
+        let args = try? JSONSerialization.data(
+            withJSONObject: ["left_clip": clips[0].id.description, "right_clip": clips[1].id.description, "prompt": prompt].filter {
+                !$0.value.isEmpty
+            })
         guard let args else { return }
         cloud("AI transition", name: "AI Transition") { snapshot, folder, progress in
-            try await VideoGenerate.transitionPlan(args, snapshot, folder: folder, check: { path, _ in URL(filePath: path) }, service: GenerationService(), progress: { f, _ in progress(f) })
+            try await VideoGenerate.transitionPlan(
+                args, snapshot, folder: folder, check: { path, _ in URL(filePath: path) }, service: GenerationService(),
+                progress: { f, _ in progress(f) })
         }
     }
 
@@ -76,9 +86,15 @@ extension TimelineEditor {
         guard let clip = selectedClips.first, selectedClips.count == 1 else {
             return report(FolioError("Select one clip."), title: "AI edit")
         }
-        guard let args = try? JSONSerialization.data(withJSONObject: ["clip": clip.id.description, "prompt": prompt, "mode": overlay ? "overlay" : "replace"]) else { return }
+        guard
+            let args = try? JSONSerialization.data(withJSONObject: [
+                "clip": clip.id.description, "prompt": prompt, "mode": overlay ? "overlay" : "replace",
+            ])
+        else { return }
         cloud("AI edit", name: "AI Edit") { snapshot, folder, progress in
-            try await VideoGenerate.editPlan(args, snapshot, folder: folder, check: { path, _ in URL(filePath: path) }, service: GenerationService(), progress: { f, _ in progress(f) })
+            try await VideoGenerate.editPlan(
+                args, snapshot, folder: folder, check: { path, _ in URL(filePath: path) }, service: GenerationService(),
+                progress: { f, _ in progress(f) })
         }
     }
 

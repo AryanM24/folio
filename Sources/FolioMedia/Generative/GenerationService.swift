@@ -18,7 +18,8 @@ public nonisolated struct GenerationService: Sendable {
     public var timeout: Duration
 
     public init(
-        settings: GenerativeSettings = .shared, session: URLSession = GenerationService.defaultSession, pollInterval: Duration = .seconds(3),
+        settings: GenerativeSettings = .shared, session: URLSession = GenerationService.defaultSession,
+        pollInterval: Duration = .seconds(3),
         timeout: Duration = .seconds(1800)
     ) {
         self.settings = settings
@@ -51,7 +52,9 @@ public nonisolated struct GenerationService: Sendable {
         return try await ElevenLabsProvider.voices(key: key, http: HTTP(session: session, provider: .elevenlabs))
     }
 
-    public func run(_ request: GenerationRequest, into folder: URL, name: String, progress: Progress? = nil) async throws -> GenerationResult {
+    public func run(
+        _ request: GenerationRequest, into folder: URL, name: String, progress: Progress? = nil
+    ) async throws -> GenerationResult {
         let provider = request.model.provider
         let key = try settings.authorize(provider)  // before anything else: with Generative AI off, nothing is built or sent
         try request.validate()
@@ -96,7 +99,8 @@ public nonisolated struct GenerationService: Sendable {
                 }
                 guard clock.now < deadline else {
                     await adapter.cancel(job, key: key, http: http)
-                    throw FolioError("\(adapter.id.title) took longer than \(Int(timeout.components.seconds / 60)) minutes; the job was cancelled.")
+                    throw FolioError(
+                        "\(adapter.id.title) took longer than \(Int(timeout.components.seconds / 60)) minutes; the job was cancelled.")
                 }
                 try await Task.sleep(for: pollInterval)
             }
@@ -153,7 +157,8 @@ nonisolated struct Downloader: Sendable {
 
     private func download(_ url: URL, authenticated: Bool, kind: String, into folder: URL, name: String) async throws -> URL {
         guard provider.isDownloadHost(url) else {
-            throw FolioError("Folio only downloads results from \(provider.title)'s own servers; \(url.host() ?? "that address") isn't one.")
+            throw FolioError(
+                "Folio only downloads results from \(provider.title)'s own servers; \(url.host() ?? "that address") isn't one.")
         }
         let host = url.host() ?? ""
         var request = URLRequest(url: url)

@@ -77,7 +77,9 @@ public nonisolated enum GenerationCatalogue {
     }
 
     /// The model for `task` when none is named: the first whose provider has a key.
-    public static func defaultModel(for task: GenerationTask, provider: GenerationProviderID?, configured: [GenerationProviderID]) throws
+    public static func defaultModel(
+        for task: GenerationTask, provider: GenerationProviderID?, configured: [GenerationProviderID]
+    ) throws
         -> GenerationModel
     {
         let candidates = models(task: task, provider: provider)
@@ -102,7 +104,9 @@ public nonisolated enum GenerationCatalogue {
         return out
     }
 
-    private static let flux = ["1:1": "square_hd", "16:9": "landscape_16_9", "9:16": "portrait_16_9", "4:3": "landscape_4_3", "3:4": "portrait_4_3"]
+    private static let flux = [
+        "1:1": "square_hd", "16:9": "landscape_16_9", "9:16": "portrait_16_9", "4:3": "landscape_4_3", "3:4": "portrait_4_3",
+    ]
     private static let videoRatios = ["16:9", "9:16", "1:1"]
     private static let imageRatios = ["1:1", "16:9", "9:16", "4:3", "3:4", "3:2", "2:3", "21:9"]
 
@@ -123,13 +127,20 @@ public nonisolated enum GenerationCatalogue {
             fields: ["prompt": "prompt", "negative_prompt": "negative_prompt", "duration": "duration", "aspect_ratio": "aspect_ratio"],
             required: ["prompt"], durations: [5, 10], format: .string, aspects: videoRatios),
         m(
-            .fal, "fal-ai/kling-video/v2.5-turbo/pro/image-to-video", .imageToVideo, "Kling 2.5 Turbo Pro (image to video, optional last frame)",
-            fields: ["prompt": "prompt", "negative_prompt": "negative_prompt", "duration": "duration", "image": "image_url", "first_frame": "image_url", "last_frame": "tail_image_url"],
+            .fal, "fal-ai/kling-video/v2.5-turbo/pro/image-to-video", .imageToVideo,
+            "Kling 2.5 Turbo Pro (image to video, optional last frame)",
+            fields: [
+                "prompt": "prompt", "negative_prompt": "negative_prompt", "duration": "duration", "image": "image_url",
+                "first_frame": "image_url", "last_frame": "tail_image_url",
+            ],
             required: ["prompt", "first_frame"], durations: [5, 10], format: .string,
             notes: "Use first_frame (or image) for the start; last_frame is optional. The shape follows the first frame."),
         m(
             .fal, "fal-ai/veo3.1/fast/image-to-video", .imageToVideo, "Veo 3.1 Fast (image to video, with sound)",
-            fields: ["prompt": "prompt", "image": "image_url", "first_frame": "image_url", "duration": "duration", "aspect_ratio": "aspect_ratio", "seed": "seed", "negative_prompt": "negative_prompt"],
+            fields: [
+                "prompt": "prompt", "image": "image_url", "first_frame": "image_url", "duration": "duration",
+                "aspect_ratio": "aspect_ratio", "seed": "seed", "negative_prompt": "negative_prompt",
+            ],
             required: ["prompt", "first_frame"], durations: [4, 6, 8], format: .seconds, aspects: ["16:9", "9:16"],
             notes: "No last-frame input. Makes its own soundtrack."),
         m(
@@ -138,7 +149,10 @@ public nonisolated enum GenerationCatalogue {
             required: ["prompt", "reference"], lists: ["reference"], aspects: videoRatios, notes: "Up to 7 reference images."),
         m(
             .fal, "fal-ai/wan/v2.2-a14b/video-to-video", .videoToVideo, "Wan 2.2 (restyle or edit a video from a prompt)",
-            fields: ["prompt": "prompt", "video": "video_url", "negative_prompt": "negative_prompt", "aspect_ratio": "aspect_ratio", "seed": "seed"],
+            fields: [
+                "prompt": "prompt", "video": "video_url", "negative_prompt": "negative_prompt", "aspect_ratio": "aspect_ratio",
+                "seed": "seed",
+            ],
             required: ["prompt", "video"], aspects: ["auto"] + videoRatios,
             notes: "Works on short clips (about 5 s). fal has announced this model's retirement for January 2027."),
         m(
@@ -148,7 +162,8 @@ public nonisolated enum GenerationCatalogue {
             .fal, "fal-ai/esrgan", .upscaleImage, "Real-ESRGAN (upscale an image)", fields: ["image": "image_url", "scale": "scale"],
             required: ["image"]),
         m(
-            .fal, "fal-ai/topaz/upscale/video", .upscaleVideo, "Topaz video upscale", fields: ["video": "video_url", "scale": "upscale_factor"],
+            .fal, "fal-ai/topaz/upscale/video", .upscaleVideo, "Topaz video upscale",
+            fields: ["video": "video_url", "scale": "upscale_factor"],
             required: ["video"]),
         m(
             .fal, "fal-ai/film/video", .interpolateVideo, "FILM (interpolate frames for smoother motion)",
@@ -163,7 +178,10 @@ public nonisolated enum GenerationCatalogue {
             durations: [5, 10], aspects: ["16:9", "9:16", "1:1", "4:3", "3:4"]),
         m(
             .replicate, "bytedance/seedance-1-pro", .imageToVideo, "Seedance 1 Pro (image to video, optional last frame)",
-            fields: ["prompt": "prompt", "image": "image", "first_frame": "image", "last_frame": "last_frame_image", "duration": "duration", "seed": "seed"],
+            fields: [
+                "prompt": "prompt", "image": "image", "first_frame": "image", "last_frame": "last_frame_image", "duration": "duration",
+                "seed": "seed",
+            ],
             required: ["prompt", "first_frame"], durations: [5, 10]),
         m(
             .replicate, "luma/modify-video", .videoToVideo, "Luma Modify Video (edit a video from a prompt)",
@@ -174,19 +192,23 @@ public nonisolated enum GenerationCatalogue {
             fields: ["video": "video", "audio": "audio"], required: ["video", "audio"],
             notes: "Parameter names not re-checked against Replicate's schema page."),
         m(
-            .replicate, "nightmareai/real-esrgan", .upscaleImage, "Real-ESRGAN (upscale an image)", fields: ["image": "image", "scale": "scale"],
+            .replicate, "nightmareai/real-esrgan", .upscaleImage, "Real-ESRGAN (upscale an image)",
+            fields: ["image": "image", "scale": "scale"],
             required: ["image"]),
         m(
             .elevenlabs, "eleven_multilingual_v2", .textToSpeech, "ElevenLabs text to speech", fields: ["text": "text", "voice": "voice"],
             required: ["text", "voice"], notes: "voice is a voice id (list them with generate_audio mode voices)."),
         m(
-            .elevenlabs, "voices/add", .voiceClone, "ElevenLabs voice clone (from audio samples)", fields: ["audio": "files", "prompt": "name"],
+            .elevenlabs, "voices/add", .voiceClone, "ElevenLabs voice clone (from audio samples)",
+            fields: ["audio": "files", "prompt": "name"],
             required: ["audio", "prompt"], lists: ["audio"], notes: "prompt is the new voice's name. Returns a voice id, not a file."),
         m(
-            .elevenlabs, "music_v1", .music, "ElevenLabs music", fields: ["prompt": "prompt", "duration": "music_length_ms"], required: ["prompt"],
+            .elevenlabs, "music_v1", .music, "ElevenLabs music", fields: ["prompt": "prompt", "duration": "music_length_ms"],
+            required: ["prompt"],
             notes: "duration 3 to 300 seconds."),
         m(
-            .elevenlabs, "sound-generation", .soundEffect, "ElevenLabs sound effects", fields: ["prompt": "text", "duration": "duration_seconds"],
+            .elevenlabs, "sound-generation", .soundEffect, "ElevenLabs sound effects",
+            fields: ["prompt": "text", "duration": "duration_seconds"],
             required: ["prompt"], notes: "duration 0.5 to 30 seconds."),
         m(
             .elevenlabs, "dubbing", .dubbing, "ElevenLabs dubbing (a video or audio file into another language)",
@@ -196,7 +218,8 @@ public nonisolated enum GenerationCatalogue {
             .elevenlabs, "eleven_multilingual_sts_v2", .voiceChanger, "ElevenLabs voice changer (speak it in another voice)",
             fields: ["audio": "audio", "voice": "voice"], required: ["audio", "voice"]),
         m(
-            .elevenlabs, "audio-isolation", .voiceIsolation, "ElevenLabs voice isolation (remove noise and music)", fields: ["audio": "audio"],
+            .elevenlabs, "audio-isolation", .voiceIsolation, "ElevenLabs voice isolation (remove noise and music)",
+            fields: ["audio": "audio"],
             required: ["audio"]),
     ]
 }

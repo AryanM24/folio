@@ -109,7 +109,8 @@ final class AgentChat {
         do {
             try await editor.saveForAgent()
         } catch {
-            return note("The project couldn't be saved before the agent started, so nothing was run. \(error.localizedDescription)", error: true)
+            return note(
+                "The project couldn't be saved before the agent started, so nothing was run. \(error.localizedDescription)", error: true)
         }
         let baseline = editor.project
         let command = AgentCommand.make(
@@ -147,7 +148,8 @@ final class AgentChat {
 
     static func failureText(_ outcome: AgentProcess.Outcome, cli: AgentCLI) -> String {
         let detail = outcome.errorText.isEmpty ? "" : "\n" + String(outcome.errorText.suffix(600))
-        return "\(cli.title) stopped with an error (exit \(outcome.status)). If it asks you to sign in, run \(cli.rawValue) once in Terminal.\(detail)"
+        return
+            "\(cli.title) stopped with an error (exit \(outcome.status)). If it asks you to sign in, run \(cli.rawValue) once in Terminal.\(detail)"
     }
 
     /// Edits made on disk while the person also edited aren't forced on them.

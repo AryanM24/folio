@@ -93,10 +93,14 @@ struct TransportBar: View {
                     .accessibilityLabel("Timeline zoom")
                 button("plus.magnifyingglass", "Zoom in (⌘=)") { editor.zoom(by: 1.5) }
                 button("arrow.left.and.right.square", "Zoom to fit (⇧Z)") { editor.zoomToFit() }
-                Button { editor.showsScopes.toggle() } label: { Image(systemName: "waveform.path.ecg.rectangle") }
-                    .buttonStyle(.hero(.ghost, size: .sm, iconOnly: true, isSelected: editor.showsScopes))
-                    .help("Colour scopes")
-                    .accessibilityLabel("Colour scopes")
+                Button {
+                    editor.showsScopes.toggle()
+                } label: {
+                    Image(systemName: "waveform.path.ecg.rectangle")
+                }
+                .buttonStyle(.hero(.ghost, size: .sm, iconOnly: true, isSelected: editor.showsScopes))
+                .help("Colour scopes")
+                .accessibilityLabel("Colour scopes")
             }
             .frame(width: 200, alignment: .trailing)
         }

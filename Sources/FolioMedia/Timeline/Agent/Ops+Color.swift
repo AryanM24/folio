@@ -62,7 +62,8 @@ nonisolated extension VideoOps {
                 let offset = try ref.time("at") ?? Time(seconds: clip.duration.seconds / 2)
                 referenceFrame = try await ClipFrame.render(p, clip: id, at: clip.start + min(offset, clip.duration), maxDimension: 480)
             } else if ref.has("path") {
-                referenceFrame = try await ClipFrame.file(try context.check(try ref.requiredString("path"), false), at: try ref.double("at") ?? 0)
+                referenceFrame = try await ClipFrame.file(
+                    try context.check(try ref.requiredString("path"), false), at: try ref.double("at") ?? 0)
             } else {
                 throw ref.fail("Give a reference “clip” or “path”.")
             }
@@ -71,11 +72,13 @@ nonisolated extension VideoOps {
             for id in ids {
                 guard let clip = p.clip(id) else { throw EditError.clipNotFound }
                 let offset = try a.time("at") ?? Time(seconds: clip.duration.seconds / 2)
-                let frame = try await ClipFrame.render(p, clip: id, at: clip.start + min(offset, clip.duration), without: ["grade"], maxDimension: 480)
+                let frame = try await ClipFrame.render(
+                    p, clip: id, at: clip.start + min(offset, clip.duration), without: ["grade"], maxDimension: 480)
                 // Keep the clip's own grade settings; only the matched ones change.
                 var base = Grade()
                 if case .grade(let g)? = clip.effects.first(where: { VideoOps.key(of: $0.kind) == "grade" })?.kind { base = g }
-                let grade = ColorMatch.correction(target: ColorScopes(frame), reference: reference, method: method, strength: strength, into: base)
+                let grade = ColorMatch.correction(
+                    target: ColorScopes(frame), reference: reference, method: method, strength: strength, into: base)
                 try update(id, in: &p) { clip in
                     if let i = clip.effects.firstIndex(where: { VideoOps.key(of: $0.kind) == "grade" }) {
                         clip.effects[i].kind = .grade(grade)

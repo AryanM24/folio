@@ -863,7 +863,8 @@ nonisolated enum VideoOps {
                 return .stylize(style)
             }
             throw a.fail(
-                "Effect types: color, grade, lut, look, vignette, grain, blur, sharpen, denoise, stabilize, letterbox, remove_background, \(StyleEffect.Kind.allCases.map { snake($0.rawValue) }.joined(separator: ", ")).")
+                "Effect types: color, grade, lut, look, vignette, grain, blur, sharpen, denoise, stabilize, letterbox, remove_background, \(StyleEffect.Kind.allCases.map { snake($0.rawValue) }.joined(separator: ", "))."
+            )
         }
     }
 

@@ -31,6 +31,7 @@ nonisolated final class AgentProcess: Sendable {
         let process = Process()
         process.executableURL = command.executable
         process.arguments = command.arguments
+        try FileManager.default.createDirectory(at: command.directory, withIntermediateDirectories: true)
         process.currentDirectoryURL = command.directory
         process.environment = environment
         let input = Pipe(), output = Pipe(), errors = Pipe()
@@ -88,7 +89,8 @@ nonisolated final class AgentProcess: Sendable {
             return s.stopped
         }
         let text = tail.withLock { String(decoding: $0, as: UTF8.self) }
-        return Outcome(status: process.terminationStatus, errorText: text.trimmingCharacters(in: .whitespacesAndNewlines), wasStopped: stopped)
+        return Outcome(
+            status: process.terminationStatus, errorText: text.trimmingCharacters(in: .whitespacesAndNewlines), wasStopped: stopped)
     }
 
     /// Adds `chunk` to the partial line in `buffer` and returns the lines it completed.

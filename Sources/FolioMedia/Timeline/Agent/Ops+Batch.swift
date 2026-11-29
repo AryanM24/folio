@@ -74,7 +74,8 @@ nonisolated extension VideoOps {
         "split_clips": OpHandler(keys: ["splits", "times", "clip", "track"]) { a, p, context in
             var cuts: [(at: Double, target: [String: Any])] = []
             if let times = try a.numbers("times") {
-                let target: [String: Any] = a.has("clip") ? ["clip": a.values["clip"] as Any] : a.has("track") ? ["track": a.values["track"] as Any] : [:]
+                let target: [String: Any] =
+                    a.has("clip") ? ["clip": a.values["clip"] as Any] : a.has("track") ? ["track": a.values["track"] as Any] : [:]
                 cuts += times.map { ($0, target) }
             }
             for item in try a.array("splits") ?? [] {
@@ -119,7 +120,9 @@ nonisolated extension VideoOps {
             guard let ref = p.clip(referenceID), let refSource = ref.sourceID.flatMap(p.source), ref.content.usesSourceTime else {
                 throw a.fail("The reference must be a clip of a video or sound file.")
             }
-            guard ref.retime == Retime() else { throw a.fail("The reference plays at a changed speed; sync works on clips at normal speed.") }
+            guard ref.retime == Retime() else {
+                throw a.fail("The reference plays at a changed speed; sync works on clips at normal speed.")
+            }
             var refEnvelope: [Float]?
             var refTimecode: Double?
             var shifts: [(ClipID, Time)] = []
@@ -153,10 +156,15 @@ nonisolated extension VideoOps {
                 // The target's source time t plays with the reference's source time t + offset.
                 let target = ref.start + (clip.sourceStart + Time(seconds: offset) - ref.sourceStart)
                 guard target >= .zero else {
-                    throw a.fail("Lined up, the clip would start \(VideoAgent.round3(abs(target.seconds))) s before the timeline begins; trim its head first.")
+                    throw a.fail(
+                        "Lined up, the clip would start \(VideoAgent.round3(abs(target.seconds))) s before the timeline begins; trim its head first."
+                    )
                 }
                 shifts.append((id, p.snap(target) - clip.start))
-                report.append(["clip": id.description, "shift_s": (p.snap(target) - clip.start).json, "method": how, "confidence": VideoAgent.round3(confidence)])
+                report.append([
+                    "clip": id.description, "shift_s": (p.snap(target) - clip.start).json, "method": how,
+                    "confidence": VideoAgent.round3(confidence),
+                ])
             }
             // A linked partner moves with its clip, so it must not move again on its own.
             var moved: Set<ClipID> = []

@@ -201,7 +201,8 @@ nonisolated extension VideoOps {
         var result: [String: Any] = ["mask": clip.masks![i].id.description, "keyframes": keys.keys.count]
         if let lost = found.lostAt {
             let tick = Time(value: 1, timescale: 1000)
-            result["lost_at_s"] = clip.timelineRange(forSource: TimeRange(start: lost, duration: tick)).map { ($0.start - clip.start).json } ?? NSNull()
+            result["lost_at_s"] =
+                clip.timelineRange(forSource: TimeRange(start: lost, duration: tick)).map { ($0.start - clip.start).json } ?? NSNull()
             result["warning"] = "The object was lost; the mask holds its last position after that."
         }
         return result

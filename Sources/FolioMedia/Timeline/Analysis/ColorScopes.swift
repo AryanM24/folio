@@ -105,13 +105,14 @@ nonisolated struct ColorScopes: Sendable {
         for (n, name) in names.enumerated() {
             let h = histogram[n]
             let total = Double(max(1, pixelCount))
-            channels[name] = [
-                "mean": r2(Self.mean(h) / 255), "min": Double(h.firstIndex { $0 > 0 } ?? 0) / 255,
-                "max": Double(h.lastIndex { $0 > 0 } ?? 0) / 255, "p1": r2(Double(Self.percentile(h, 0.01)) / 255),
-                "p50": r2(Double(Self.percentile(h, 0.5)) / 255), "p99": r2(Double(Self.percentile(h, 0.99)) / 255),
-                "clipped_black_pct": r2(Double(h[0]) / total * 100), "clipped_white_pct": r2(Double(h[255]) / total * 100),
-                "bins_pct": (0..<16).map { b in r2(Double(h[(b * 16)..<(b * 16 + 16)].reduce(0, +)) / total * 100) },
-            ] as [String: Any]
+            channels[name] =
+                [
+                    "mean": r2(Self.mean(h) / 255), "min": Double(h.firstIndex { $0 > 0 } ?? 0) / 255,
+                    "max": Double(h.lastIndex { $0 > 0 } ?? 0) / 255, "p1": r2(Double(Self.percentile(h, 0.01)) / 255),
+                    "p50": r2(Double(Self.percentile(h, 0.5)) / 255), "p99": r2(Double(Self.percentile(h, 0.99)) / 255),
+                    "clipped_black_pct": r2(Double(h[0]) / total * 100), "clipped_white_pct": r2(Double(h[255]) / total * 100),
+                    "bins_pct": (0..<16).map { b in r2(Double(h[(b * 16)..<(b * 16 + 16)].reduce(0, +)) / total * 100) },
+                ] as [String: Any]
         }
         // Waveform: per band of columns, where the middle 90 % of luma sits.
         let bands = 8, per = Self.waveformColumns / bands
@@ -165,7 +166,8 @@ nonisolated struct ColorScopes: Sendable {
             "cast_strength": r2(hypot(sumCb, sumCr) / total), "cast_angle_deg": r2(castAngle),
             "skin_tone_line_pct": r2(skin / max(1, saturated) * 100),
             "hue_sectors_pct": sectors.map { r2($0 / sectorTotal * 100) },
-            "note": "Angles run counter-clockwise from +Cb (blue); red is near 103, yellow near 167, green near 241, cyan near 283, blue near 347 and magenta near 61. Sectors are 30 degrees wide starting at 0.",
+            "note":
+                "Angles run counter-clockwise from +Cb (blue); red is near 103, yellow near 167, green near 241, cyan near 283, blue near 347 and magenta near 61. Sectors are 30 degrees wide starting at 0.",
         ]
     }
 

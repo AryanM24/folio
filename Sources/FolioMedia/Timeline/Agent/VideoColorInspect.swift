@@ -5,7 +5,9 @@ public nonisolated extension VideoAgent {
     /// Histogram (RGB and luma), waveform and vectorscope numbers for the frame at timeline
     /// `time` of a project, or of one clip alone (`clip`: an id, as `folio_video_project`
     /// describes it). With `image`, a PNG of the three scopes comes back too.
-    static func inspectColor(_ project: URL, time: Double, clip: String?, image: Bool, finished: Bool = true) async throws -> (json: Data, png: Data?) {
+    static func inspectColor(
+        _ project: URL, time: Double, clip: String?, image: Bool, finished: Bool = true
+    ) async throws -> (json: Data, png: Data?) {
         let p = try load(project)
         var clipID: ClipID?
         if let clip {

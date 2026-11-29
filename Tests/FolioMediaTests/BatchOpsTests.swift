@@ -191,7 +191,8 @@ struct ProjectListTests {
         let file = folder.appending(path: "W.folio-video")
         try VideoAgent.save(p, to: file)
         let all = try #require(try JSONSerialization.jsonObject(with: try VideoAgent.describe(file)) as? [String: Any])
-        let windowed = try #require(try JSONSerialization.jsonObject(with: try VideoAgent.describe(file, from: 4.5, to: 5.5)) as? [String: Any])
+        let windowed = try #require(
+            try JSONSerialization.jsonObject(with: try VideoAgent.describe(file, from: 4.5, to: 5.5)) as? [String: Any])
         func count(_ o: [String: Any]) -> Int { ((o["tracks"] as? [[String: Any]])?[0]["clips"] as? [Any])?.count ?? -1 }
         #expect(count(all) == 3)
         #expect(count(windowed) == 1)

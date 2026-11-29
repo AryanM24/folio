@@ -26,15 +26,20 @@ nonisolated enum FrameInterpolation {
     static func interpolate(_ url: URL, factor: Int, into folder: URL, progress: (@Sendable (Double) -> Void)? = nil) async throws -> URL {
         guard (2...maxFactor).contains(factor) else { throw FolioError("“factor” must be 2, 3 or 4.") }
         let asset = AVURLAsset(url: url)
-        guard let track = try await asset.loadTracks(withMediaType: .video).first else { throw FolioError("\(url.lastPathComponent) has no video.") }
+        guard let track = try await asset.loadTracks(withMediaType: .video).first else {
+            throw FolioError("\(url.lastPathComponent) has no video.")
+        }
         let (natural, transform, duration) = try await (track.load(.naturalSize), track.load(.preferredTransform), asset.load(.duration))
         let (width, height) = (Int(natural.width.rounded()) / 2 * 2, Int(natural.height.rounded()) / 2 * 2)
         guard width > 0, height > 0, width <= 4096, height <= 4096 else {
-            throw FolioError("Frame interpolation handles videos up to 4096 pixels on a side; this one is \(Int(natural.width))×\(Int(natural.height)).")
+            throw FolioError(
+                "Frame interpolation handles videos up to 4096 pixels on a side; this one is \(Int(natural.width))×\(Int(natural.height)).")
         }
         let silent = FileManager.default.temporaryDirectory.appending(path: "folio-interp-\(UUID().uuidString).mov")
         defer { try? FileManager.default.removeItem(at: silent) }
-        try await write(asset, track, to: silent, width: width, height: height, transform: transform, factor: factor, duration: duration.seconds, progress: progress)
+        try await write(
+            asset, track, to: silent, width: width, height: height, transform: transform, factor: factor, duration: duration.seconds,
+            progress: progress)
 
         let name = url.deletingPathExtension().lastPathComponent + " \(factor)x fps"
         let destination = Downloader.freeURL(name: name, ext: "mov", in: folder)
@@ -118,7 +123,9 @@ nonisolated enum FrameInterpolation {
             await synth.finish()
             input.markAsFinished()
             await writer.finishWriting()
-            guard writer.status == .completed else { throw FolioError(writer.error?.localizedDescription ?? "Folio couldn't write the video.") }
+            guard writer.status == .completed else {
+                throw FolioError(writer.error?.localizedDescription ?? "Folio couldn't write the video.")
+            }
         } catch {
             await synth.finish()
             reader.cancelReading()
@@ -137,7 +144,9 @@ nonisolated enum FrameInterpolation {
             track.preferredTransform = try await source.load(.preferredTransform)
         }
         for source in audio {
-            guard let track = composition.addMutableTrack(withMediaType: .audio, preferredTrackID: kCMPersistentTrackID_Invalid) else { continue }
+            guard let track = composition.addMutableTrack(withMediaType: .audio, preferredTrackID: kCMPersistentTrackID_Invalid) else {
+                continue
+            }
             try track.insertTimeRange(CMTimeRange(start: .zero, duration: duration), of: source, at: .zero)
         }
         guard let export = AVAssetExportSession(asset: composition, presetName: AVAssetExportPresetPassthrough) else {
@@ -244,7 +253,8 @@ nonisolated private final class ConversionSession: @unchecked Sendable {
         }
         guard
             let parameters = VTFrameRateConversionParameters(
-                sourceFrame: try frame(a, time: .zero), nextFrame: try frame(b, time: CMTime(value: 1000, timescale: 1000)), opticalFlow: nil,
+                sourceFrame: try frame(a, time: .zero), nextFrame: try frame(b, time: CMTime(value: 1000, timescale: 1000)),
+                opticalFlow: nil,
                 interpolationPhase: phases, submissionMode: .random, destinationFrames: frames)
         else { throw FolioError("Frame-rate conversion refused these frames.") }
         try await processor.process(parameters: parameters)
