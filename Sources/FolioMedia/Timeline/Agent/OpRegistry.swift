@@ -17,4 +17,6 @@ nonisolated extension VideoOps {
         .merging(clipOps) { a, _ in a }
         .merging(markerOps) { a, _ in a }
         .merging(multicamOps) { a, _ in a }
+        .merging(wordOps) { a, _ in a }
+        .merging(speechOps) { a, _ in a }
 }

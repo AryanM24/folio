@@ -90,7 +90,7 @@ extension TimelineEditor {
     func deleteWords(_ indices: Set<Int>) {
         let ranges = TranscriptEditing.ranges(of: project.timelineWords(), selected: indices)
         guard ranges.isEmpty == false else { return }
-        perform(indices.count == 1 ? "Delete Word" : "Delete Words") { try $0.cut(wordRanges: ranges) }
+        perform(indices.count == 1 ? "Delete Word" : "Delete Words") { try $0.cut(wordRanges: ranges, protecting: $0.bedTracks) }
     }
 
     func removeFillerWords() {
@@ -100,12 +100,13 @@ extension TimelineEditor {
         guard ranges.isEmpty == false else {
             return report(FolioError("The transcript has no “um”, “uh” or set-off “like”."), title: "No filler words found")
         }
-        perform("Remove Filler Words") { try $0.cut(wordRanges: ranges) }
+        perform("Remove Filler Words") { try $0.cut(wordRanges: ranges, protecting: $0.bedTracks) }
     }
 
-    /// Cuts the quiet stretches out of every clip with sound.
+    /// Cuts the quiet stretches out of the dialogue; music and effects tracks play on untouched.
     func removeSilences() {
-        let sources = spokenFiles
+        let dialogue = project.dialogueSources
+        let sources = spokenFiles.filter { dialogue.contains($0.0.id) }
         guard sources.isEmpty == false else { return NSSound.beep() }
         runActivity("Finding silences") { progress in
             var ranges: [TimeRange] = []
@@ -116,7 +117,7 @@ extension TimelineEditor {
             }
             guard ranges.isEmpty == false else { return }
             // Silence ranges already keep their own padding.
-            self.perform("Remove Silences") { try $0.cut(wordRanges: ranges, padding: .zero) }
+            self.perform("Remove Silences") { try $0.cut(wordRanges: ranges, padding: .zero, protecting: $0.bedTracks) }
         }
     }
 

@@ -6,7 +6,8 @@ import Foundation
 /// The video editor's MCP tools: thin wrappers that check paths and turn `VideoAgent`'s JSON
 /// into tool output. The workflow is documented in docs/AGENTS.md › Video editing.
 public nonisolated enum VideoTools {
-    public static let all: [MCPTool] = [probe, analyze, project, edit, preview, render, history] + VideoExportTools.all
+    public static let all: [MCPTool] =
+        [probe, analyze, project, edit, preview, render, history] + VideoExportTools.all + VideoAudioTools.all
 
     // MARK: Plumbing
 
