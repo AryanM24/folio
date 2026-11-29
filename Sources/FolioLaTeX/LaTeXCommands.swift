@@ -73,6 +73,7 @@ public struct LaTeXCommands: Commands {
 extension LaTeXController {
     /// The innermost foldable region around the caret.
     var enclosingFoldLine: Int {
-        structure.folds.filter { $0.startLine <= caretLine && caretLine <= $0.endLine }.max { $0.startLine < $1.startLine }?.startLine ?? caretLine
+        structure.folds.filter { $0.startLine <= caretLine && caretLine <= $0.endLine }.max { $0.startLine < $1.startLine }?.startLine
+            ?? caretLine
     }
 }

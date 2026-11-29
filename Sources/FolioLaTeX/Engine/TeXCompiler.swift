@@ -106,21 +106,25 @@ public nonisolated enum TeXCompiler {
             ]
         case .tectonic:
             arguments = [
-                "-X", "compile", "--untrusted", "-Z", "continue-on-errors", "--synctex", "--keep-logs", "--keep-intermediates", "-o", out.path,
+                "-X", "compile", "--untrusted", "-Z", "continue-on-errors", "--synctex", "--keep-logs", "--keep-intermediates", "-o",
+                out.path,
             ]
             if !request.allowDownloads { arguments.append("--only-cached") }
         }
         // "./name" so a file called "-something.tex" can't be read as an option.
         arguments.append("./" + request.root.lastPathComponent)
 
+        let profile = sandboxProfile(project: request.root.deletingLastPathComponent(), output: out, engine: request.engine.executable)
         let run = try await ProcessRunner.run(
-            request.engine.executable, arguments: arguments, in: request.root.deletingLastPathComponent(), timeout: request.timeout)
+            URL(filePath: "/usr/bin/sandbox-exec"), arguments: ["-p", profile, request.engine.executable.path] + arguments,
+            in: request.root.deletingLastPathComponent(), timeout: request.timeout)
 
         let log = (try? String(contentsOf: logURL, encoding: .utf8)) ?? (try? String(contentsOf: logURL, encoding: .isoLatin1)) ?? ""
         var diagnostics = TeXLog.parse(log, rootFolder: request.root.deletingLastPathComponent(), known: request.known)
         let stderr = run.stderr + "\n" + run.stdout
         if request.engine.kind == .tectonic, log.isEmpty || diagnostics.isEmpty {
-            for d in TeXLog.parseTectonicOutput(stderr, known: request.known) where !diagnostics.contains(where: { $0.line == d.line && $0.file == d.file && $0.severity == d.severity }) {
+            for d in TeXLog.parseTectonicOutput(stderr, known: request.known)
+            where !diagnostics.contains(where: { $0.line == d.line && $0.file == d.file && $0.severity == d.severity }) {
                 diagnostics.append(d)
             }
         }
@@ -130,12 +134,17 @@ public nonisolated enum TeXCompiler {
         if run.timedOut {
             diagnostics.insert(
                 TeXDiagnostic(
-                    severity: .error, file: nil, line: nil, message: "The compile took longer than \(request.timeout.components.seconds) seconds and was stopped",
+                    severity: .error, file: nil, line: nil,
+                    message: "The compile took longer than \(request.timeout.components.seconds) seconds and was stopped",
                     raw: "timeout"), at: 0)
         } else if run.status != 0, diagnostics.allSatisfy({ $0.severity != .error }), !needsDownloads {
-            let detail = stderr.split(separator: "\n").last { !$0.trimmingCharacters(in: .whitespaces).isEmpty }.map(String.init) ?? "exit \(run.status)"
+            let detail =
+                stderr.split(separator: "\n").last { !$0.trimmingCharacters(in: .whitespaces).isEmpty }.map(String.init)
+                ?? "exit \(run.status)"
             diagnostics.insert(
-                TeXDiagnostic(severity: .error, file: nil, line: nil, message: "The compiler stopped: \(TeXLog.plainTectonic(detail))", raw: detail), at: 0)
+                TeXDiagnostic(
+                    severity: .error, file: nil, line: nil, message: "The compiler stopped: \(TeXLog.plainTectonic(detail))", raw: detail),
+                at: 0)
         }
         let fresh = FileManager.default.fileExists(atPath: pdf.path)
         let synctex = [stem + ".synctex.gz", stem + ".synctex"].map { out.appending(path: $0) }.first {
@@ -144,6 +153,34 @@ public nonisolated enum TeXCompiler {
         return TeXCompileResult(
             engine: request.engine, pdf: fresh ? pdf : nil, synctex: synctex, log: log, diagnostics: diagnostics,
             duration: ContinuousClock.now - start, needsDownloads: needsDownloads)
+    }
+
+    /// The OS sandbox every TeX run gets: in the home folder it may read only the project, its
+    /// build folder and TeX's own caches and settings, and write only the build folder and those
+    /// caches. Other disks are off limits too. The TeX tree and system fonts stay readable;
+    /// nothing else is writable except temporary files. This holds whatever the document's macros expand to.
+    static func sandboxProfile(project: URL, output: URL, engine: URL) -> String {
+        let home = FileManager.default.homeDirectoryForCurrentUser.standardizedFileURL.resolvingSymlinksInPath().path
+        func real(_ url: URL) -> String { url.standardizedFileURL.resolvingSymlinksInPath().path }
+        func quoted(_ path: String) -> String {
+            "\"" + path.replacingOccurrences(of: "\\", with: "\\\\").replacingOccurrences(of: "\"", with: "\\\"") + "\""
+        }
+        let caches = [
+            "Library/Caches/TectonicProject.Tectonic", "Library/Application Support/TectonicProject.Tectonic", "Library/texlive",
+            "Library/texmf", ".texlive", ".texmf-var", ".texmf-config",
+        ]
+        .map { home + "/" + $0 }
+        // The user's fonts, for fontspec documents.
+        let readable = [real(project), real(output), real(engine.deletingLastPathComponent()), home + "/Library/Fonts"] + caches
+        let writable = [real(output)] + caches
+        return """
+            (version 1)
+            (allow default)
+            (deny file-read-data (subpath \(quoted(home))) (subpath "/Volumes"))
+            (allow file-read-data \(readable.map { "(subpath \(quoted($0)))" }.joined(separator: " ")))
+            (deny file-write* (subpath \(quoted(home))) (subpath "/Library") (subpath "/Applications") (subpath "/usr") (subpath "/opt"))
+            (allow file-write* \(writable.map { "(subpath \(quoted($0)))" }.joined(separator: " ")))
+            """
     }
 
     /// XeLaTeX for fontspec documents, LuaLaTeX for luacode ones, pdfLaTeX otherwise.
@@ -197,7 +234,9 @@ nonisolated enum ProcessRunner {
         errPipe.fileHandleForReading.readabilityHandler = { handle in collector.append(handle.availableData, error: true) }
 
         let done = AsyncStream<Int32>.makeStream()
-        process.terminationHandler = { done.continuation.yield($0.terminationStatus); done.continuation.finish() }
+        process.terminationHandler = {
+            done.continuation.yield($0.terminationStatus); done.continuation.finish()
+        }
         try process.run()
         let timer = Task {
             try? await Task.sleep(for: timeout)
@@ -241,7 +280,8 @@ nonisolated enum ProcessRunner {
         func output(status: Int32) -> ProcessRunner.Output {
             lock.withLock {
                 ProcessRunner.Output(
-                    status: status, stdout: String(decoding: out, as: UTF8.self), stderr: String(decoding: err, as: UTF8.self), timedOut: _timedOut)
+                    status: status, stdout: String(decoding: out, as: UTF8.self), stderr: String(decoding: err, as: UTF8.self),
+                    timedOut: _timedOut)
             }
         }
     }

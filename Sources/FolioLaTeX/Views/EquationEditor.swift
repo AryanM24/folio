@@ -212,15 +212,19 @@ enum SymbolGroup: CaseIterable, Hashable {
     }
 
     var items: [SymbolItem] {
-        func s(_ latex: String, _ name: String, _ preview: String? = nil) -> SymbolItem { SymbolItem(latex: latex, name: name, preview: preview ?? latex) }
+        func s(_ latex: String, _ name: String, _ preview: String? = nil) -> SymbolItem {
+            SymbolItem(latex: latex, name: name, preview: preview ?? latex)
+        }
         switch self {
         case .structures:
             return [
-                s("\\frac{${1:a}}{${2:b}}", "Fraction", "\\dfrac{a}{b}"), s("^{${1:2}}", "Superscript", "x^{2}"), s("_{${1:i}}", "Subscript", "x_{i}"),
+                s("\\frac{${1:a}}{${2:b}}", "Fraction", "\\dfrac{a}{b}"), s("^{${1:2}}", "Superscript", "x^{2}"),
+                s("_{${1:i}}", "Subscript", "x_{i}"),
                 s("\\sqrt{${1:x}}", "Square root", "\\sqrt{x}"), s("\\sqrt[${1:n}]{${2:x}}", "Nth root", "\\sqrt[n]{x}"),
                 s("\\sum_{${1:i=1}}^{${2:n}}", "Sum", "\\sum"), s("\\prod_{${1:i=1}}^{${2:n}}", "Product", "\\prod"),
                 s("\\int_{${1:a}}^{${2:b}}", "Integral", "\\int"), s("\\lim_{${1:x \\to 0}}", "Limit", "\\lim"),
-                s("\\left( ${1:x} \\right)", "Parentheses", "\\left( x \\right)"), s("\\binom{${1:n}}{${2:k}}", "Binomial", "\\binom{n}{k}"),
+                s("\\left( ${1:x} \\right)", "Parentheses", "\\left( x \\right)"),
+                s("\\binom{${1:n}}{${2:k}}", "Binomial", "\\binom{n}{k}"),
                 s("\\begin{pmatrix} ${1:a} & b \\\\ c & d \\end{pmatrix}", "Matrix", "\\begin{pmatrix} a & b \\\\ c & d \\end{pmatrix}"),
                 s("\\begin{cases} ${1:x} & x > 0 \\\\ 0 & \\text{otherwise} \\end{cases}", "Cases", "\\begin{cases} a \\\\ b \\end{cases}"),
                 s("\\hat{${1:x}}", "Hat", "\\hat{x}"), s("\\bar{${1:x}}", "Bar", "\\bar{x}"), s("\\vec{${1:v}}", "Vector", "\\vec{v}"),
@@ -229,10 +233,13 @@ enum SymbolGroup: CaseIterable, Hashable {
                 s("\\infty", "Infinity"), s("\\partial", "Partial"), s("\\nabla", "Nabla"), s("\\ldots", "Dots"),
             ]
         case .greek:
-            return ["alpha", "beta", "gamma", "delta", "epsilon", "varepsilon", "zeta", "eta", "theta", "iota", "kappa", "lambda", "mu", "nu",
-                "xi", "pi", "rho", "sigma", "tau", "upsilon", "phi", "varphi", "chi", "psi", "omega", "Gamma", "Delta", "Theta", "Lambda", "Xi",
-                "Pi", "Sigma", "Phi", "Psi", "Omega"]
-                .map { s("\\" + $0, $0) }
+            return [
+                "alpha", "beta", "gamma", "delta", "epsilon", "varepsilon", "zeta", "eta", "theta", "iota", "kappa", "lambda", "mu", "nu",
+                "xi", "pi", "rho", "sigma", "tau", "upsilon", "phi", "varphi", "chi", "psi", "omega", "Gamma", "Delta", "Theta", "Lambda",
+                "Xi",
+                "Pi", "Sigma", "Phi", "Psi", "Omega",
+            ]
+            .map { s("\\" + $0, $0) }
         case .operators:
             return [
                 s("+", "Plus"), s("-", "Minus"), s("\\pm", "Plus or minus"), s("\\mp", "Minus or plus"), s("\\times", "Times"),

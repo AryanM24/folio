@@ -51,7 +51,9 @@ final class TeXTextView: NSTextView {
             // Wrap a selection, or pair when the next character is a boundary.
             let close = typed == "{" ? "}" : "$"
             let selected = text.substring(with: selection)
-            replace(selection, with: typed + selected + close, selection: NSRange(location: selection.location + 1, length: (selected as NSString).length))
+            replace(
+                selection, with: typed + selected + close,
+                selection: NSRange(location: selection.location + 1, length: (selected as NSString).length))
         } else {
             super.insertText(string, replacementRange: replacementRange)
         }
@@ -101,7 +103,9 @@ final class TeXTextView: NSTextView {
 
     static func openedEnvironment(_ line: String) -> String? {
         let trimmed = line.trimmingCharacters(in: .whitespaces)
-        guard let range = trimmed.range(of: #"\\begin\{([^}]+)\}(\[[^\]]*\])?(\{[^}]*\})*$"#, options: .regularExpression) else { return nil }
+        guard let range = trimmed.range(of: #"\\begin\{([^}]+)\}(\[[^\]]*\])?(\{[^}]*\})*$"#, options: .regularExpression) else {
+            return nil
+        }
         let match = trimmed[range]
         guard let open = match.firstIndex(of: "{"), let close = match.firstIndex(of: "}") else { return nil }
         return String(match[match.index(after: open)..<close])
@@ -168,7 +172,8 @@ final class TeXTextView: NSTextView {
     override func updateTrackingAreas() {
         super.updateTrackingAreas()
         if let hoverArea { removeTrackingArea(hoverArea) }
-        let area = NSTrackingArea(rect: .zero, options: [.mouseMoved, .mouseEnteredAndExited, .activeInKeyWindow, .inVisibleRect], owner: self)
+        let area = NSTrackingArea(
+            rect: .zero, options: [.mouseMoved, .mouseEnteredAndExited, .activeInKeyWindow, .inVisibleRect], owner: self)
         addTrackingArea(area)
         hoverArea = area
     }

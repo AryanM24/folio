@@ -63,7 +63,9 @@ public nonisolated enum TeXTable {
     public static func suggestedAlignment(_ column: [String]) -> Alignment {
         let values = column.dropFirst().map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
         guard !values.isEmpty else { return .left }
-        let numeric = values.allSatisfy { Double($0.replacingOccurrences(of: ",", with: "").replacingOccurrences(of: "%", with: "")) != nil }
+        let numeric = values.allSatisfy {
+            Double($0.replacingOccurrences(of: ",", with: "").replacingOccurrences(of: "%", with: "")) != nil
+        }
         return numeric ? .right : .left
     }
 }

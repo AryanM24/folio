@@ -123,8 +123,10 @@ final class LaTeXController: NSObject {
         scrollView.backgroundColor = CodeTheme.background
         scrollView.documentView = textView
         scrollView.contentView.postsBoundsChangedNotifications = true
-        NotificationCenter.default.addObserver(self, selector: #selector(didScroll), name: NSView.boundsDidChangeNotification, object: scrollView.contentView)
-        NotificationCenter.default.addObserver(self, selector: #selector(didScroll), name: NSView.frameDidChangeNotification, object: scrollView.contentView)
+        NotificationCenter.default.addObserver(
+            self, selector: #selector(didScroll), name: NSView.boundsDidChangeNotification, object: scrollView.contentView)
+        NotificationCenter.default.addObserver(
+            self, selector: #selector(didScroll), name: NSView.frameDidChangeNotification, object: scrollView.contentView)
         NotificationCenter.default.addObserver(self, selector: #selector(jumpRequested(_:)), name: .latexJumpToLine, object: nil)
 
         if let storage = textView.textStorage {
@@ -228,7 +230,8 @@ final class LaTeXController: NSObject {
     var visibleCharacterRange: NSRange? {
         guard let textView, let layoutManager = textView.layoutManager, let container = textView.textContainer else { return nil }
         let visible = textView.visibleRect
-        let padded = visible.insetBy(dx: 0, dy: -visible.height).offsetBy(dx: -textView.textContainerOrigin.x, dy: -textView.textContainerOrigin.y)
+        let padded = visible.insetBy(dx: 0, dy: -visible.height).offsetBy(
+            dx: -textView.textContainerOrigin.x, dy: -textView.textContainerOrigin.y)
         let glyphs = layoutManager.glyphRange(forBoundingRect: padded, in: container)
         return layoutManager.characterRange(forGlyphRange: glyphs, actualGlyphRange: nil)
     }
@@ -333,7 +336,8 @@ extension Notification.Name {
 
 extension LaTeXController: @preconcurrency NSTextStorageDelegate {
     func textStorage(
-        _ textStorage: NSTextStorage, didProcessEditing editedMask: NSTextStorageEditActions, range editedRange: NSRange, changeInLength delta: Int
+        _ textStorage: NSTextStorage, didProcessEditing editedMask: NSTextStorageEditActions, range editedRange: NSRange,
+        changeInLength delta: Int
     ) {
         guard editedMask.contains(.editedCharacters) else { return }
         highlighter.didEdit(textStorage.mutableString, editedRange: editedRange, delta: delta)
@@ -364,7 +368,8 @@ extension LaTeXController: NSTextViewDelegate {
         textView?.needsDisplay = true
         ruler?.needsDisplay = true
         if completion != nil, let textView, let context = completion?.context,
-            !NSLocationInRange(textView.selectedRange().location, NSRange(location: context.range.location, length: context.range.length + 1))
+            !NSLocationInRange(
+                textView.selectedRange().location, NSRange(location: context.range.location, length: context.range.length + 1))
         {
             _ = dismissCompletion()
         }

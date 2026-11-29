@@ -88,7 +88,9 @@ final class TeXRuler: NSRulerView {
             let label = "\(line + 1)" as NSString
             let attributes = line == current ? strong : muted
             let width = label.size(withAttributes: attributes).width
-            label.draw(at: NSPoint(x: ruleThickness - Self.foldWidth - 4 - width, y: lineRect.minY + baseline - font.ascender), withAttributes: attributes)
+            label.draw(
+                at: NSPoint(x: ruleThickness - Self.foldWidth - 4 - width, y: lineRect.minY + baseline - font.ascender),
+                withAttributes: attributes)
 
             if let severity = marks[line] {
                 // A proofreader's caret mark: red for errors, amber for warnings, muted for layout.

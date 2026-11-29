@@ -74,7 +74,8 @@ final class TeXHighlighter {
             for token in tokens(forLine: line, in: text) {
                 guard let color = Self.colors[token.kind] else { continue }
                 layoutManager.addTemporaryAttribute(
-                    .foregroundColor, value: color, forCharacterRange: NSRange(location: lineStart + token.start, length: token.end - token.start))
+                    .foregroundColor, value: color,
+                    forCharacterRange: NSRange(location: lineStart + token.start, length: token.end - token.start))
             }
         }
     }

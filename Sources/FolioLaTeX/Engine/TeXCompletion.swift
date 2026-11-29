@@ -34,7 +34,11 @@ public nonisolated enum TeXCompletion {
         // Walk back over the word being typed.
         while i > floor {
             let c = text.character(at: i - 1)
-            if TeXLexer.isLetter(c) || c == 42 || (c >= 48 && c <= 57) || c == 58 || c == 45 || c == 95 || c == 46 || c == 47 { i -= 1 } else { break }
+            if TeXLexer.isLetter(c) || c == 42 || (c >= 48 && c <= 57) || c == 58 || c == 45 || c == 95 || c == 46 || c == 47 {
+                i -= 1
+            } else {
+                break
+            }
         }
         let word = text.substring(with: NSRange(location: i, length: caret - i))
         let before = i > 0 ? text.character(at: i - 1) : 0
@@ -123,7 +127,8 @@ public nonisolated enum TeXCompletion {
             let catalog = TeXCatalog.environments.filter { seen.insert($0.name).inserted }.map { env in
                 let body = env.body.split(separator: "\n", omittingEmptySubsequences: false).map { "\t" + $0 }.joined(separator: "\n")
                 return Item(
-                    label: env.name, detail: env.detail, insert: "\(env.name)}\(env.argument)\n\(body)\n\\end{\(env.name)}$0", kind: .environment)
+                    label: env.name, detail: env.detail, insert: "\(env.name)}\(env.argument)\n\(body)\n\\end{\(env.name)}$0",
+                    kind: .environment)
             }
             items = own + catalog
         case .label:
@@ -134,7 +139,9 @@ public nonisolated enum TeXCompletion {
         case .citation:
             items = sources.bibliography.map { entry in
                 let who = [entry.shortAuthors, entry.year].filter { !$0.isEmpty }.joined(separator: ", ")
-                return Item(label: entry.key, detail: [who, entry.title].filter { !$0.isEmpty }.joined(separator: " · "), insert: entry.key, kind: .citation)
+                return Item(
+                    label: entry.key, detail: [who, entry.title].filter { !$0.isEmpty }.joined(separator: " · "), insert: entry.key,
+                    kind: .citation)
             }
         case .file:
             let images = context.closing

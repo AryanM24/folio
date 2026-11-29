@@ -108,7 +108,9 @@ struct LaTeXSnapshotTests {
         let (controller, document, dir) = try await makeController(compile: false)
         defer { try? FileManager.default.removeItem(at: dir) }
         controller.engine = nil
-        try await write(LaTeXEditorScreen(document: document, controller: controller, initialTab: .files).frame(width: 1280, height: 800), "latex-setup")
+        try await write(
+            LaTeXEditorScreen(document: document, controller: controller, initialTab: .files).frame(width: 1280, height: 800), "latex-setup"
+        )
         try await write(EngineSetup(controller: controller), "latex-setup-sheet")
     }
 
@@ -118,17 +120,22 @@ struct LaTeXSnapshotTests {
         var sources = TeXCompletion.Sources()
         sources.structure = controller.structure
         let context = TeXCompletion.context(in: #"\sec"# as NSString, caret: 4)!
-        controller.completion = LaTeXController.Completion(context: context, items: TeXCompletion.items(for: context, sources: sources), selected: 0)
+        controller.completion = LaTeXController.Completion(
+            context: context, items: TeXCompletion.items(for: context, sources: sources), selected: 0)
         try await write(CompletionList(controller: controller).frame(width: 440, height: 160).padding(20), "latex-completion")
         let refs = TeXCompletion.context(in: #"\ref{"# as NSString, caret: 5)!
-        controller.completion = LaTeXController.Completion(context: refs, items: TeXCompletion.items(for: refs, sources: sources), selected: 1)
+        controller.completion = LaTeXController.Completion(
+            context: refs, items: TeXCompletion.items(for: refs, sources: sources), selected: 1)
         try await write(CompletionList(controller: controller).frame(width: 440, height: 160).padding(20), "latex-completion-labels")
     }
 
     @Test @MainActor func sheets() async throws {
         let (controller, _, dir) = try await makeController(compile: false)
         defer { try? FileManager.default.removeItem(at: dir) }
-        let math = (range: NSRange(location: 0, length: 0), latex: #"a_{ij} = \frac{\exp(q_i^\top k_j / \sqrt{d})}{\sum_{l \in B(i)} \exp(q_i^\top k_l / \sqrt{d})}"#)
+        let math = (
+            range: NSRange(location: 0, length: 0),
+            latex: #"a_{ij} = \frac{\exp(q_i^\top k_j / \sqrt{d})}{\sum_{l \in B(i)} \exp(q_i^\top k_l / \sqrt{d})}"#
+        )
         try await write(EquationEditor(controller: controller, initial: math), "latex-equation")
         try await write(TableBuilder(controller: controller), "latex-table")
         try await write(TemplatePicker(controller: controller) {}.frame(width: 900, height: 640), "latex-templates")
@@ -136,10 +143,12 @@ struct LaTeXSnapshotTests {
         options.fontSize = 22
         options.color = dark ? .white : .black
         try await write(
-            MathPreviewBubble(image: MathRender.image(#"\int_0^\infty e^{-x^2}\,dx = \frac{\sqrt{\pi}}{2}"#, options: options), latex: "").heroOverlay(),
+            MathPreviewBubble(image: MathRender.image(#"\int_0^\infty e^{-x^2}\,dx = \frac{\sqrt{\pi}}{2}"#, options: options), latex: "")
+                .heroOverlay(),
             "latex-hover")
         let gallery = [
-            #"\hat{x} + \vec{v} \cdot \bar{y} - \tilde{z} = \dot{a}"#, #"f(x) = \begin{cases} x^2 & x \geq 0 \\ -x & \text{otherwise} \end{cases}"#,
+            #"\hat{x} + \vec{v} \cdot \bar{y} - \tilde{z} = \dot{a}"#,
+            #"f(x) = \begin{cases} x^2 & x \geq 0 \\ -x & \text{otherwise} \end{cases}"#,
             #"\mathbb{R}^n \to \mathcal{L}(V), \quad \lim_{n \to \infty} \left( 1 + \frac{1}{n} \right)^n = e"#,
             #"\begin{pmatrix} \cos\theta & -\sin\theta \\ \sin\theta & \cos\theta \end{pmatrix}"#,
         ]
@@ -189,8 +198,12 @@ struct LaTeXSnapshotTests {
                     for page in pdfView.visiblePages {
                         let box = page.bounds(for: .mediaBox)
                         let rect = pdfView.convert(pdfView.convert(box, from: page), to: host)
-                        let flipped = host.isFlipped ? NSRect(x: rect.minX, y: host.bounds.height - rect.maxY, width: rect.width, height: rect.height) : rect
-                        let clipRect = host.isFlipped ? NSRect(x: clip.minX, y: host.bounds.height - clip.maxY, width: clip.width, height: clip.height) : clip
+                        let flipped =
+                            host.isFlipped
+                            ? NSRect(x: rect.minX, y: host.bounds.height - rect.maxY, width: rect.width, height: rect.height) : rect
+                        let clipRect =
+                            host.isFlipped
+                            ? NSRect(x: clip.minX, y: host.bounds.height - clip.maxY, width: clip.width, height: clip.height) : clip
                         let cg = context.cgContext
                         cg.saveGState()
                         cg.clip(to: clipRect)
@@ -206,6 +219,7 @@ struct LaTeXSnapshotTests {
             NSGraphicsContext.restoreGraphicsState()
         }
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-        try #require(rep.representation(using: .png, properties: [:])).write(to: folder.appending(path: name + (dark ? "-dark" : "") + ".png"))
+        try #require(rep.representation(using: .png, properties: [:])).write(
+            to: folder.appending(path: name + (dark ? "-dark" : "") + ".png"))
     }
 }

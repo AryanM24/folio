@@ -23,7 +23,9 @@ public nonisolated struct TeXProject: Sendable {
     /// The project's .tex files (root first), as `\input`/`\include` reach them.
     public var sources: [URL] = []
 
-    static let shown: Set<String> = ["tex", "bib", "sty", "cls", "bst", "png", "jpg", "jpeg", "pdf", "eps", "svg", "txt", "md", "csv", "dat", "tikz"]
+    static let shown: Set<String> = [
+        "tex", "bib", "sty", "cls", "bst", "png", "jpg", "jpeg", "pdf", "eps", "svg", "txt", "md", "csv", "dat", "tikz",
+    ]
     static let skipped: Set<String> = [".git", "node_modules", "build", "out", ".folio", "_minted"]
 
     /// Loads the project around `file`. `text` is the editor's current text for `file`, which
@@ -82,7 +84,9 @@ public nonisolated struct TeXProject: Sendable {
             for candidate in files where candidate.pathExtension == "tex" && candidate != file {
                 guard let text = try? String(contentsOf: candidate, encoding: .utf8), text.contains("\\documentclass") else { continue }
                 let s = TeXStructure.parse(text)
-                if s.includes.contains(where: { URL(filePath: $0.path).deletingPathExtension().lastPathComponent == name }) { return candidate }
+                if s.includes.contains(where: { URL(filePath: $0.path).deletingPathExtension().lastPathComponent == name }) {
+                    return candidate
+                }
             }
         }
         return file
@@ -90,8 +94,9 @@ public nonisolated struct TeXProject: Sendable {
 
     static func listing(_ folder: URL, relative: String, depth: Int, budget: Int) -> [File] {
         guard depth < 5, budget > 0 else { return [] }
-        let items = (try? FileManager.default.contentsOfDirectory(
-            at: folder, includingPropertiesForKeys: [.isDirectoryKey], options: [.skipsHiddenFiles, .skipsPackageDescendants])) ?? []
+        let items =
+            (try? FileManager.default.contentsOfDirectory(
+                at: folder, includingPropertiesForKeys: [.isDirectoryKey], options: [.skipsHiddenFiles, .skipsPackageDescendants])) ?? []
         var out: [File] = []
         var remaining = budget
         for url in items.sorted(by: { $0.lastPathComponent.localizedStandardCompare($1.lastPathComponent) == .orderedAscending }) {

@@ -94,7 +94,9 @@ public nonisolated struct SyncTeX: Sendable {
                     let h = numbers.count > 5 + o ? scale(numbers[5 + o]) : 0
                     let d = numbers.count > 6 + o ? scale(numbers[6 + o]) : 0
                     records.append(
-                        Record(kind: kind, page: page, tag: Int(numbers[0]), line: Int(numbers[1]), x: x, y: y, width: kind == .point ? 0 : w, height: h, depth: d))
+                        Record(
+                            kind: kind, page: page, tag: Int(numbers[0]), line: Int(numbers[1]), x: x, y: y, width: kind == .point ? 0 : w,
+                            height: h, depth: d))
                 case UInt8(ascii: "I"):
                     // A late Input line inside content (when files are \input mid-document).
                     let text = String(decoding: line, as: UTF8.self)
@@ -115,10 +117,11 @@ public nonisolated struct SyncTeX: Sendable {
         let targetName = file.deletingPathExtension().lastPathComponent
         return inputs.first { _, path in
             URL(filePath: path).standardizedFileURL.resolvingSymlinksInPath().path == target
-        }?.key ?? inputs.first { _, path in
-            let url = URL(filePath: path)
-            return url.deletingPathExtension().lastPathComponent == targetName
         }?.key
+            ?? inputs.first { _, path in
+                let url = URL(filePath: path)
+                return url.deletingPathExtension().lastPathComponent == targetName
+            }?.key
     }
 
     /// Where a source line is typeset: page and box. Lines that produce no output (comments,
@@ -146,8 +149,10 @@ public nonisolated struct SyncTeX: Sendable {
             let file = inputs[best.tag], best.line > 0
         {
             // Inside that box, the nearest glyph-level record is more exact (long paragraphs span lines).
-            let near = onPage.filter { $0.kind == .point && $0.tag == best.tag && best.rect.insetBy(dx: -1, dy: -2).contains(CGPoint(x: $0.x, y: $0.y - 1)) }
-                .min { hypot($0.x - point.x, $0.y - point.y) < hypot($1.x - point.x, $1.y - point.y) }
+            let near = onPage.filter {
+                $0.kind == .point && $0.tag == best.tag && best.rect.insetBy(dx: -1, dy: -2).contains(CGPoint(x: $0.x, y: $0.y - 1))
+            }
+            .min { hypot($0.x - point.x, $0.y - point.y) < hypot($1.x - point.x, $1.y - point.y) }
             return (file, near?.line ?? best.line)
         }
         let nearest = onPage.filter { $0.line > 0 }.min { distance($0, point) < distance($1, point) }

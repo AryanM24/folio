@@ -53,7 +53,9 @@ struct LaTeXEditorScreen: View {
                     }
                 }
             }
-            LaTeXStatusBar(controller: controller) { sidebarTab = .problems; showsSidebar = true }
+            LaTeXStatusBar(controller: controller) {
+                sidebarTab = .problems; showsSidebar = true
+            }
         }
         .background(Hero.surface)
         .animation(NSWorkspace.shared.accessibilityDisplayShouldReduceMotion ? nil : Hero.animation, value: showsSidebar)
@@ -86,7 +88,9 @@ struct LaTeXEditorScreen: View {
 
     @ViewBuilder private var source: some View {
         ZStack {
-            LaTeXTextEditor(document: document, controller: controller, fontSize: fontSize, undoManager: undoManager, isEditable: configuration?.isEditable ?? true)
+            LaTeXTextEditor(
+                document: document, controller: controller, fontSize: fontSize, undoManager: undoManager,
+                isEditable: configuration?.isEditable ?? true)
             if showsTemplates {
                 TemplatePicker(controller: controller) {
                     showsTemplates = false

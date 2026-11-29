@@ -79,7 +79,7 @@ struct TableBuilder: View {
             }
             .frame(height: 200)
             .background(Hero.surfaceSecondary, in: .rect(cornerRadius: Hero.Radius.xl))
-                .accessibilityLabel("Generated LaTeX")
+            .accessibilityLabel("Generated LaTeX")
 
             HStack {
                 if spec.booktabs, !controller.structure.packages.contains("booktabs") {

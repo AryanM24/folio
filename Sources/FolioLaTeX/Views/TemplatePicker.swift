@@ -18,7 +18,10 @@ struct TemplatePicker: View {
                         .font(.system(size: 13))
                         .foregroundStyle(Hero.muted)
                 }
-                LazyVGrid(columns: [GridItem(.adaptive(minimum: 150, maximum: 190), spacing: 16, alignment: .top)], alignment: .leading, spacing: 16) {
+                LazyVGrid(
+                    columns: [GridItem(.adaptive(minimum: 150, maximum: 190), spacing: 16, alignment: .top)], alignment: .leading,
+                    spacing: 16
+                ) {
                     ForEach(TeXTemplate.allCases) { template in
                         Button {
                             controller.applyTemplate(template)
@@ -197,7 +200,8 @@ struct EngineSetup: View {
                     Text(engine.name)
                 }
                 LabeledContent("Location") {
-                    Text(engine.executable.path).font(.system(size: 12, design: .monospaced)).foregroundStyle(Hero.muted).textSelection(.enabled)
+                    Text(engine.executable.path).font(.system(size: 12, design: .monospaced)).foregroundStyle(Hero.muted).textSelection(
+                        .enabled)
                 }
                 if engine.kind == .tectonic {
                     Toggle("Let Tectonic download packages documents need", isOn: $allowDownloads)
@@ -213,8 +217,14 @@ struct EngineSetup: View {
                 .font(.system(size: 13))
                 .fixedSize(horizontal: false, vertical: true)
                 VStack(alignment: .leading, spacing: 8) {
-                    fact("arrow.down.circle", "Downloads Tectonic \(TectonicInstaller.version) (\(TectonicInstaller.approximateSize)) from \(TectonicInstaller.host), checked against a fixed checksum")
-                    fact("shippingbox", "On first compile, Tectonic fetches the LaTeX packages your document uses from \(TectonicInstaller.bundleHost), then works offline")
+                    fact(
+                        "arrow.down.circle",
+                        "Downloads Tectonic \(TectonicInstaller.version) (\(TectonicInstaller.approximateSize)) from \(TectonicInstaller.host), checked against a fixed checksum"
+                    )
+                    fact(
+                        "shippingbox",
+                        "On first compile, Tectonic fetches the LaTeX packages your document uses from \(TectonicInstaller.bundleHost), then works offline"
+                    )
                     fact("lock", "Nothing about your documents is sent. You can remove it any time in Compile Settings")
                 }
                 .padding(14)

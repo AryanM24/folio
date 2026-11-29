@@ -52,7 +52,8 @@ public nonisolated enum TeXText {
         var count = 0
         var state = TeXLexState.initial
         var buffer: [UInt16] = []
-        ns.enumerateSubstrings(in: NSRange(location: start, length: end - start), options: [.byLines, .substringNotRequired]) { _, range, _, _ in
+        ns.enumerateSubstrings(in: NSRange(location: start, length: end - start), options: [.byLines, .substringNotRequired]) {
+            _, range, _, _ in
             buffer = [UInt16](repeating: 0, count: range.length)
             ns.getCharacters(&buffer, range: range)
             buffer.withUnsafeBufferPointer { line in
@@ -70,7 +71,8 @@ public nonisolated enum TeXText {
         for i in range.location..<range.upperBound {
             let c = line[i]
             // Letters, digits, apostrophes and hyphens inside a word.
-            let isWordChar = (c >= 65 && c <= 90) || (c >= 97 && c <= 122) || (c >= 48 && c <= 57) || c > 127 || (inWord && (c == 39 || c == 45))
+            let isWordChar =
+                (c >= 65 && c <= 90) || (c >= 97 && c <= 122) || (c >= 48 && c <= 57) || c > 127 || (inWord && (c == 39 || c == 45))
             if isWordChar, !inWord { count += 1 }
             inWord = isWordChar
         }

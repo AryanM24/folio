@@ -246,7 +246,8 @@ public nonisolated enum MathRender {
             let w = Array(word.utf16)
             guard i + w.count < s.count + 0, i + 1 + w.count <= s.count else { return false }
             return Array(s[(i + 1)..<(i + 1 + w.count)]) == w
-                && (i + 1 + w.count == s.count || !((s[i + 1 + w.count] >= 65 && s[i + 1 + w.count] <= 90) || (s[i + 1 + w.count] >= 97 && s[i + 1 + w.count] <= 122)))
+                && (i + 1 + w.count == s.count
+                    || !((s[i + 1 + w.count] >= 65 && s[i + 1 + w.count] <= 90) || (s[i + 1 + w.count] >= 97 && s[i + 1 + w.count] <= 122)))
         }
 
         mutating func atom() -> Node? {
@@ -378,7 +379,8 @@ public nonisolated enum MathRender {
                 default: (".", ".")
                 }
             let alignment: TableAlignment =
-                name.hasPrefix("align") || name == "aligned" || name == "split" || name == "eqnarray" ? .alternatingRightLeft
+                name.hasPrefix("align") || name == "aligned" || name == "split" || name == "eqnarray"
+                ? .alternatingRightLeft
                 : name == "cases" ? .leftLeft : .centered
             return .table(rows, left: delims.0, right: delims.1, alignment: alignment)
         }
@@ -445,7 +447,8 @@ public nonisolated enum MathRender {
             let ascent = max(tight.isNull ? xHeight : tight.maxY, xHeight * 0.9)
             let descent = max(tight.isNull ? 0 : -tight.minY, 0)
             return Box(width: width, ascent: ascent, descent: descent) { context, origin, color in
-                let colored = NSAttributedString(string: display, attributes: [.font: font(size) as Any, .foregroundColor: NSColor(cgColor: color) ?? .black])
+                let colored = NSAttributedString(
+                    string: display, attributes: [.font: font(size) as Any, .foregroundColor: NSColor(cgColor: color) ?? .black])
                 let line = CTLineCreateWithAttributedString(colored)
                 context.textPosition = origin
                 CTLineDraw(line, context)
@@ -491,7 +494,9 @@ public nonisolated enum MathRender {
             for (index, node) in nodes.enumerated() {
                 var k = kind(of: node)
                 // A binary operator at the start or after an operator is a unary sign.
-                if k == .binary, previous == nil || previous == .binary || previous == .relation || previous == .open || previous == .punctuation {
+                if k == .binary,
+                    previous == nil || previous == .binary || previous == .relation || previous == .open || previous == .punctuation
+                {
                     k = .ordinary
                 }
                 if k == .binary, index == nodes.count - 1 { k = .ordinary }
@@ -512,7 +517,9 @@ public nonisolated enum MathRender {
             switch node {
             case .glyph(let text, let kind):
                 let isLetter = text.unicodeScalars.count == 1 && text.unicodeScalars.first.map { CharacterSet.letters.contains($0) } == true
-                let italic = kind == .ordinary && isLetter && !(text.unicodeScalars.first!.value >= 0x391 && text.unicodeScalars.first!.value <= 0x3A9)
+                let italic =
+                    kind == .ordinary && isLetter
+                    && !(text.unicodeScalars.first!.value >= 0x391 && text.unicodeScalars.first!.value <= 0x3A9)
                 return glyphs(text, style, italic: italic && text.unicodeScalars.first!.value < 0x1D400)
             case .group(let nodes):
                 return list(nodes, style)
@@ -526,7 +533,9 @@ public nonisolated enum MathRender {
                 if case .bigOperator(let op, let limits) = base, limits, style.display {
                     return limitsBox(single(.bigOperator(op, limits: true), style), sup: sup, sub: sub, style)
                 }
-                if case .glyph(let name, .function) = base, style.display, ["lim", "liminf", "limsup", "max", "min", "sup", "inf", "det", "Pr"].contains(name) {
+                if case .glyph(let name, .function) = base, style.display,
+                    ["lim", "liminf", "limsup", "max", "min", "sup", "inf", "det", "Pr"].contains(name)
+                {
                     return limitsBox(single(base, style), sup: sup, sub: sub, style)
                 }
                 let b = single(base, style)
@@ -565,11 +574,14 @@ public nonisolated enum MathRender {
                 let ascent = axis + thickness / 2 + gap + n.descent + n.ascent
                 let descent = -(axis - thickness / 2 - gap - d.ascent) + d.descent
                 return Box(width: width, ascent: ascent, descent: max(descent, 0)) { context, origin, color in
-                    n.draw(context, CGPoint(x: origin.x + (width - n.width) / 2, y: origin.y + axis + thickness / 2 + gap + n.descent), color)
-                    d.draw(context, CGPoint(x: origin.x + (width - d.width) / 2, y: origin.y + axis - thickness / 2 - gap - d.ascent), color)
+                    n.draw(
+                        context, CGPoint(x: origin.x + (width - n.width) / 2, y: origin.y + axis + thickness / 2 + gap + n.descent), color)
+                    d.draw(
+                        context, CGPoint(x: origin.x + (width - d.width) / 2, y: origin.y + axis - thickness / 2 - gap - d.ascent), color)
                     if bar {
                         context.setFillColor(color)
-                        context.fill(CGRect(x: origin.x + pad / 2, y: origin.y + axis - thickness / 2, width: width - pad, height: thickness))
+                        context.fill(
+                            CGRect(x: origin.x + pad / 2, y: origin.y + axis - thickness / 2, width: width - pad, height: thickness))
                     }
                 }
             case .root(let body, let index):
@@ -620,7 +632,9 @@ public nonisolated enum MathRender {
                         context, origin, color in
                         b.draw(context, origin, color)
                         context.setFillColor(color)
-                        context.fill(CGRect(x: origin.x + style.size * 0.03, y: origin.y + lift, width: b.width - style.size * 0.06, height: thickness))
+                        context.fill(
+                            CGRect(
+                                x: origin.x + style.size * 0.03, y: origin.y + lift, width: b.width - style.size * 0.06, height: thickness))
                     }
                 }
                 // Sit the mark's ink just above the base's ink, centered on it.
@@ -648,7 +662,10 @@ public nonisolated enum MathRender {
                 let left = delimiterBox(open, height: height, center: (b.ascent - b.descent) / 2, style)
                 let right = delimiterBox(close, height: height, center: (b.ascent - b.descent) / 2, style)
                 let pad = style.size * 0.05
-                return Box(width: left.width + b.width + right.width + pad * 2, ascent: max(b.ascent, left.ascent), descent: max(b.descent, left.descent)) {
+                return Box(
+                    width: left.width + b.width + right.width + pad * 2, ascent: max(b.ascent, left.ascent),
+                    descent: max(b.descent, left.descent)
+                ) {
                     context, origin, color in
                     left.draw(context, origin, color)
                     b.draw(context, CGPoint(x: origin.x + left.width + pad, y: origin.y), color)
@@ -688,14 +705,18 @@ public nonisolated enum MathRender {
                     }
                 }
                 if open == "." && close == "." { return inner }
-                let body = Box(width: inner.width + style.size * 0.2, ascent: inner.ascent, descent: inner.descent) { context, origin, color in
+                let body = Box(width: inner.width + style.size * 0.2, ascent: inner.ascent, descent: inner.descent) {
+                    context, origin, color in
                     inner.draw(context, CGPoint(x: origin.x + style.size * 0.1, y: origin.y), color)
                 }
                 let height = body.ascent + body.descent
                 let center = (body.ascent - body.descent) / 2
                 let left = delimiterBox(open, height: height, center: center, style)
                 let right = delimiterBox(close, height: height, center: center, style)
-                return Box(width: left.width + body.width + right.width, ascent: max(body.ascent, left.ascent), descent: max(body.descent, left.descent)) {
+                return Box(
+                    width: left.width + body.width + right.width, ascent: max(body.ascent, left.ascent),
+                    descent: max(body.descent, left.descent)
+                ) {
                     context, origin, color in
                     left.draw(context, origin, color)
                     body.draw(context, CGPoint(x: origin.x + left.width, y: origin.y), color)
@@ -715,10 +736,14 @@ public nonisolated enum MathRender {
             return Box(width: width, ascent: ascent, descent: descent) { context, origin, color in
                 opBox.draw(context, CGPoint(x: origin.x + (width - opBox.width) / 2, y: origin.y), color)
                 if let supBox {
-                    supBox.draw(context, CGPoint(x: origin.x + (width - supBox.width) / 2, y: origin.y + opBox.ascent + gap + supBox.descent), color)
+                    supBox.draw(
+                        context, CGPoint(x: origin.x + (width - supBox.width) / 2, y: origin.y + opBox.ascent + gap + supBox.descent), color
+                    )
                 }
                 if let subBox {
-                    subBox.draw(context, CGPoint(x: origin.x + (width - subBox.width) / 2, y: origin.y - opBox.descent - gap - subBox.ascent), color)
+                    subBox.draw(
+                        context, CGPoint(x: origin.x + (width - subBox.width) / 2, y: origin.y - opBox.descent - gap - subBox.ascent), color
+                    )
                 }
             }
         }
@@ -765,13 +790,17 @@ nonisolated enum MathAlphabet {
         let digit = v >= 0x30 && v <= 0x39
         switch style {
         case "mathbb":
-            let exceptions: [UInt32: UInt32] = [0x43: 0x2102, 0x48: 0x210D, 0x4E: 0x2115, 0x50: 0x2119, 0x51: 0x211A, 0x52: 0x211D, 0x5A: 0x2124]
+            let exceptions: [UInt32: UInt32] = [
+                0x43: 0x2102, 0x48: 0x210D, 0x4E: 0x2115, 0x50: 0x2119, 0x51: 0x211A, 0x52: 0x211D, 0x5A: 0x2124,
+            ]
             if let e = exceptions[v] { return Unicode.Scalar(e) ?? s }
             if upper { return Unicode.Scalar(0x1D538 + v - 0x41) ?? s }
             if lower { return Unicode.Scalar(0x1D552 + v - 0x61) ?? s }
             if digit { return Unicode.Scalar(0x1D7D8 + v - 0x30) ?? s }
         case "mathcal", "mathscr":
-            let exceptions: [UInt32: UInt32] = [0x42: 0x212C, 0x45: 0x2130, 0x46: 0x2131, 0x48: 0x210B, 0x49: 0x2110, 0x4C: 0x2112, 0x4D: 0x2133, 0x52: 0x211B]
+            let exceptions: [UInt32: UInt32] = [
+                0x42: 0x212C, 0x45: 0x2130, 0x46: 0x2131, 0x48: 0x210B, 0x49: 0x2110, 0x4C: 0x2112, 0x4D: 0x2133, 0x52: 0x211B,
+            ]
             if let e = exceptions[v] { return Unicode.Scalar(e) ?? s }
             if upper { return Unicode.Scalar(0x1D49C + v - 0x41) ?? s }
             if lower { return Unicode.Scalar(0x1D4B6 + v - 0x61) ?? s }

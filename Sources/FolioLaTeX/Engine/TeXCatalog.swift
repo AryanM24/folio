@@ -21,7 +21,9 @@ public nonisolated enum TeXCatalog {
         public var package: String?
     }
 
-    private static func c(_ name: String, _ snippet: String? = nil, _ detail: String, package: String? = nil, math: Bool = false)
+    private static func c(
+        _ name: String, _ snippet: String? = nil, _ detail: String, package: String? = nil, math: Bool = false
+    )
         -> Command
     {
         Command(name: name, snippet: snippet ?? name, detail: detail, package: package, math: math)
@@ -167,23 +169,31 @@ public nonisolated enum TeXCatalog {
     ]
 
     public static let environments: [Environment] = [
-        Environment(name: "equation", body: "${1:E = mc^2}\n\\label{eq:${2:name}}", argument: "", detail: "Numbered equation", package: nil),
+        Environment(
+            name: "equation", body: "${1:E = mc^2}\n\\label{eq:${2:name}}", argument: "", detail: "Numbered equation", package: nil),
         Environment(name: "equation*", body: "$1", argument: "", detail: "Unnumbered equation", package: "amsmath"),
-        Environment(name: "align", body: "${1:a} &= ${2:b} \\\\\n  &= ${3:c}", argument: "", detail: "Aligned equations", package: "amsmath"),
+        Environment(
+            name: "align", body: "${1:a} &= ${2:b} \\\\\n  &= ${3:c}", argument: "", detail: "Aligned equations", package: "amsmath"),
         Environment(name: "align*", body: "${1:a} &= ${2:b}", argument: "", detail: "Aligned, unnumbered", package: "amsmath"),
         Environment(name: "gather", body: "$1", argument: "", detail: "Centered equations", package: "amsmath"),
-        Environment(name: "cases", body: "${1:x} & \\text{if } ${2:x > 0} \\\\\n${3:0} & \\text{otherwise}", argument: "", detail: "Piecewise", package: "amsmath"),
-        Environment(name: "pmatrix", body: "${1:a} & ${2:b} \\\\\n${3:c} & ${4:d}", argument: "", detail: "Matrix in ( )", package: "amsmath"),
-        Environment(name: "bmatrix", body: "${1:a} & ${2:b} \\\\\n${3:c} & ${4:d}", argument: "", detail: "Matrix in [ ]", package: "amsmath"),
+        Environment(
+            name: "cases", body: "${1:x} & \\text{if } ${2:x > 0} \\\\\n${3:0} & \\text{otherwise}", argument: "", detail: "Piecewise",
+            package: "amsmath"),
+        Environment(
+            name: "pmatrix", body: "${1:a} & ${2:b} \\\\\n${3:c} & ${4:d}", argument: "", detail: "Matrix in ( )", package: "amsmath"),
+        Environment(
+            name: "bmatrix", body: "${1:a} & ${2:b} \\\\\n${3:c} & ${4:d}", argument: "", detail: "Matrix in [ ]", package: "amsmath"),
         Environment(name: "itemize", body: "\\item ${1:First}", argument: "", detail: "Bulleted list", package: nil),
         Environment(name: "enumerate", body: "\\item ${1:First}", argument: "", detail: "Numbered list", package: nil),
         Environment(name: "description", body: "\\item[${1:Term}] ${2:Definition}", argument: "", detail: "Definition list", package: nil),
         Environment(
-            name: "figure", body: "\\centering\n\\includegraphics[width=0.8\\linewidth]{${1:file}}\n\\caption{${2:Caption}}\n\\label{fig:${3:name}}",
+            name: "figure",
+            body: "\\centering\n\\includegraphics[width=0.8\\linewidth]{${1:file}}\n\\caption{${2:Caption}}\n\\label{fig:${3:name}}",
             argument: "[htbp]", detail: "Floating figure", package: "graphicx"),
         Environment(
             name: "table",
-            body: "\\centering\n\\caption{${1:Caption}}\n\\label{tab:${2:name}}\n\\begin{tabular}{lr}\n\\toprule\n${3:Item} & ${4:Value} \\\\\n\\midrule\n & \\\\\n\\bottomrule\n\\end{tabular}",
+            body:
+                "\\centering\n\\caption{${1:Caption}}\n\\label{tab:${2:name}}\n\\begin{tabular}{lr}\n\\toprule\n${3:Item} & ${4:Value} \\\\\n\\midrule\n & \\\\\n\\bottomrule\n\\end{tabular}",
             argument: "[htbp]", detail: "Floating table", package: "booktabs"),
         Environment(name: "tabular", body: "${1:a} & ${2:b} \\\\", argument: "{ll}", detail: "Table grid", package: nil),
         Environment(name: "center", body: "$1", argument: "", detail: "Centered block", package: nil),
@@ -193,17 +203,22 @@ public nonisolated enum TeXCatalog {
         Environment(name: "lstlisting", body: "$1", argument: "[language=${2:Python}]", detail: "Code listing", package: "listings"),
         Environment(name: "minipage", body: "$1", argument: "{0.45\\linewidth}", detail: "Box with its own width", package: nil),
         Environment(name: "frame", body: "\\frametitle{${1:Title}}\n$2", argument: "", detail: "Beamer slide", package: nil),
-        Environment(name: "columns", body: "\\column{0.5\\textwidth}\n$1\n\\column{0.5\\textwidth}\n", argument: "", detail: "Beamer columns", package: nil),
+        Environment(
+            name: "columns", body: "\\column{0.5\\textwidth}\n$1\n\\column{0.5\\textwidth}\n", argument: "", detail: "Beamer columns",
+            package: nil),
         Environment(name: "theorem", body: "$1", argument: "", detail: "Theorem", package: "amsthm"),
         Environment(name: "lemma", body: "$1", argument: "", detail: "Lemma", package: "amsthm"),
         Environment(name: "proof", body: "$1", argument: "", detail: "Proof", package: "amsthm"),
         Environment(name: "definition", body: "$1", argument: "", detail: "Definition", package: "amsthm"),
         Environment(name: "tikzpicture", body: "\\draw (0,0) -- (${1:1},${2:1});", argument: "", detail: "TikZ drawing", package: "tikz"),
-        Environment(name: "thebibliography", body: "\\bibitem{${1:key}} ${2:Reference}", argument: "{9}", detail: "Manual bibliography", package: nil),
+        Environment(
+            name: "thebibliography", body: "\\bibitem{${1:key}} ${2:Reference}", argument: "{9}", detail: "Manual bibliography",
+            package: nil),
     ]
 
     public static let commandsByName: [String: Command] = Dictionary(commands.map { ($0.name, $0) }, uniquingKeysWith: { a, _ in a })
-    public static let environmentsByName: [String: Environment] = Dictionary(environments.map { ($0.name, $0) }, uniquingKeysWith: { a, _ in a })
+    public static let environmentsByName: [String: Environment] = Dictionary(
+        environments.map { ($0.name, $0) }, uniquingKeysWith: { a, _ in a })
 
     /// Packages known to provide a command, for the "add \usepackage" quick fix.
     public static func package(forCommand name: String) -> String? {

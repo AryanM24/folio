@@ -81,11 +81,13 @@ struct FileTree: View {
         if let project = controller.project, !project.tree.isEmpty {
             List {
                 OutlineGroup(project.tree, children: \.children) { file in
-                    FileRow(file: file, isRoot: file.url.standardizedFileURL == project.root.standardizedFileURL,
-                        isCurrent: file.url.standardizedFileURL == controller.fileURL?.standardizedFileURL)
-                        .contentShape(.rect)
-                        .onTapGesture(count: 2) { if !file.isFolder { controller.open(file) } }
-                        .accessibilityAction(named: "Open") { if !file.isFolder { controller.open(file) } }
+                    FileRow(
+                        file: file, isRoot: file.url.standardizedFileURL == project.root.standardizedFileURL,
+                        isCurrent: file.url.standardizedFileURL == controller.fileURL?.standardizedFileURL
+                    )
+                    .contentShape(.rect)
+                    .onTapGesture(count: 2) { if !file.isFolder { controller.open(file) } }
+                    .accessibilityAction(named: "Open") { if !file.isFolder { controller.open(file) } }
                 }
             }
             .listStyle(.sidebar)
@@ -93,7 +95,8 @@ struct FileTree: View {
         } else {
             SidebarEmpty(
                 symbol: "folder", title: controller.fileURL == nil ? "Not saved yet" : "No other files",
-                detail: controller.fileURL == nil ? "Save the document to see its project folder" : "Chapters, figures and .bib files in this folder appear here")
+                detail: controller.fileURL == nil
+                    ? "Save the document to see its project folder" : "Chapters, figures and .bib files in this folder appear here")
         }
     }
 }
@@ -149,7 +152,8 @@ struct ProblemList: View {
             if shown.isEmpty {
                 SidebarEmpty(
                     symbol: "checkmark.circle", title: controller.status.phase == .idle ? "Not compiled yet" : "No problems",
-                    detail: controller.status.phase == .idle ? "Compile with ⌘↩ to check the document" : "The last compile had no errors or warnings")
+                    detail: controller.status.phase == .idle
+                        ? "Compile with ⌘↩ to check the document" : "The last compile had no errors or warnings")
             } else {
                 ScrollView {
                     LazyVStack(alignment: .leading, spacing: 4) {

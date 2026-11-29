@@ -181,7 +181,8 @@ extension LaTeXController {
             }
             guard range.length > 0 else { continue }
             let style = NSUnderlineStyle.single.rawValue | NSUnderlineStyle.patternDot.rawValue
-            layoutManager.addTemporaryAttributes([.underlineStyle: style, .underlineColor: LaTeXTheme.color(d.severity)], forCharacterRange: range)
+            layoutManager.addTemporaryAttributes(
+                [.underlineStyle: style, .underlineColor: LaTeXTheme.color(d.severity)], forCharacterRange: range)
         }
     }
 
@@ -255,7 +256,9 @@ extension LaTeXController {
     func syncFromPDF(page: Int, point: CGPoint) {
         guard let syncTeX, let hit = syncTeX.inverse(page: page, point: point) else { return }
         let url = URL(filePath: hit.file).standardizedFileURL
-        if fileURL == nil || url.resolvingSymlinksInPath() == fileURL?.standardizedFileURL.resolvingSymlinksInPath() || hit.file.hasSuffix("Untitled.tex") {
+        if fileURL == nil || url.resolvingSymlinksInPath() == fileURL?.standardizedFileURL.resolvingSymlinksInPath()
+            || hit.file.hasSuffix("Untitled.tex")
+        {
             selectLine(hit.line - 1)
         } else {
             open(TeXProject.File(path: url.lastPathComponent, url: url, isFolder: false, children: nil), line: hit.line)

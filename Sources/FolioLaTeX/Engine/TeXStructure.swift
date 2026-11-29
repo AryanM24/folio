@@ -205,7 +205,8 @@ public nonisolated struct TeXStructure: Sendable, Equatable {
                     if let arg = group(after) { out.packages += keys(string(arg.a, arg.b)) }
                 case "label":
                     if let arg = group(after) {
-                        out.labels.append(Label(key: string(arg.a, arg.b).trimmingCharacters(in: .whitespaces), line: line, context: lastContext))
+                        out.labels.append(
+                            Label(key: string(arg.a, arg.b).trimmingCharacters(in: .whitespaces), line: line, context: lastContext))
                         jump(arg.next)
                     }
                 case "bibliography", "addbibresource", "addglobalbib":
@@ -241,7 +242,8 @@ public nonisolated struct TeXStructure: Sendable, Equatable {
                             jump(arg.next)
                         }
                     } else if includeCommands.contains(name), let arg = group(after) {
-                        out.includes.append(Include(command: name, path: string(arg.a, arg.b).trimmingCharacters(in: .whitespaces), line: line))
+                        out.includes.append(
+                            Include(command: name, path: string(arg.a, arg.b).trimmingCharacters(in: .whitespaces), line: line))
                         jump(arg.next)
                     }
                 }

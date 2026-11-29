@@ -1,4 +1,5 @@
 import AppKit  // not Foundation: with Testing it needs an overlay the Command Line Tools lack
+import PDFKit
 import Testing
 
 @testable import FolioLaTeX
@@ -405,5 +406,46 @@ struct ProseRangeTests {
         #expect(prose(#"\begin{tabular}{lrr} Words"#) == ["Words"])
         #expect(prose(#"\section{A title} then text"#) == ["A title", "then text"])
         #expect(prose(#"See $x$ and \cite{key}."#) == ["See", "and", "."])
+    }
+}
+
+/// The OS sandbox, not the static parse, is what keeps a document out of the home folder.
+@Suite("Compile sandbox", .timeLimit(.minutes(2)), .enabled(if: !TeXEngine.detect().isEmpty))
+struct CompileSandboxTests {
+    @Test func macroBuiltInputCannotReadTheHomeFolder() async throws {
+        let home = FileManager.default.homeDirectoryForCurrentUser
+        let secretFolder = home.appending(path: "Library/Caches/folio-sandbox-test-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: secretFolder, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: secretFolder) }
+        try "SECRETWORD".write(to: secretFolder.appending(path: "secret.tex"), atomically: true, encoding: .utf8)
+
+        let project = FileManager.default.temporaryDirectory.appending(path: "folio-sandbox-project-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: project, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: project) }
+        let root = project.appending(path: "main.tex")
+        // The path is assembled by a macro, so no static check could see it.
+        let path = secretFolder.appending(path: "secret").path
+        let head = String(path.prefix(path.count / 2)), tail = String(path.dropFirst(path.count / 2))
+        try "\\documentclass{article}\\def\\a{\(head)}\\def\\b{\(tail)}\\begin{document}Visible \\input{\\a\\b}\\end{document}"
+            .write(to: root, atomically: true, encoding: .utf8)
+
+        let engine = try #require(TeXEngine.detect().first)
+        let result = try await TeXCompiler.compile(TeXCompiler.Request(root: root, engine: engine))
+        if result.needsDownloads { return }
+        #expect(!result.log.contains("SECRETWORD"))
+        if let pdf = result.pdf, let text = PDFDocument(url: pdf)?.string {
+            #expect(text.contains("Visible"))
+            #expect(!text.contains("SECRETWORD"))
+        }
+    }
+
+    @Test func profileAllowsOnlyTheProjectInHome() {
+        let home = FileManager.default.homeDirectoryForCurrentUser.path
+        let profile = TeXCompiler.sandboxProfile(
+            project: URL(filePath: home + "/Papers/thesis"), output: URL(filePath: "/tmp/out"),
+            engine: URL(filePath: "/opt/homebrew/bin/tectonic"))
+        #expect(profile.contains("(deny file-read-data (subpath \"\(home)\")"))
+        #expect(profile.contains("(subpath \"\(home)/Papers/thesis\")"))
+        #expect(!profile.contains("(subpath \"\(home)/Documents\")"))
     }
 }

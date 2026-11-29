@@ -82,7 +82,8 @@ public nonisolated enum BibTeX {
                     i += 1
                     parts.append(String(out))
                 } else {
-                    parts.append(read { $0 == "," || $0 == "}" || $0 == ")" || $0 == "#" || CharacterSet.whitespacesAndNewlines.contains($0) })
+                    parts.append(
+                        read { $0 == "," || $0 == "}" || $0 == ")" || $0 == "#" || CharacterSet.whitespacesAndNewlines.contains($0) })
                 }
                 skipSpace()
                 if i < n, chars[i] == "#" {

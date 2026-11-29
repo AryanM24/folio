@@ -27,7 +27,8 @@ extension LaTeXController: @preconcurrency NSLayoutManagerDelegate {
             }
             guard changed else { return 0 }
             modified.withUnsafeMutableBufferPointer { buffer in
-                layoutManager.setGlyphs(glyphs, properties: buffer.baseAddress!, characterIndexes: characterIndexes, font: font, forGlyphRange: glyphRange)
+                layoutManager.setGlyphs(
+                    glyphs, properties: buffer.baseAddress!, characterIndexes: characterIndexes, font: font, forGlyphRange: glyphRange)
             }
             return count
         }
@@ -74,7 +75,9 @@ extension LaTeXController: @preconcurrency NSLayoutManagerDelegate {
             folded.removeAll { NSIntersectionRange($0, range).length > 0 }
             folded.append(range)
             // Keep the caret visible.
-            if NSLocationInRange(textView.selectedRange().location, range) { textView.setSelectedRange(NSRange(location: range.location, length: 0)) }
+            if NSLocationInRange(textView.selectedRange().location, range) {
+                textView.setSelectedRange(NSRange(location: range.location, length: 0))
+            }
         }
         refreshFolds()
     }
@@ -84,7 +87,9 @@ extension LaTeXController: @preconcurrency NSLayoutManagerDelegate {
         folded = []
         if fold {
             for f in structure.folds where structure.sections.contains(where: { $0.line == f.startLine }) {
-                if let range = hiddenRange(startLine: f.startLine, endLine: f.endLine), !folded.contains(where: { NSIntersectionRange($0, range).length > 0 }) {
+                if let range = hiddenRange(startLine: f.startLine, endLine: f.endLine),
+                    !folded.contains(where: { NSIntersectionRange($0, range).length > 0 })
+                {
                     folded.append(range)
                 }
             }
@@ -157,7 +162,9 @@ extension LaTeXController: @preconcurrency NSLayoutManagerDelegate {
             guard let line = d.line, line - 1 < highlighter.lines.count, seenLines.insert(line).inserted else { continue }
             let content = highlighter.lines.contentRange(ofLine: line - 1, length: text.length)
             guard !folded.contains(where: { NSLocationInRange(content.location, $0) }) else { continue }
-            guard let rect = lastFragment(endingAt: content.upperBound), rect.intersects(dirtyRect.insetBy(dx: 0, dy: -40)) else { continue }
+            guard let rect = lastFragment(endingAt: content.upperBound), rect.intersects(dirtyRect.insetBy(dx: 0, dy: -40)) else {
+                continue
+            }
             let available = textView.bounds.width - rect.maxX - 40
             guard available > 120 else { continue }
             let color = LaTeXTheme.color(d.severity)
@@ -172,7 +179,9 @@ extension LaTeXController: @preconcurrency NSLayoutManagerDelegate {
             let path = NSBezierPath(roundedRect: box, xRadius: 6, yRadius: 6)
             color.withAlphaComponent(0.09).setFill()
             path.fill()
-            message.draw(with: NSRect(x: x, y: box.minY + 1, width: width, height: size.height), options: [.usesLineFragmentOrigin, .truncatesLastVisibleLine], attributes: attributes)
+            message.draw(
+                with: NSRect(x: x, y: box.minY + 1, width: width, height: size.height),
+                options: [.usesLineFragmentOrigin, .truncatesLastVisibleLine], attributes: attributes)
         }
     }
 }

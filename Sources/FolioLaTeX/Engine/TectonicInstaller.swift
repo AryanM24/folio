@@ -23,12 +23,16 @@ public nonisolated enum TectonicInstaller {
         #if arch(arm64)
             Asset(
                 url: URL(
-                    string: "https://github.com/tectonic-typesetting/tectonic/releases/download/tectonic%400.17.0/tectonic-0.17.0-aarch64-apple-darwin.tar.gz")!,
+                    string:
+                        "https://github.com/tectonic-typesetting/tectonic/releases/download/tectonic%400.17.0/tectonic-0.17.0-aarch64-apple-darwin.tar.gz"
+                )!,
                 sha256: "a3f1cac7c5678f01661a92212f58480ae3b0634115d880dbc59e2953ded45667")
         #else
             Asset(
                 url: URL(
-                    string: "https://github.com/tectonic-typesetting/tectonic/releases/download/tectonic%400.17.0/tectonic-0.17.0-x86_64-apple-darwin.tar.gz")!,
+                    string:
+                        "https://github.com/tectonic-typesetting/tectonic/releases/download/tectonic%400.17.0/tectonic-0.17.0-x86_64-apple-darwin.tar.gz"
+                )!,
                 sha256: "7c90ef5b6ddb1eb1937e4337add5237b79338e4b9676459fa91187d24d6cdf80")
         #endif
     }

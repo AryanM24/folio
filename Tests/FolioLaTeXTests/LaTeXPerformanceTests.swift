@@ -24,14 +24,17 @@ struct LaTeXPerformanceTests {
         let view = try #require(controller.textView)
         view.setSelectedRange(NSRange(location: (text as NSString).length / 2, length: 0))
         view.scrollRangeToVisible(view.selectedRange())
-        let typing = clock.measure {
-            for _ in 0..<20 {
-                view.insertText("x", replacementRange: NSRange(location: NSNotFound, length: 0))
-                view.layoutManager!.ensureLayout(forBoundingRect: view.visibleRect, in: view.textContainer!)
-                controller.colorizeVisible()
-            }
-        } / 20
-        let parse = clock.measure { _ = TeXStructure.parse(text); _ = TeXText.wordCount(text) }
+        let typing =
+            clock.measure {
+                for _ in 0..<20 {
+                    view.insertText("x", replacementRange: NSRange(location: NSNotFound, length: 0))
+                    view.layoutManager!.ensureLayout(forBoundingRect: view.visibleRect, in: view.textContainer!)
+                    controller.colorizeVisible()
+                }
+            } / 20
+        let parse = clock.measure {
+            _ = TeXStructure.parse(text); _ = TeXText.wordCount(text)
+        }
         // Generous for debug builds on CI; release is several times faster.
         #expect(open < .seconds(2), "open \(open)")
         #expect(typing < .milliseconds(16), "keystroke \(typing)")

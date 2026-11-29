@@ -8,7 +8,9 @@ final class CompletionPanel: NSPanel {
     static let rowHeight: CGFloat = 30
 
     init(controller: LaTeXController) {
-        super.init(contentRect: NSRect(x: 0, y: 0, width: 420, height: 240), styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: true)
+        super.init(
+            contentRect: NSRect(x: 0, y: 0, width: 420, height: 240), styleMask: [.borderless, .nonactivatingPanel], backing: .buffered,
+            defer: true)
         isFloatingPanel = true
         hidesOnDeactivate = true
         backgroundColor = .clear

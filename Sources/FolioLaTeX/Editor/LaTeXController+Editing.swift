@@ -30,10 +30,12 @@ extension LaTeXController {
             let offset = caret - highlighter.lines.start(ofLine: line)
             let tokens = highlighter.tokens(forLine: line, in: textView.text)
             sources.inMath =
-                tokens.contains { $0.kind == .math && $0.start < offset && offset <= $0.end } || highlighter.state(atLine: line, in: textView.text).math != .none
+                tokens.contains { $0.kind == .math && $0.start < offset && offset <= $0.end }
+                || highlighter.state(atLine: line, in: textView.text).math != .none
         }
         // The innermost environment still open at the caret, for \end{.
-        sources.openEnvironment = structure.blocks.filter { $0.begin < caret && $0.end >= caret }.max { $0.begin < $1.begin }?.name
+        sources.openEnvironment =
+            structure.blocks.filter { $0.begin < caret && $0.end >= caret }.max { $0.begin < $1.begin }?.name
             ?? structure.unmatched.last { $0.isBegin && highlighter.lines.start(ofLine: $0.line) < caret }?.name
         return sources
     }
@@ -51,7 +53,9 @@ extension LaTeXController {
             return
         }
         let items = TeXCompletion.items(for: context, sources: completionSources(caret: caret))
-        guard !items.isEmpty, !(items.count == 1 && items[0].label.hasSuffix(context.prefix) && items[0].label.count == context.prefix.count + (context.kind == .command ? 1 : 0) && !explicit)
+        guard !items.isEmpty,
+            !(items.count == 1 && items[0].label.hasSuffix(context.prefix)
+                && items[0].label.count == context.prefix.count + (context.kind == .command ? 1 : 0) && !explicit)
         else {
             _ = dismissCompletion()
             return
@@ -100,7 +104,8 @@ extension LaTeXController {
         guard let textView else { return }
         let expanded = TeXCatalog.expand(snippet)
         textView.replace(
-            range, with: expanded.text, selection: NSRange(location: range.location + expanded.selection.location, length: expanded.selection.length),
+            range, with: expanded.text,
+            selection: NSRange(location: range.location + expanded.selection.location, length: expanded.selection.length),
             action: action)
         placeholders = expanded.stops.dropFirst().map { NSRange(location: $0.location + range.location, length: $0.length) }
     }
@@ -141,7 +146,8 @@ extension LaTeXController {
         guard let textView, let window = textView.window, let completion else { return }
         let panel = completionPanel ?? CompletionPanel(controller: self)
         completionPanel = panel
-        let caretRect = textView.firstRect(forCharacterRange: NSRange(location: completion.context.range.location, length: 0), actualRange: nil)
+        let caretRect = textView.firstRect(
+            forCharacterRange: NSRange(location: completion.context.range.location, length: 0), actualRange: nil)
         let size = panel.preferredSize(rows: completion.items.count)
         var origin = NSPoint(x: caretRect.minX - 8, y: caretRect.minY - size.height - 4)
         if let screen = window.screen?.visibleFrame, origin.y < screen.minY { origin.y = caretRect.maxY + 4 }
@@ -171,16 +177,20 @@ extension LaTeXController {
             while true {
                 let found = nsLine.range(of: keyword, options: [], range: search)
                 guard found.location != NSNotFound else { break }
-                let close = nsLine.range(of: "}", options: [], range: NSRange(location: found.upperBound, length: nsLine.length - found.upperBound))
+                let close = nsLine.range(
+                    of: "}", options: [], range: NSRange(location: found.upperBound, length: nsLine.length - found.upperBound))
                 let end = close.location == NSNotFound ? found.upperBound : close.upperBound
                 if offset >= found.location, offset <= end {
                     let absolute = lineRange.location + found.location
                     if let partner = structure.partner(of: absolute) {
                         let partnerLine = text.lineRange(for: NSRange(location: partner, length: 0))
-                        let partnerClose = text.range(of: "}", options: [], range: NSRange(location: partner, length: partnerLine.upperBound - partner))
+                        let partnerClose = text.range(
+                            of: "}", options: [], range: NSRange(location: partner, length: partnerLine.upperBound - partner))
                         bracketRanges = [
                             NSRange(location: absolute, length: end - found.location),
-                            NSRange(location: partner, length: (partnerClose.location == NSNotFound ? partner + 5 : partnerClose.upperBound) - partner),
+                            NSRange(
+                                location: partner,
+                                length: (partnerClose.location == NSNotFound ? partner + 5 : partnerClose.upperBound) - partner),
                         ]
                     }
                 }
@@ -255,7 +265,9 @@ extension LaTeXController {
             }
             return line.trimmingCharacters(in: .whitespaces).isEmpty ? line : "% " + line
         }.joined(separator: "\n")
-        textView.replace(block, with: updated, selection: NSRange(location: block.location, length: (updated as NSString).length), action: commented ? "Uncomment" : "Comment")
+        textView.replace(
+            block, with: updated, selection: NSRange(location: block.location, length: (updated as NSString).length),
+            action: commented ? "Uncomment" : "Comment")
     }
 
     /// Inserts LaTeX at the caret (equation editor, table builder, palette).
@@ -267,14 +279,17 @@ extension LaTeXController {
 
     func applyTemplate(_ template: TeXTemplate) {
         guard let textView else { return }
-        textView.replace(NSRange(location: 0, length: textView.text.length), with: template.source, selection: NSRange(location: 0, length: 0), action: "Use \(template.title) Template")
+        textView.replace(
+            NSRange(location: 0, length: textView.text.length), with: template.source, selection: NSRange(location: 0, length: 0),
+            action: "Use \(template.title) Template")
         scheduleParse(immediately: true)
     }
 
     /// The math the caret is in, for the equation editor's "Edit" and the keyboard preview.
     var mathAtCaret: (range: NSRange, latex: String)? {
-        guard let textView, let range = highlighter.mathSpan(at: max(0, textView.selectedRange().location - 1), in: textView.text)
-            ?? highlighter.mathSpan(at: textView.selectedRange().location, in: textView.text)
+        guard let textView,
+            let range = highlighter.mathSpan(at: max(0, textView.selectedRange().location - 1), in: textView.text)
+                ?? highlighter.mathSpan(at: textView.selectedRange().location, in: textView.text)
         else { return nil }
         return (range, textView.text.substring(with: range))
     }
@@ -319,7 +334,8 @@ extension LaTeXController {
         rect = rect.offsetBy(dx: textView.textContainerOrigin.x, dy: textView.textContainerOrigin.y)
         // Anchor to the first line of the span so the bubble doesn't cover what you're reading.
         let first = layoutManager.lineFragmentRect(forGlyphAt: glyphs.location, effectiveRange: nil)
-        rect = NSRect(x: rect.minX, y: first.minY + textView.textContainerOrigin.y, width: max(8, min(rect.width, 400)), height: first.height)
+        rect = NSRect(
+            x: rect.minX, y: first.minY + textView.textContainerOrigin.y, width: max(8, min(rect.width, 400)), height: first.height)
         popover.show(relativeTo: rect, of: textView, preferredEdge: .maxY)
         hoverPopover = popover
         hoverRange = span

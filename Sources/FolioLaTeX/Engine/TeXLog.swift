@@ -116,12 +116,17 @@ public nonisolated enum TeXLog {
                 continue
             }
             if line.hasPrefix("Overfull \\") || line.hasPrefix("Underfull \\") {
-                let number = line.range(of: #"lines? (\d+)"#, options: .regularExpression).flatMap { Int(line[$0].filter(\.isNumber).prefix(6)) }
-                let lineNumber = line.range(of: #"(?:at lines? )(\d+)"#, options: .regularExpression).map {
-                    Int(line[$0].drop { !$0.isNumber }.prefix { $0.isNumber }) ?? 0
-                } ?? number
+                let number = line.range(of: #"lines? (\d+)"#, options: .regularExpression).flatMap {
+                    Int(line[$0].filter(\.isNumber).prefix(6))
+                }
+                let lineNumber =
+                    line.range(of: #"(?:at lines? )(\d+)"#, options: .regularExpression).map {
+                        Int(line[$0].drop { !$0.isNumber }.prefix { $0.isNumber }) ?? 0
+                    } ?? number
                 let over = line.hasPrefix("Overfull")
-                let amount = line.range(of: #"\(([\d.]+)pt too (wide|high)\)"#, options: .regularExpression).map { String(line[$0].dropFirst().prefix { $0 != "p" }) }
+                let amount = line.range(of: #"\(([\d.]+)pt too (wide|high)\)"#, options: .regularExpression).map {
+                    String(line[$0].dropFirst().prefix { $0 != "p" })
+                }
                 let message =
                     over
                     ? "This line sticks out past the margin\(amount.map { " by \($0) pt" } ?? ""). Rephrase it, allow a hyphen with \\-, or let a long URL break"
@@ -144,7 +149,9 @@ public nonisolated enum TeXLog {
                 if var match = fileLineError(rest) {
                     if match.message.hasPrefix("! ") { match.message.removeFirst(2) }
                     if match.message.hasSuffix(".") { match.message.removeLast() }
-                    var d = severity == .error ? error(match.message, file: match.file, line: match.line, context: nil, known: known)
+                    var d =
+                        severity == .error
+                        ? error(match.message, file: match.file, line: match.line, context: nil, known: known)
                         : TeXDiagnostic(severity: .warning, file: match.file, line: match.line, message: match.message, raw: match.message)
                     if match.message.hasPrefix("Overfull") || match.message.hasPrefix("Underfull") { d.severity = .badbox }
                     if !out.contains(d) { out.append(d) }
@@ -161,7 +168,8 @@ public nonisolated enum TeXLog {
     static func plainTectonic(_ raw: String) -> String {
         if raw.contains("failed to open") || raw.contains("not found") { return "A file the document needs couldn’t be found: \(raw)" }
         if raw.contains("network") || raw.contains("connect") || raw.contains("resolve") {
-            return "Tectonic couldn’t download a package it needs. Check your internet connection, or allow downloads in the compile settings"
+            return
+                "Tectonic couldn’t download a package it needs. Check your internet connection, or allow downloads in the compile settings"
         }
         return raw.prefix(1).uppercased() + raw.dropFirst()
     }
@@ -191,7 +199,9 @@ public nonisolated enum TeXLog {
         } else if let name = quoted(raw, after: "LaTeX Error: File `"), raw.contains("not found") {
             let package = name.hasSuffix(".sty") ? String(name.dropLast(4)) : nil
             d.message =
-                package.map { "The \($0) package isn’t installed. Install it with your TeX distribution, or use Tectonic, which fetches packages for you" }
+                package.map {
+                    "The \($0) package isn’t installed. Install it with your TeX distribution, or use Tectonic, which fetches packages for you"
+                }
                 ?? "The file “\(name)” couldn’t be found. Check the name and that it’s in the project folder"
         } else if let env = between(raw, "LaTeX Error: Environment ", " undefined") {
             d.message = "There’s no environment called “\(env)”"
@@ -311,7 +321,9 @@ public nonisolated enum TeXLog {
     }
 
     static func fileLineError(_ line: String) -> (file: String, line: Int, message: String)? {
-        guard let range = line.range(of: #"^([^:]+?\.(?:tex|sty|cls|ltx|bib|bbl|aux|dtx)|\.?/?[^ :]+):(\d+): (.+)$"#, options: .regularExpression),
+        guard
+            let range = line.range(
+                of: #"^([^:]+?\.(?:tex|sty|cls|ltx|bib|bbl|aux|dtx)|\.?/?[^ :]+):(\d+): (.+)$"#, options: .regularExpression),
             range.lowerBound == line.startIndex
         else { return nil }
         let parts = line.split(separator: ":", maxSplits: 2, omittingEmptySubsequences: false)
@@ -345,7 +357,10 @@ public nonisolated enum TeXLog {
     static func looksLikeFile(_ name: String, rootFolder: URL?) -> Bool {
         guard !name.isEmpty else { return false }
         let ext = (name as NSString).pathExtension.lowercased()
-        if ["tex", "sty", "cls", "clo", "def", "cfg", "fd", "aux", "bbl", "ltx", "toc", "lof", "lot", "out", "nav", "snm", "dtx", "ldf", "map", "enc", "tfm"].contains(ext) {
+        if [
+            "tex", "sty", "cls", "clo", "def", "cfg", "fd", "aux", "bbl", "ltx", "toc", "lof", "lot", "out", "nav", "snm", "dtx", "ldf",
+            "map", "enc", "tfm",
+        ].contains(ext) {
             return true
         }
         // Tectonic names \input files without their extension: `(chap`.

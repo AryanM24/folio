@@ -22,9 +22,11 @@ the middle, the compiled PDF on the right. Everything runs on the Mac and works 
   `\input`s, compiles from that root. The Files tab lists the project folder; double-click opens a
   file in Folio.
 - **Bibliographies.** latexmk runs BibTeX or biber as needed; Tectonic runs BibTeX itself.
-- **Safety.** No shell escape, no `latexmkrc` (it's Perl), LuaLaTeX with `--safer`, and TeX Live's
-  paranoid file access, so opening and compiling a downloaded project can't run code or touch
-  files outside it.
+- **Safety.** Each compile runs in a macOS sandbox (`sandbox-exec`): in the home folder and on
+  other disks it reads only the project, the build folder and TeX's caches, and writes only the
+  build folder and caches. Also no shell escape, no `latexmkrc` (it's Perl), LuaLaTeX with
+  `--safer`, and TeX Live's paranoid file access, so compiling a downloaded project can't run
+  code or read your other files.
 
 ## SyncTeX
 

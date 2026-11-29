@@ -154,7 +154,8 @@ struct SetupCard: View {
     var body: some View {
         PaneMessage(
             symbol: "function", title: "Set up a TeX engine",
-            detail: "Folio compiles with the TeX already on your Mac. There isn’t one yet. Tectonic is a single 22 MB download that fetches packages as documents need them."
+            detail:
+                "Folio compiles with the TeX already on your Mac. There isn’t one yet. Tectonic is a single 22 MB download that fetches packages as documents need them."
         ) {
             Button("Set Up Tectonic…") { controller.sheet = .setup }.buttonStyle(.hero(.primary))
             Link("Get MacTeX", destination: URL(string: "https://tug.org/mactex/")!)
@@ -169,7 +170,8 @@ struct DownloadCard: View {
     var body: some View {
         PaneMessage(
             symbol: "arrow.down.circle", title: "This document needs packages",
-            detail: "Tectonic downloads the LaTeX packages a document uses from \(TectonicInstaller.bundleHost), once, and keeps them on this Mac. Later compiles work offline."
+            detail:
+                "Tectonic downloads the LaTeX packages a document uses from \(TectonicInstaller.bundleHost), once, and keeps them on this Mac. Later compiles work offline."
         ) {
             Button("Allow Downloads") { controller.allowDownloadsAndCompile() }.buttonStyle(.hero(.primary))
             Button("Not Now") { controller.status.needsDownloads = false }.buttonStyle(.hero(.tertiary))
@@ -195,7 +197,10 @@ struct LaTeXStatusBar: View {
                 Button(action: showProblems) {
                     HStack(spacing: 10) {
                         if errors > 0 { Label("\(errors)", systemImage: "xmark.octagon").foregroundStyle(Color(nsColor: LaTeXTheme.error)) }
-                        if warnings > 0 { Label("\(warnings)", systemImage: "exclamationmark.triangle").foregroundStyle(Color(nsColor: LaTeXTheme.warning)) }
+                        if warnings > 0 {
+                            Label("\(warnings)", systemImage: "exclamationmark.triangle").foregroundStyle(
+                                Color(nsColor: LaTeXTheme.warning))
+                        }
                     }
                 }
                 .buttonStyle(.plain)
