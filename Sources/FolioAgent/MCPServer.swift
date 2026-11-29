@@ -124,6 +124,7 @@ public actor MCPServer {
         let progress = params["_meta"]?["progressToken"].map(progressReporter)
         let key = Self.key(id)
         running[key] = Task {
+            let started = ContinuousClock.now
             let policy = await self.policyForCall()
             let output: ToolOutput
             do {
@@ -135,7 +136,9 @@ public actor MCPServer {
                 output = .failure(Engine.wrap(error))
             }
             // A cancelled request gets no response (MCP cancellation rules).
-            if !Task.isCancelled { self.reply(Self.result(output, tool: tool.name), id: id) }
+            if !Task.isCancelled {
+                self.reply(Self.result(output, tool: tool.name, durationMs: Agent.milliseconds(since: started)), id: id)
+            }
             self.finished(key)
         }
     }
@@ -145,7 +148,8 @@ public actor MCPServer {
     /// Ids of requests still running, for tests.
     var runningCount: Int { running.count }
 
-    static func result(_ output: ToolOutput, tool: String) -> JSONValue {
+    /// `durationMs` is the server-side time for the call, in `_meta` so clients can show it.
+    static func result(_ output: ToolOutput, tool: String, durationMs: Int? = nil) -> JSONValue {
         var content: [JSONValue] = []
         if let png = output.image {
             content.append(["type": "image", "data": .string(png.base64EncodedString()), "mimeType": "image/png"])
@@ -154,7 +158,12 @@ public actor MCPServer {
         // suggests). Extract is the exception: its text is already the fenced file content.
         let text = tool == "folio_extract" && !output.isError ? output.text : output.text + "\n\n" + output.structured.encoded
         content.append(["type": "text", "text": .string(text)])
-        return ["content": .array(content), "structuredContent": output.structured, "isError": .bool(output.isError)]
+        var result: JSONValue = ["content": .array(content), "structuredContent": output.structured, "isError": .bool(output.isError)]
+        if let durationMs, case .object(var o) = result {
+            o["_meta"] = ["folio/duration_ms": .int(Int64(durationMs))]
+            result = .object(o)
+        }
+        return result
     }
 
     /// Progress notifications for one request, never going backwards and at most one per percent.

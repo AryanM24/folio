@@ -4,6 +4,14 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 
 ## [Unreleased]
 
+### Added
+- Five MCP tools so agents don't have to write file-handling code: `folio_sheet` (read spreadsheets as typed JSON with computed formulas, write cells, formulas and rows to a new file), `folio_find` (find files by kind, size and date, and group duplicates), `folio_pdf_form` (list, fill and flatten PDF form fields), `folio_docx_fill` (find and replace or fill placeholders in Word and PowerPoint files without losing formatting) and `folio_diff` (compare any two files Folio can read).
+- `folio call <tool> '<json>'` runs any MCP tool from Terminal.
+- Every MCP call reports its server time in `_meta["folio/duration_ms"]`.
+
+### Changed
+- Agent tool descriptions now say which code each tool replaces, so agents pick Folio over writing a script.
+
 ## [0.2.2] - 2026-11-29
 
 ### Changed

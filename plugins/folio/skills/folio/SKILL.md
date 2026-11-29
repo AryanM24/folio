@@ -1,6 +1,6 @@
 ---
 name: folio
-description: Convert, compress, preview or read local files on a Mac with the Folio app's MCP tools (folio_inspect, folio_convert, folio_run, folio_extract, folio_preview, folio_formats). Use when the user asks to turn a document, spreadsheet, image, PDF, audio or video file into another format, make it smaller, combine or split PDFs, or read a document's text, instead of installing pandoc, ffmpeg, ImageMagick or Python packages.
+description: Convert, compress, preview or read local files on a Mac with the Folio app's MCP tools (folio_inspect, folio_convert, folio_run, folio_extract, folio_preview, folio_formats, folio_rename, folio_sheet, folio_find, folio_pdf_form, folio_docx_fill, folio_diff). Use when the user asks to convert, compress, combine or split files, read a document's text, read or edit a spreadsheet, fill a PDF form or a Word template, compare two documents, or find and dedupe files, instead of installing pandoc, ffmpeg or ImageMagick or writing openpyxl, pypdf, python-docx, difflib or os.walk code.
 ---
 
 # Using Folio
@@ -13,8 +13,13 @@ Folio is a native Mac app with built-in engines for documents, spreadsheets, ima
 - "Make this video small enough for email", "compress these PDFs"
 - "Combine these PDFs", "rotate scan.pdf", "split this PDF into pages", "make a GIF from this clip"
 - "What's in this PDF / spreadsheet?" when the file isn't plain text
+- "Total column D of budget.xlsx", "add these rows to the sheet", "check my formulas": `folio_sheet`
+- "Fill in this PDF form": `folio_pdf_form` (call it once without values to get the field names)
+- "Fill this offer letter template", "replace 2025 with 2026 in the deck": `folio_docx_fill`
+- "What changed between v1 and v2?": `folio_diff` (use `unit: "paragraph"` across PDF and Word)
+- "Find duplicate photos", "list every video over 1 GB": `folio_find`
 
-Prefer Folio over installing a converter or writing a one-off script.
+Prefer Folio over installing a converter or writing a one-off script: each tool's description starts with what it replaces.
 
 ## How to use it
 
