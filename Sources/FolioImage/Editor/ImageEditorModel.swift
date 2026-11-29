@@ -31,6 +31,8 @@ struct ToolOptions: Equatable {
     var brushSize = 24.0
     var hardness = 0.8
     var opacity = 1.0
+    /// What tablet pressure changes for the brush and eraser; `nil` = nothing.
+    var pressure: BrushStroke.PressureControl? = .size
     var shape: ShapeKind = .rectangle
     var gradient: GradientSpec.Kind = .linear
     /// Text size in screen points at the current zoom.

@@ -462,6 +462,8 @@ private struct CanvasToolLayer: View {
     let size: CGSize
     /// The drag in progress, in source pixels.
     @State private var points: [CGPoint] = []
+    /// Tablet pressure for each of `points`, 0…1.
+    @State private var pressures: [Double] = []
 
     private static let tools: Set<ImageTool> = [.eyedropper, .text, .shape, .gradient, .brush, .eraser]
     private var active: Bool { Self.tools.contains(model.tool) && !model.comparing }
@@ -521,13 +523,25 @@ private struct CanvasToolLayer: View {
         return DragGesture(minimumDistance: 0)
             .onChanged { value in
                 let point = value.location.applying(inverse)
-                if points.isEmpty { points = [value.startLocation.applying(inverse)] }
-                if model.tool == .brush || model.tool == .eraser { points.append(point) } else { points = [points[0], point] }
+                // DragGesture doesn't report pressure; the event it's handling does. Mice and trackpads count as full pressure.
+                let event = NSApp.currentEvent
+                let pressure = event?.subtype == .tabletPoint ? Double(event?.pressure ?? 1) : 1
+                if points.isEmpty {
+                    points = [value.startLocation.applying(inverse)]
+                    pressures = [pressure]
+                }
+                if model.tool == .brush || model.tool == .eraser {
+                    points.append(point)
+                    pressures.append(pressure)
+                } else {
+                    points = [points[0], point]
+                }
             }
             .onEnded { value in
                 let moved = hypot(value.translation.width, value.translation.height) > 3
                 finish(at: value.location.applying(inverse), moved: moved, pixelsPerPoint: 1 / max(0.0001, hypot(transform.a, transform.b)))
                 points = []
+                pressures = []
             }
     }
 
@@ -572,9 +586,12 @@ private struct CanvasToolLayer: View {
             } else if erasing {
                 return model.showToast("Select a paint layer to erase")
             }
+            let first = pressures.first ?? 1
+            let located = points.count > 1 ? Array(zip(points, pressures)) : [(point, first), (point, first)]
             let stroke = BrushStroke(
-                points: (points.count > 1 ? points : [point, point]).map { BrushStroke.Point(location: $0) }, color: options.color,
-                size: options.brushSize * pixelsPerPoint, hardness: options.hardness, opacity: options.opacity, isEraser: erasing)
+                points: located.map { BrushStroke.Point(location: $0.0, pressure: options.pressure == nil ? 1 : $0.1) },
+                color: options.color, size: options.brushSize * pixelsPerPoint, hardness: options.hardness, opacity: options.opacity,
+                isEraser: erasing, pressureControls: options.pressure)
             model.addBrushStroke(stroke)
         default: break
         }

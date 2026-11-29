@@ -5,7 +5,8 @@ import Synchronization
 /// Paint layers: the baked raster, then each stroke since the bake stamped as round dabs.
 ///
 /// Like Photoshop, flow is how much each dab adds and opacity caps the whole stroke
-/// (each stroke draws into its own transparency layer); pressure scales the dab size;
+/// (each stroke draws into its own transparency layer); pressure scales the dab size
+/// or, with `pressureControls == .opacity`, each dab's opacity;
 /// eraser strokes remove pixels (destination-out).
 nonisolated enum PaintRenderer {
     /// The paint in layer space at `scale`, or `nil` when there's nothing to draw.
@@ -58,8 +59,11 @@ nonisolated enum PaintRenderer {
         let gradient = space.flatMap {
             CGGradient(colorsSpace: $0, colors: [dabColor, dabColor, clear] as CFArray, locations: [0, hardness, 1])
         }
+        let pressureIsOpacity = stroke.pressureControls == .opacity
         func dab(_ at: CGPoint, pressure: Double) {
-            let r = max(0.5, stroke.size * min(1, max(0.05, pressure)) / 2)
+            // Global alpha inside the transparency layer fades one dab; the stroke's cap still applies.
+            if pressureIsOpacity { ctx.setAlpha(min(1, max(0.05, pressure))) }
+            let r = max(0.5, stroke.size * min(1, max(0.05, pressureIsOpacity ? 1 : pressure)) / 2)
             if hardness >= 0.99 || gradient == nil {
                 ctx.setFillColor(dabColor)
                 ctx.fillEllipse(in: CGRect(x: at.x - r, y: at.y - r, width: r * 2, height: r * 2))
@@ -69,7 +73,7 @@ nonisolated enum PaintRenderer {
         }
         dab(first.location, pressure: first.pressure)
         // Dabs every 15 % of the brush diameter read as a continuous line.
-        func spacing(_ pressure: Double) -> Double { max(0.5, stroke.size * max(0.05, pressure) * 0.15) }
+        func spacing(_ pressure: Double) -> Double { max(0.5, stroke.size * max(0.05, pressureIsOpacity ? 1 : pressure) * 0.15) }
         var carry = spacing(first.pressure)
         for (a, b) in zip(stroke.points, stroke.points.dropFirst()) {
             let length = hypot(b.location.x - a.location.x, b.location.y - a.location.y)

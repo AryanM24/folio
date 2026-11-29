@@ -323,6 +323,12 @@ nonisolated struct BrushStroke: Codable, Equatable, Sendable {
     var flow = 1.0
     /// Erases the layer's pixels (destination-out) instead of painting.
     var isEraser = false
+    /// What the points' pressure changes; `nil` = size, as before 0.4.
+    var pressureControls: PressureControl?
+
+    nonisolated enum PressureControl: String, Codable, Sendable, CaseIterable {
+        case size, opacity
+    }
 }
 
 // MARK: - Geometry helpers
