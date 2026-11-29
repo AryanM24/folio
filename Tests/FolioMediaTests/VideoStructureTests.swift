@@ -101,11 +101,14 @@ struct TimelineVersionTests {
             &p,
             [
                 ["op": "timeline", "action": "duplicate", "name": "Tighter"], ["op": "timeline", "action": "rename", "name": "Tight"],
-                ["op": "timeline", "action": "switch", "timeline": "Timeline 1"], ["op": "timeline", "action": "delete", "timeline": "Tight"],
+                ["op": "timeline", "action": "switch", "timeline": "Timeline 1"],
+                ["op": "timeline", "action": "delete", "timeline": "Tight"],
             ])
         #expect((results[1]["name"] as? String) == "Tight")
         #expect(p.timelines.count == 1)
-        await #expect(throws: FolioError.self) { var q = p; try await run(&q, [["op": "timeline", "action": "switch", "timeline": "nope"]]) }
+        await #expect(throws: FolioError.self) {
+            var q = p; try await run(&q, [["op": "timeline", "action": "switch", "timeline": "nope"]])
+        }
     }
 }
 
@@ -153,11 +156,17 @@ struct LayoutTests {
         var (p, a, b) = twoClips()
         try await run(&p, [["op": "apply_layout", "layout": "sidebar", "sidebar": "left", "clips": [a.description, b.description]]])
         #expect(try #require(p.clip(b)).transform.position.value.x < 0)
-        try await run(&p, [["op": "apply_layout", "layout": "grid", "rows": 2, "columns": 2, "slots": [["slot": "r2c2", "clips": [a.description]]]]])
+        try await run(
+            &p, [["op": "apply_layout", "layout": "grid", "rows": 2, "columns": 2, "slots": [["slot": "r2c2", "clips": [a.description]]]]])
         let t = try #require(p.clip(a)).transform
         #expect(abs(t.position.value.x - 0.25) < 1e-9 && abs(t.position.value.y - 0.25) < 1e-9)
-        await #expect(throws: FolioError.self) { var q = p; try await run(&q, [["op": "apply_layout", "layout": "full", "clips": [a.description, b.description]]]) }
-        await #expect(throws: FolioError.self) { var q = p; try await run(&q, [["op": "apply_layout", "layout": "split", "slots": [["slot": "middle", "clips": [a.description]]]]]) }
+        await #expect(throws: FolioError.self) {
+            var q = p; try await run(&q, [["op": "apply_layout", "layout": "full", "clips": [a.description, b.description]]])
+        }
+        await #expect(throws: FolioError.self) {
+            var q = p;
+            try await run(&q, [["op": "apply_layout", "layout": "split", "slots": [["slot": "middle", "clips": [a.description]]]]])
+        }
     }
 }
 
@@ -176,12 +185,19 @@ struct MarkerTrackTests {
         let range = try #require(p.markers[1].range)
         #expect(range.start == Time(seconds: 5) && range.end == Time(seconds: 7))
         #expect(p.markers[1].color == "#FF0000" && p.markers[1].note == "pops")
-        try await run(&p, [["op": "update_marker", "marker": "Intro", "at": 8, "duration": 1], ["op": "update_marker", "marker": "Fix audio", "duration": 0]])
+        try await run(
+            &p,
+            [
+                ["op": "update_marker", "marker": "Intro", "at": 8, "duration": 1],
+                ["op": "update_marker", "marker": "Fix audio", "duration": 0],
+            ])
         #expect(p.markers.map(\.name) == ["Fix audio", "Intro"])
         #expect(p.markers[0].duration == nil && p.markers[1].duration == Time(seconds: 1))
         try await run(&p, [["op": "remove_marker", "marker": 0]])
         #expect(p.markers.map(\.name) == ["Intro"])
-        await #expect(throws: FolioError.self) { var q = p; try await run(&q, [["op": "remove_marker", "marker": "gone"]]) }
+        await #expect(throws: FolioError.self) {
+            var q = p; try await run(&q, [["op": "remove_marker", "marker": "gone"]])
+        }
     }
 
     @Test("Tracks reorder, rename, mute, hide, lock, sync-lock and remove; the primary stays put")
@@ -191,9 +207,14 @@ struct MarkerTrackTests {
         #expect(p.tracks.map(\.name) == ["V1", "A1", "V2", "Overlay"])
         try await run(&p, [["op": "move_track", "track": "Overlay", "to": 1]])
         #expect(p.tracks.map(\.name) == ["V1", "Overlay", "A1", "V2"])
-        await #expect(throws: FolioError.self) { var q = p; try await run(&q, [["op": "move_track", "track": "V1", "to": 2]]) }
-        await #expect(throws: FolioError.self) { var q = p; try await run(&q, [["op": "move_track", "track": "V2", "to": 0]]) }
-        try await run(&p, [["op": "track", "track": "Overlay", "name": "Logo", "hidden": true, "locked": true, "sync_locked": false, "muted": true]])
+        await #expect(throws: FolioError.self) {
+            var q = p; try await run(&q, [["op": "move_track", "track": "V1", "to": 2]])
+        }
+        await #expect(throws: FolioError.self) {
+            var q = p; try await run(&q, [["op": "move_track", "track": "V2", "to": 0]])
+        }
+        try await run(
+            &p, [["op": "track", "track": "Overlay", "name": "Logo", "hidden": true, "locked": true, "sync_locked": false, "muted": true]])
         let t = try #require(p.track(v3))
         #expect(t.name == "Logo" && t.isHidden && t.isLocked && t.isMuted && !t.isSyncLocked)
         try await run(&p, [["op": "track", "track": "Logo", "locked": false], ["op": "remove_track", "track": "Logo"]])
@@ -208,8 +229,12 @@ struct MarkerTrackTests {
         #expect(p.settings.colorSpace == .rec2020HLG)
         try await run(&p, [["op": "canvas", "aspect": "9:16", "quality": "1080p", "dynamic_range": "sdr"]])
         #expect(p.settings.canvas == CanvasSize(width: 1080, height: 1920) && p.settings.colorSpace == .rec709)
-        await #expect(throws: FolioError.self) { var q = p; try await run(&q, [["op": "canvas", "aspect": "16:9", "width": 1920]]) }
-        await #expect(throws: FolioError.self) { var q = p; try await run(&q, [["op": "canvas", "fps": 24]]) }
+        await #expect(throws: FolioError.self) {
+            var q = p; try await run(&q, [["op": "canvas", "aspect": "16:9", "width": 1920]])
+        }
+        await #expect(throws: FolioError.self) {
+            var q = p; try await run(&q, [["op": "canvas", "fps": 24]])
+        }
         var empty = Project()
         try await run(&empty, [["op": "canvas", "fps": 24, "width": 3840, "height": 2160]])
         #expect(empty.settings.frameRate == .fps24)
@@ -221,7 +246,14 @@ struct ClipPropertyTests {
     @Test("Duration, opacity, blend mode and blur set; normal clears the blend; they survive saving")
     func properties() async throws {
         var (p, a, _) = twoClips()
-        try await run(&p, [["op": "set_clip", "clip": a.description, "duration": 4, "opacity": 0.5, "blend_mode": "soft_light", "blur": 0.02, "name": "Hero"]])
+        try await run(
+            &p,
+            [
+                [
+                    "op": "set_clip", "clip": a.description, "duration": 4, "opacity": 0.5, "blend_mode": "soft_light", "blur": 0.02,
+                    "name": "Hero",
+                ]
+            ])
         var clip = try #require(p.clip(a))
         #expect(clip.duration == Time(seconds: 4) && clip.name == "Hero")
         #expect(clip.transform.opacity.value == 0.5 && clip.transform.blendMode == .softLight && clip.transform.blur?.value == 0.02)
@@ -230,7 +262,9 @@ struct ClipPropertyTests {
         try await run(&p, [["op": "set_clip", "clip": a.description, "blend_mode": "normal", "blur": 0]])
         clip = try #require(p.clip(a))
         #expect(clip.transform.blendMode == nil && clip.transform.blur == nil)
-        await #expect(throws: FolioError.self) { var q = p; try await run(&q, [["op": "set_clip", "clip": a.description, "blend_mode": "glow"]]) }
+        await #expect(throws: FolioError.self) {
+            var q = p; try await run(&q, [["op": "set_clip", "clip": a.description, "blend_mode": "glow"]])
+        }
         // Growing past the media's end is clamped like a trim.
         try await run(&p, [["op": "set_clip", "clip": a.description, "duration": 60]])
         #expect(try #require(p.clip(a)).duration == Time(seconds: 10))
@@ -242,8 +276,14 @@ struct ClipPropertyTests {
         try await run(
             &p,
             [
-                ["op": "set_keyframes", "clip": a.description, "property": "blur", "keyframes": [[0, 0], [2, 0.05, "ease_out_cubic"], [4, 0]]],
-                ["op": "set_keyframes", "clip": a.description, "property": "position", "keyframes": [[0, -0.2, 0, "hold"], [1, 0.2, 0.1]]],
+                [
+                    "op": "set_keyframes", "clip": a.description, "property": "blur",
+                    "keyframes": [[0, 0], [2, 0.05, "ease_out_cubic"], [4, 0]],
+                ],
+                [
+                    "op": "set_keyframes", "clip": a.description, "property": "position",
+                    "keyframes": [[0, -0.2, 0, "hold"], [1, 0.2, 0.1]],
+                ],
                 ["op": "set_keyframes", "clip": a.description, "property": "volume_db", "keyframes": [[0, 0], [1, -6]]],
             ])
         var clip = try #require(p.clip(a))
@@ -257,8 +297,13 @@ struct ClipPropertyTests {
         try await run(&p, [["op": "set_keyframes", "clip": a.description, "property": "blur", "keyframes": []]])
         clip = try #require(p.clip(a))
         #expect(clip.transform.blur == nil)
-        await #expect(throws: FolioError.self) { var q = p; try await run(&q, [["op": "set_keyframes", "clip": a.description, "property": "blur", "keyframes": [[0, 0, "wobble"]]]]) }
-        for curve in Interpolation.allCases { #expect(curve.curve(0) == 0 || curve == .hold); #expect(curve == .hold || abs(curve.curve(1) - 1) < 1e-12) }
+        await #expect(throws: FolioError.self) {
+            var q = p;
+            try await run(&q, [["op": "set_keyframes", "clip": a.description, "property": "blur", "keyframes": [[0, 0, "wobble"]]]])
+        }
+        for curve in Interpolation.allCases {
+            #expect(curve.curve(0) == 0 || curve == .hold); #expect(curve == .hold || abs(curve.curve(1) - 1) < 1e-12)
+        }
     }
 
     @Test("Copying settings takes transform (with blend and blur), effects and audio; sound and picture don't mix")
@@ -280,7 +325,9 @@ struct ClipPropertyTests {
             return q
         }()
         let audioClip = try #require(sound.tracks[1].clips.first)
-        await #expect(throws: FolioError.self) { var q = sound; try await run(&q, [["op": "copy_clip_settings", "from": a.description, "clip": audioClip.id.description]]) }
+        await #expect(throws: FolioError.self) {
+            var q = sound; try await run(&q, [["op": "copy_clip_settings", "from": a.description, "clip": audioClip.id.description]])
+        }
     }
 
     @Test("Swapping media keeps the edit, follows linked clips, and checks kind and length")
@@ -298,8 +345,12 @@ struct ClipPropertyTests {
         let short = MediaSource(name: "short.mov", kind: .video, duration: Time(seconds: 3), frameRate: .fps30, hasAudio: true)
         let audio = MediaSource(name: "music.m4a", kind: .audio, duration: Time(seconds: 30), hasAudio: true)
         p.sources += [short, audio]
-        await #expect(throws: FolioError.self) { var q = p; try await run(&q, [["op": "swap_media", "clip": a.description, "source": short.id.description]]) }
-        await #expect(throws: FolioError.self) { var q = p; try await run(&q, [["op": "swap_media", "clip": a.description, "source": audio.id.description]]) }
+        await #expect(throws: FolioError.self) {
+            var q = p; try await run(&q, [["op": "swap_media", "clip": a.description, "source": short.id.description]])
+        }
+        await #expect(throws: FolioError.self) {
+            var q = p; try await run(&q, [["op": "swap_media", "clip": a.description, "source": audio.id.description]])
+        }
     }
 
     @Test("Link and unlink A/V")
@@ -309,7 +360,9 @@ struct ClipPropertyTests {
         #expect(p.clip(a)?.groupID != nil && p.clip(a)?.groupID == p.clip(b)?.groupID)
         try await run(&p, [["op": "unlink", "clip": a.description]])
         #expect(p.clip(a)?.groupID == nil && p.clip(b)?.groupID == nil)
-        await #expect(throws: FolioError.self) { var q = p; try await run(&q, [["op": "link", "clips": [a.description]]]) }
+        await #expect(throws: FolioError.self) {
+            var q = p; try await run(&q, [["op": "link", "clips": [a.description]]])
+        }
     }
 }
 
@@ -323,7 +376,9 @@ struct BlendRenderTests {
             CGContext(
                 data: &bytes, width: 1, height: 1, bitsPerComponent: 8, bytesPerRow: 4, space: CGColorSpace(name: CGColorSpace.sRGB)!,
                 bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
-        context.draw(image, in: CGRect(x: -Double(image.width) / 2, y: -Double(image.height) / 2, width: Double(image.width), height: Double(image.height)))
+        context.draw(
+            image,
+            in: CGRect(x: -Double(image.width) / 2, y: -Double(image.height) / 2, width: Double(image.width), height: Double(image.height)))
         return Double(bytes[0]) / 255
     }
 
@@ -339,13 +394,17 @@ struct BlendRenderTests {
         ]
         _ = try await VideoAgent.edit(project, ops: try json(ops), dryRun: false, check: allowAll)
         let normal = try await VideoAgent.preview(project, times: [0.3], maxDimension: 128)
-        _ = try await VideoAgent.edit(project, ops: try json([["op": "set_clip", "clip": ["track": "V2", "index": 0], "blend_mode": "multiply"]]), dryRun: false, check: allowAll)
+        _ = try await VideoAgent.edit(
+            project, ops: try json([["op": "set_clip", "clip": ["track": "V2", "index": 0], "blend_mode": "multiply"]]), dryRun: false,
+            check: allowAll)
         let multiplied = try await VideoAgent.preview(project, times: [0.3], maxDimension: 128)
         let (n, m) = (try pixel(normal.png), try pixel(multiplied.png))
         #expect(abs(n - 160.0 / 255) < 0.12)
         #expect(m < n - 0.1)
         // Blur needs no neighbour: a blurred clip still draws.
-        _ = try await VideoAgent.edit(project, ops: try json([["op": "set_clip", "clip": ["track": "V2", "index": 0], "blend_mode": "normal", "blur": 0.05]]), dryRun: false, check: allowAll)
+        _ = try await VideoAgent.edit(
+            project, ops: try json([["op": "set_clip", "clip": ["track": "V2", "index": 0], "blend_mode": "normal", "blur": 0.05]]),
+            dryRun: false, check: allowAll)
         let blurred = try await VideoAgent.preview(project, times: [0.3], maxDimension: 128)
         #expect(abs(try pixel(blurred.png) - n) < 0.08)
     }
@@ -382,7 +441,10 @@ private func writeWav(_ samples: [Float], rate: Double = 22_050, to url: URL) th
     buffer.frameLength = AVAudioFrameCount(samples.count)
     let file = try AVAudioFile(
         forWriting: url,
-        settings: [AVFormatIDKey: kAudioFormatLinearPCM, AVSampleRateKey: rate, AVNumberOfChannelsKey: 1, AVLinearPCMBitDepthKey: 32, AVLinearPCMIsFloatKey: true])
+        settings: [
+            AVFormatIDKey: kAudioFormatLinearPCM, AVSampleRateKey: rate, AVNumberOfChannelsKey: 1, AVLinearPCMBitDepthKey: 32,
+            AVLinearPCMIsFloatKey: true,
+        ])
     try file.write(from: buffer)
 }
 
@@ -450,14 +512,17 @@ struct MulticamTests {
         #expect(p.tracks.map(\.name).contains("Show program") && p.tracks.map(\.name).contains("micB"))
         #expect(p.multicamProgram(group.id).map(\.angle) == ["wide"])
         // "close" recorded from 2.0 s: asking for 1.0-3.0 s is applied from 2.0 and the first second skipped.
-        let switched = try await run2(&p, [["op": "change_cam", "entries": [["range": [1, 3], "angle": "close"], ["range": [3, 3.5], "angle": "wide"]]]])
+        let switched = try await run2(
+            &p, [["op": "change_cam", "entries": [["range": [1, 3], "angle": "close"], ["range": [3, 3.5], "angle": "wide"]]]])
         #expect(switched["switched"] as? Int == 2)
         #expect((switched["skipped"] as? [[String: Any]])?.count == 1)
         #expect(p.multicamProgram(group.id).map(\.angle) == ["wide", "close", "wide"])
         let close = try #require(p.tracks.first { $0.name == "Show program" }?.clips.first { $0.multicam?.angle == "close" })
         #expect(close.start == Time(seconds: 2) && close.sourceStart == .zero && close.end == Time(seconds: 3))
         // Mics are not cameras.
-        await #expect(throws: FolioError.self) { var q = p; _ = try await run2(&q, [["op": "change_cam", "entries": [["range": [1, 2], "angle": "micA"]]]]) }
+        await #expect(throws: FolioError.self) {
+            var q = p; _ = try await run2(&q, [["op": "change_cam", "entries": [["range": [1, 2], "angle": "micA"]]]])
+        }
 
         let info = try await run2(&p, [["op": "get_multicam"]])
         #expect((info["program"] as? [[Any]])?.count == 3)
@@ -473,12 +538,21 @@ struct MulticamTests {
         try writeWav(burstSound(seconds: 8, seed: 3), to: folder.appending(path: "a.wav"))
         try writeWav(burstSound(seconds: 8, seed: 9_001), to: folder.appending(path: "b.wav"))
         let project = folder.appending(path: "x.folio-video")
-        _ = try await VideoAgent.create(project, sources: [folder.appending(path: "a.wav"), folder.appending(path: "b.wav")], request: try json(["place_first": false]))
+        _ = try await VideoAgent.create(
+            project, sources: [folder.appending(path: "a.wav"), folder.appending(path: "b.wav")], request: try json(["place_first": false]))
         let cam = try await TestMedia.video(in: folder, seconds: 2, width: 64, height: 36, name: "c.mov")
         await #expect(throws: FolioError.self) {
             _ = try await VideoAgent.edit(
                 project,
-                ops: try json([["op": "create_multicam", "members": [["source": cam.path, "kind": "angle", "offset_s": 0], ["source": "a.wav", "kind": "mic"], ["source": "b.wav", "kind": "mic"]]]]),
+                ops: try json([
+                    [
+                        "op": "create_multicam",
+                        "members": [
+                            ["source": cam.path, "kind": "angle", "offset_s": 0], ["source": "a.wav", "kind": "mic"],
+                            ["source": "b.wav", "kind": "mic"],
+                        ],
+                    ]
+                ]),
                 dryRun: false, check: allowAll)
         }
     }
@@ -501,11 +575,15 @@ struct SceneSplitTests {
             mediaType: .video,
             outputSettings: [
                 AVVideoCodecKey: AVVideoCodecType.h264, AVVideoEncoderSpecificationKey: TestMedia.softwareEncoder, AVVideoWidthKey: 64,
-                AVVideoHeightKey: 64, AVVideoCompressionPropertiesKey: [AVVideoMaxKeyFrameIntervalKey: 1, AVVideoAverageBitRateKey: 4_000_000],
+                AVVideoHeightKey: 64,
+                AVVideoCompressionPropertiesKey: [AVVideoMaxKeyFrameIntervalKey: 1, AVVideoAverageBitRateKey: 4_000_000],
             ])
         let adaptor = AVAssetWriterInputPixelBufferAdaptor(
             assetWriterInput: input,
-            sourcePixelBufferAttributes: [kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_32BGRA, kCVPixelBufferWidthKey as String: 64, kCVPixelBufferHeightKey as String: 64])
+            sourcePixelBufferAttributes: [
+                kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_32BGRA, kCVPixelBufferWidthKey as String: 64,
+                kCVPixelBufferHeightKey as String: 64,
+            ])
         writer.add(input)
         #expect(writer.startWriting())
         writer.startSession(atSourceTime: .zero)
@@ -564,12 +642,15 @@ struct HistoryTests {
         let project = folder.appending(path: "h.folio-video")
         _ = try await VideoAgent.create(project, sources: [video], request: Data())
         let a1 = try #require(try await edit(project, [["op": "split", "at": 1]])["action_id"] as? String)
-        let a2 = try #require(try await edit(project, [["op": "split", "at": 2], ["op": "marker", "at": 1, "name": "x"]])["action_id"] as? String)
-        let a3 = try #require(try await edit(project, [["op": "effect", "clip": ["track": "V1", "index": 0], "type": "grain"]])["action_id"] as? String)
+        let a2 = try #require(
+            try await edit(project, [["op": "split", "at": 2], ["op": "marker", "at": 1, "name": "x"]])["action_id"] as? String)
+        let a3 = try #require(
+            try await edit(project, [["op": "effect", "clip": ["track": "V1", "index": 0], "type": "grain"]])["action_id"] as? String)
         #expect([a1, a2, a3] == ["a1", "a2", "a3"])
         #expect(ProjectHistory(project: project).folder.lastPathComponent == "h.folio-video-history")
         // A dry run and a no-op leave no record.
-        let dry = try object(try await VideoAgent.edit(project, ops: try json([["op": "split", "at": 0.5]]), dryRun: true, check: allowAll))
+        let dry = try object(
+            try await VideoAgent.edit(project, ops: try json([["op": "split", "at": 0.5]]), dryRun: true, check: allowAll))
         #expect(dry["action_id"] == nil)
 
         let listed = try await history(project, [:])
@@ -618,7 +699,8 @@ struct HistoryTests {
         #expect(index.actions.count == ProjectHistory.limit)
         #expect(index.actions.first?.summary == "op 5")
         #expect(throws: FolioError.self) { try history.action("a1") }
-        let files = try FileManager.default.contentsOfDirectory(atPath: history.folder.appending(path: "actions").path(percentEncoded: false))
+        let files = try FileManager.default.contentsOfDirectory(
+            atPath: history.folder.appending(path: "actions").path(percentEncoded: false))
         #expect(files.count == ProjectHistory.limit)
     }
 }

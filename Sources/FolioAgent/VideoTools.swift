@@ -216,7 +216,9 @@ public nonisolated enum VideoTools {
             }
             if let range = args.values["range_s"]?.array {
                 let r = range.compactMap(\.double)
-                guard r.count == 2, r[0] >= 0, r[1] > r[0] else { throw ArgumentError("“range_s” is [start_s, end_s] with end after start.") }
+                guard r.count == 2, r[0] >= 0, r[1] > r[0] else {
+                    throw ArgumentError("“range_s” is [start_s, end_s] with end after start.")
+                }
                 guard times.isEmpty else { throw ArgumentError("Give times_s or range_s, not both.") }
                 times = VideoAgent.evenTimes(from: r[0], to: r[1], count: try args.int("count", in: 1...12) ?? 6)
             }

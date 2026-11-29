@@ -51,8 +51,14 @@ nonisolated extension LayoutPreset {
         case .full: return [LayoutSlot(name: "full", x: 0, y: 0, width: 1, height: 1)]
         case .split:
             return o.stacked
-                ? [LayoutSlot(name: "top", x: 0, y: 0, width: 1, height: 0.5), LayoutSlot(name: "bottom", x: 0, y: 0.5, width: 1, height: 0.5)]
-                : [LayoutSlot(name: "left", x: 0, y: 0, width: 0.5, height: 1), LayoutSlot(name: "right", x: 0.5, y: 0, width: 0.5, height: 1)]
+                ? [
+                    LayoutSlot(name: "top", x: 0, y: 0, width: 1, height: 0.5),
+                    LayoutSlot(name: "bottom", x: 0, y: 0.5, width: 1, height: 0.5),
+                ]
+                : [
+                    LayoutSlot(name: "left", x: 0, y: 0, width: 0.5, height: 1),
+                    LayoutSlot(name: "right", x: 0.5, y: 0, width: 0.5, height: 1),
+                ]
         case .pip:
             let w = min(max(o.insetSize, 0.1), 0.6), h = w
             let mx = o.margin * Double(min(canvas.width, canvas.height)) / Double(canvas.width)
@@ -92,13 +98,17 @@ nonisolated extension Project {
             guard let (t, i) = location(of: id) else { throw EditError.clipNotFound }
             guard !tracks[t].isLocked else { throw EditError.trackLocked(tracks[t].name) }
             var clip = tracks[t].clips[i]
-            guard tracks[t].kind.isVisual else { throw EditError.invalid("Layouts frame picture clips; \(tracks[t].name) is a sound track.") }
+            guard tracks[t].kind.isVisual else {
+                throw EditError.invalid("Layouts frame picture clips; \(tracks[t].name) is a sound track.")
+            }
             var crop = Insets.zero
             var aspect = slotAspect
             var canvasSized = false
             switch clip.content {
             case .media(let s), .image(let s), .freeze(let s, _):
-                guard let src = source(s), let w = src.width, let h = src.height, w > 0, h > 0 else { throw EditError.invalid("That clip has no picture.") }
+                guard let src = source(s), let w = src.width, let h = src.height, w > 0, h > 0 else {
+                    throw EditError.invalid("That clip has no picture.")
+                }
                 let a = Double(w) / Double(h)
                 if fill {
                     let ax = min(max(anchor.x, 0), 1), ay = min(max(anchor.y, 0), 1)
@@ -140,7 +150,8 @@ nonisolated extension Project {
         let slots = preset.slots(options, canvas: settings.canvas)
         for a in assignments {
             guard let slot = slots.first(where: { $0.name.caseInsensitiveCompare(a.slot) == .orderedSame }) else {
-                throw EditError.invalid("The \(preset.rawValue) layout has the slots \(slots.map(\.name).joined(separator: ", ")), not “\(a.slot)”.")
+                throw EditError.invalid(
+                    "The \(preset.rawValue) layout has the slots \(slots.map(\.name).joined(separator: ", ")), not “\(a.slot)”.")
             }
             try frame(a.clips, in: slot, fill: options.fill, anchor: anchors[slot.name] ?? (0.5, 0.5))
         }

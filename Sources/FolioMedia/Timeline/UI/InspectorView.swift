@@ -159,6 +159,9 @@ private struct ProjectInspector: View {
             HStack {
                 Button("Marker", systemImage: "flag") { editor.addMarker() }
                 Button("Chapter", systemImage: "bookmark") { editor.addMarker(kind: .chapter) }
+                Button("Range", systemImage: "rectangle.and.pencil.and.ellipsis") { editor.addRangeMarker() }
+                    .disabled(editor.rangeSelection == nil)
+                    .help("Shift-drag the ruler to pick a range first")
             }
             .buttonStyle(.hero(.tertiary, size: .sm))
         }
@@ -176,6 +179,17 @@ private struct MarkerRow: View {
                 .foregroundStyle(marker.kind == .chapter ? Hero.accent : Hero.muted)
             Button(Timecode.ruler(marker.time.seconds, step: 1)) { editor.seek(to: marker.time) }
                 .buttonStyle(.plain).monospacedDigit().foregroundStyle(Hero.accentSoftForeground)
+            if let duration = marker.duration {
+                Text("+\(String(format: "%.1f", duration.seconds)) s").monospacedDigit().foregroundStyle(Hero.muted)
+            }
+            Button {
+                editor.setMarkerDuration(marker.id, marker.duration == nil ? (editor.rangeSelection?.duration ?? Time(seconds: 1)) : nil)
+            } label: {
+                Image(systemName: marker.duration == nil ? "arrow.left.and.right" : "arrow.left.and.right.square.fill")
+            }
+            .buttonStyle(.plain).foregroundStyle(Hero.muted)
+            .help(marker.duration == nil ? "Make this a range marker" : "Make this a point marker")
+            .accessibilityLabel("Toggle range for marker \(marker.name)")
             TextField("Name", text: $name).textFieldStyle(.plain)
                 .onSubmit { editor.renameMarker(marker.id, to: name) }
             Button {
@@ -253,6 +267,26 @@ private struct VideoInspector: View {
                     format: { "\(Int(($0 * 100).rounded())) %" },
                     keyframe: (editor.hasKeyframe(\.transform.opacity), { editor.toggleKeyframe(\.transform.opacity) }),
                     onEditingChanged: editor.editing("Change Opacity"))
+                InspectorSlider(
+                    label: "Blur", value: editor.keyframed("Change Blur", \.transform.blurValue, default: 0), range: 0...0.1,
+                    format: { "\(Int(($0 * 1000).rounded()) / 10) %" },
+                    keyframe: (editor.hasKeyframe(\.transform.blurValue), { editor.toggleKeyframe(\.transform.blurValue) }),
+                    onEditingChanged: editor.editing("Change Blur"))
+                Picker(
+                    "Blend",
+                    selection: editor.binding(
+                        "Change Blend Mode", default: BlendMode?.none, get: { $0.transform.blendMode }, set: { $0.transform.blendMode = $1 }
+                    )
+                ) {
+                    Text("Normal").tag(BlendMode?.none)
+                    ForEach(BlendMode.allCases, id: \.self) { Text($0.title).tag(Optional($0)) }
+                }
+                Menu("Easing at playhead") {
+                    ForEach(Interpolation.allCases, id: \.self) { curve in
+                        Button(curve.title) { editor.setEasing(curve) }
+                    }
+                }
+                .disabled(!editor.hasAnyKeyframe)
                 HStack {
                     Toggle(
                         "Flip horizontal",
@@ -275,6 +309,7 @@ private struct VideoInspector: View {
                 crop("Left", \.left)
                 crop("Right", \.right)
             }
+            ClipSection(editor: editor, clip: clip)
             TransitionSection(editor: editor, clip: clip)
         } else if editor.inspectedClip != nil {
             note("Sound clips have no picture. See the Audio tab.")
@@ -312,6 +347,62 @@ private struct VideoInspector: View {
         return InspectorSlider(
             label: label, value: value, range: 0...0.45, format: { "\(Int(($0 * 100).rounded())) %" },
             onEditingChanged: editor.editing("Crop"))
+    }
+}
+
+/// Length, link and media of the clip, and the multicam angles when it belongs to a group.
+private struct ClipSection: View {
+    let editor: TimelineEditor
+    let clip: Clip
+    @State private var seconds = 0.0
+
+    var body: some View {
+        InspectorSection("Clip") {
+            HStack {
+                Text("Duration").font(.system(size: 12)).foregroundStyle(Hero.muted)
+                TextField("Seconds", value: $seconds, format: .number.precision(.fractionLength(0...3))).textFieldStyle(.hero).frame(
+                    width: 80
+                )
+                .onSubmit { editor.perform("Change Duration") { try $0.setDuration(clip.id, to: Time(seconds: max(0.01, seconds))) } }
+                Text("s").foregroundStyle(Hero.muted)
+            }
+            HStack {
+                Button(clip.groupID == nil ? "Link" : "Unlink") { clip.groupID == nil ? editor.linkSelection() : editor.unlinkSelection() }
+                    .disabled(clip.groupID == nil && editor.selection.count < 2)
+                Button("Replace Media…") { editor.replaceMedia() }.disabled(clip.sourceID == nil)
+            }
+            .buttonStyle(.hero(.tertiary, size: .sm))
+            if let group = editor.project.multicam(of: clip.id) {
+                Text("\(group.name): angle \(clip.multicam?.angle ?? "")").font(.system(size: 12)).foregroundStyle(Hero.muted)
+                ForEach(group.members.filter(\.hasPicture), id: \.label) { member in
+                    Button(member.label) { editor.switchAngle(member.label) }
+                        .buttonStyle(.hero(clip.multicam?.angle == member.label ? .primary : .tertiary, size: .sm))
+                }
+                Text(
+                    editor.rangeSelection == nil
+                        ? "Switches this clip's stretch. Shift-drag the ruler to pick another." : "Switches the range picked on the ruler."
+                )
+                .font(.system(size: 12)).foregroundStyle(Hero.muted).fixedSize(horizontal: false, vertical: true)
+                Button("Dissolve Group") { editor.dissolveMulticam() }.buttonStyle(.hero(.ghost, size: .sm))
+            }
+        }
+        .onAppear { seconds = clip.duration.seconds }
+        .onChange(of: clip.duration) { seconds = clip.duration.seconds }
+    }
+}
+
+extension Interpolation {
+    var title: String {
+        switch self {
+        case .linear: "Linear"
+        case .easeIn: "Ease In"
+        case .easeOut: "Ease Out"
+        case .easeInOut: "Ease In and Out"
+        case .easeInCubic: "Ease In (strong)"
+        case .easeOutCubic: "Ease Out (strong)"
+        case .easeInOutCubic: "Ease In and Out (strong)"
+        case .hold: "Hold"
+        }
     }
 }
 

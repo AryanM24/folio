@@ -1,5 +1,5 @@
-import Accelerate
 import AVFoundation
+import Accelerate
 import Foundation
 
 /// Lines up recordings of the same event: by the timecode the cameras stamped, or by

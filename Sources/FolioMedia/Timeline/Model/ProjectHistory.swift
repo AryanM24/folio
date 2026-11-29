@@ -61,7 +61,9 @@ nonisolated struct ProjectHistory: Sendable {
     /// The history folder must be a real folder, not a link to somewhere else.
     func checkFolder() throws {
         let values = try? folder.resourceValues(forKeys: [.isSymbolicLinkKey])
-        if values?.isSymbolicLink == true { throw FolioError("The history folder \(folder.lastPathComponent) is a link; Folio won't use it.") }
+        if values?.isSymbolicLink == true {
+            throw FolioError("The history folder \(folder.lastPathComponent) is a link; Folio won't use it.")
+        }
     }
 
     /// `relative` inside the history folder, after resolving links; throws if it points elsewhere.
@@ -69,7 +71,9 @@ nonisolated struct ProjectHistory: Sendable {
         var root = Self.resolved(folder).path(percentEncoded: false)
         while root.count > 1, root.hasSuffix("/") { root.removeLast() }
         let url = Self.resolved(folder.appending(path: relative))
-        guard url.path(percentEncoded: false).hasPrefix(root + "/") else { throw FolioError("History file \(relative) is outside the history folder.") }
+        guard url.path(percentEncoded: false).hasPrefix(root + "/") else {
+            throw FolioError("History file \(relative) is outside the history folder.")
+        }
         return url
     }
 
@@ -98,7 +102,8 @@ nonisolated struct ProjectHistory: Sendable {
 
     private func write(_ data: Data, as file: String) throws {
         try checkFolder()
-        try FileManager.default.createDirectory(at: folder.appending(path: file).deletingLastPathComponent(), withIntermediateDirectories: true)
+        try FileManager.default.createDirectory(
+            at: folder.appending(path: file).deletingLastPathComponent(), withIntermediateDirectories: true)
         try data.write(to: try contained(file), options: .atomic)
     }
 
@@ -128,7 +133,9 @@ nonisolated struct ProjectHistory: Sendable {
 
     func action(_ id: String) throws -> Action {
         guard let action = load().actions.first(where: { $0.id == id }) else {
-            throw FolioError("No action “\(id)” in this project's history (it may be older than the last \(Self.limit)). List them with folio_video_history.")
+            throw FolioError(
+                "No action “\(id)” in this project's history (it may be older than the last \(Self.limit)). List them with folio_video_history."
+            )
         }
         return action
     }
@@ -167,7 +174,8 @@ nonisolated struct ProjectHistory: Sendable {
     func snapshot(_ name: String) throws -> Snapshot {
         guard let s = load().snapshots.first(where: { $0.name.caseInsensitiveCompare(name) == .orderedSame }) else {
             let known = load().snapshots.map(\.name)
-            throw FolioError("No snapshot “\(name)”. \(known.isEmpty ? "There are none yet." : "Snapshots: \(known.joined(separator: ", ")).")")
+            throw FolioError(
+                "No snapshot “\(name)”. \(known.isEmpty ? "There are none yet." : "Snapshots: \(known.joined(separator: ", ")).")")
         }
         return s
     }

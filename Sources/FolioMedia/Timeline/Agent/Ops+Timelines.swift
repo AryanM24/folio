@@ -31,7 +31,8 @@ nonisolated extension VideoOps {
             return [
                 "active": p.activeTimelineID.description, "name": p.activeTimelineName,
                 "timelines": p.timelines.map {
-                    ["id": $0.id.description, "name": $0.name, "active": $0.isActive, "duration_s": $0.duration.json, "clips": $0.clips] as [String: Any]
+                    ["id": $0.id.description, "name": $0.name, "active": $0.isActive, "duration_s": $0.duration.json, "clips": $0.clips]
+                        as [String: Any]
                 },
             ]
         },

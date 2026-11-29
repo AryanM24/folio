@@ -76,7 +76,9 @@ nonisolated extension Project {
     @discardableResult
     mutating func createMulticam(name: String, members: [MulticamInput], master: String, at start: Time) throws -> MulticamID {
         guard members.count >= 2 else { throw EditError.invalid("A multicam group needs at least two recordings.") }
-        guard Set(members.map { $0.label.lowercased() }).count == members.count else { throw EditError.invalid("Each angle needs its own label.") }
+        guard Set(members.map { $0.label.lowercased() }).count == members.count else {
+            throw EditError.invalid("Each angle needs its own label.")
+        }
         guard members.contains(where: { $0.kind != .mic }) else { throw EditError.invalid("A multicam group needs at least one camera.") }
         guard members.contains(where: { $0.label.caseInsensitiveCompare(master) == .orderedSame }) else {
             throw EditError.invalid("The master “\(master)” isn't one of the members.")
@@ -158,7 +160,9 @@ nonisolated extension Project {
         if hit.end < want.end { result.skipped.append(TimeRange(start: hit.end, end: want.end)) }
         // Keep the look of what is being replaced: its framing and effects belong to the shot, not the camera.
         let template = tracks[t].clips.first { $0.range.contains(hit.start) } ?? tracks[t].clips.first { $0.multicam?.group == id }
-        var clip = Clip(content: .media(source: member.source), start: hit.start, duration: hit.duration, sourceStart: hit.start - g.origin - member.offset)
+        var clip = Clip(
+            content: .media(source: member.source), start: hit.start, duration: hit.duration,
+            sourceStart: hit.start - g.origin - member.offset)
         if let template {
             clip.transform = template.transform
             clip.effects = template.effects

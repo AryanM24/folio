@@ -39,6 +39,10 @@ public struct TimelineEditorView: View {
         .sheet(isPresented: Binding(get: { editor.showsExport }, set: { editor.showsExport = $0 })) {
             ExportSheet(editor: editor)
         }
+        .sheet(isPresented: Binding(get: { editor.showsHistory }, set: { editor.showsHistory = $0 })) { HistoryView(editor: editor) }
+        .sheet(isPresented: Binding(get: { editor.showsSettings }, set: { editor.showsSettings = $0 })) {
+            ProjectSettingsSheet(editor: editor)
+        }
         .dropDestination(for: URL.self) { urls, _ in
             Task { await editor.importMedia(urls) }
             return true
@@ -104,6 +108,10 @@ struct EditorToolbar: View {
             }
             icon("scissors", "Split at playhead (⌘B)") { editor.splitAtPlayhead() }
             icon("flag", "Add marker (M)") { editor.addMarker() }
+            HeroToolbarDivider()
+            TimelinePicker(editor: editor)
+            icon("slider.horizontal.3", "Project settings") { editor.showsSettings = true }
+            icon("clock.arrow.circlepath", "History and snapshots") { editor.showsHistory = true }
             HeroToolbarDivider()
             Menu {
                 ForEach(AspectPreset.allCases, id: \.self) { preset in

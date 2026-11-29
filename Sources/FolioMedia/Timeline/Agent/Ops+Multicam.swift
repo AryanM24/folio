@@ -12,11 +12,15 @@ nonisolated extension VideoOps {
             throw a.fail("No multicam group “\(text)”.")
         }
         if a.has("clip") {
-            guard let g = p.multicam(of: try clipRef(a.values["clip"]!, in: p)) else { throw a.fail("That clip isn't part of a multicam group.") }
+            guard let g = p.multicam(of: try clipRef(a.values["clip"]!, in: p)) else {
+                throw a.fail("That clip isn't part of a multicam group.")
+            }
             return g
         }
         guard let groups = p.multicams, !groups.isEmpty else { throw a.fail("This timeline has no multicam group.") }
-        guard groups.count == 1 else { throw a.fail("Several multicam groups: give “group” (\(groups.map(\.name).joined(separator: ", "))) or a “clip”.") }
+        guard groups.count == 1 else {
+            throw a.fail("Several multicam groups: give “group” (\(groups.map(\.name).joined(separator: ", "))) or a “clip”.")
+        }
         return groups[0]
     }
 
@@ -67,7 +71,9 @@ nonisolated extension VideoOps {
             }
             let masterText = try a.string("master")
             let master =
-                members.first { masterText != nil && ($0.label.caseInsensitiveCompare(masterText!) == .orderedSame || $0.source.name == masterText) }
+                members.first {
+                    masterText != nil && ($0.label.caseInsensitiveCompare(masterText!) == .orderedSame || $0.source.name == masterText)
+                }
                 ?? members.first { $0.kind != .angle } ?? members[0]
             if let masterText, master.label.caseInsensitiveCompare(masterText) != .orderedSame, master.source.name != masterText {
                 throw a.fail("The master “\(masterText)” isn't a member.")
@@ -93,21 +99,29 @@ nonisolated extension VideoOps {
                         }
                     }
                     if !found {
-                        guard mode != "timecode" else { throw a.fail("“\(member.label)” and “\(master.label)” don't both carry timecode; use sync auto or audio, or give offset_s.") }
+                        guard mode != "timecode" else {
+                            throw a.fail(
+                                "“\(member.label)” and “\(master.label)” don't both carry timecode; use sync auto or audio, or give offset_s."
+                            )
+                        }
                         guard canHear(member), canHear(master) else {
                             throw a.fail("“\(member.label)” can't be synced by sound (no audio); give its offset_s.")
                         }
                         if masterEnvelope == nil { masterEnvelope = try await AudioSync.envelope(of: try readable(master.source)) }
                         let own = try await AudioSync.envelope(of: try readable(member.source))
-                        guard let match = AudioSync.match(own, to: masterEnvelope ?? [], maxLag: maxLag), match.confidence >= minConfidence else {
-                            throw a.fail("Couldn't line up “\(member.label)” with “\(master.label)” by sound (not enough in common). Give its offset_s, or lower min_confidence.")
+                        guard let match = AudioSync.match(own, to: masterEnvelope ?? [], maxLag: maxLag), match.confidence >= minConfidence
+                        else {
+                            throw a.fail(
+                                "Couldn't line up “\(member.label)” with “\(master.label)” by sound (not enough in common). Give its offset_s, or lower min_confidence."
+                            )
                         }
                         (offset, confidence, method) = (match.offset, match.confidence, .audio)
                     }
                 }
                 inputs.append(
                     MulticamInput(
-                        source: member.source, label: member.label, kind: member.kind, offset: Time(seconds: offset), confidence: confidence,
+                        source: member.source, label: member.label, kind: member.kind, offset: Time(seconds: offset),
+                        confidence: confidence,
                         method: method.rawValue))
             }
             let name = try a.string("name") ?? "Multicam \((p.multicams?.count ?? 0) + 1)"
@@ -131,7 +145,8 @@ nonisolated extension VideoOps {
                     throw e.fail("“range” is [start_s, end_s] on the timeline.")
                 }
                 let angle = try e.requiredString("angle")
-                let result = try p.switchAngle(group: group.id, to: angle, range: TimeRange(start: Time(seconds: r[0]), end: Time(seconds: r[1])))
+                let result = try p.switchAngle(
+                    group: group.id, to: angle, range: TimeRange(start: Time(seconds: r[0]), end: Time(seconds: r[1])))
                 if result.applied != nil { switched += 1 }
                 for gap in result.skipped { skipped.append(["angle": angle, "start_s": gap.start.json, "end_s": gap.end.json]) }
             }
@@ -144,7 +159,9 @@ nonisolated extension VideoOps {
         },
         "get_multicam": OpHandler(keys: ["group", "clip", "start", "end"]) { a, p, _ in
             let g = try multicamRef(a, in: p)
-            let window = (try a.time("start") != nil || a.has("end")) ? TimeRange(start: try a.time("start") ?? .zero, end: try a.time("end") ?? p.duration) : nil
+            let window =
+                (try a.time("start") != nil || a.has("end"))
+                ? TimeRange(start: try a.time("start") ?? .zero, end: try a.time("end") ?? p.duration) : nil
             return multicamJSON(g, in: p, window: window)
         },
         "dissolve_multicam": OpHandler(keys: ["group", "clip"]) { a, p, _ in

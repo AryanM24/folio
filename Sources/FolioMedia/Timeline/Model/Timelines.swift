@@ -133,7 +133,8 @@ nonisolated extension Project {
             new = original.duplicated(name: uniqueName(name, fallback: "\(original.name) copy"))
         } else {
             new = SavedTimeline(
-                name: uniqueName(name, fallback: "Timeline \(all.count + 1)"), settings: settings, tracks: Project(settings: settings).tracks)
+                name: uniqueName(name, fallback: "Timeline \(all.count + 1)"), settings: settings,
+                tracks: Project(settings: settings).tracks)
         }
         all.append(new)
         setAll(all, active: all.count - 1)

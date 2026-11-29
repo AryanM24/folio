@@ -67,7 +67,9 @@ nonisolated class Compositor: NSObject, AVVideoCompositing, @unchecked Sendable 
             case .layer(let layer):
                 if let drawn = draw(layer, at: time, size: size, scene: scene, frame: frame) {
                     image =
-                        layer.clip.transform.blendMode.map { drawn.applyingFilter($0.filterName, parameters: [kCIInputBackgroundImageKey: image]) }
+                        layer.clip.transform.blendMode.map {
+                            drawn.applyingFilter($0.filterName, parameters: [kCIInputBackgroundImageKey: image])
+                        }
                         ?? drawn.composited(over: image)
                 }
             case .transition(let transition, let window, let a, let b):

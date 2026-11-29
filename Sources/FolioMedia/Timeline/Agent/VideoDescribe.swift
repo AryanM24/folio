@@ -15,8 +15,9 @@ public nonisolated extension VideoAgent {
         var out = describe(p, at: project, clips: false)
         // The state before goes in the history under an id, so this edit can be taken back (folio_video_history).
         if !dryRun, p != original {
-            out["action_id"] = (try? ProjectHistory(project: project).record(
-                before: try ProjectFile.encode(original), summary: ProjectHistory.summary(ofOps: list)))?.id
+            out["action_id"] =
+                (try? ProjectHistory(project: project).record(
+                    before: try ProjectFile.encode(original), summary: ProjectHistory.summary(ofOps: list)))?.id
         }
         if !dryRun { try save(p, to: project) }
         out["results"] = results
@@ -124,7 +125,9 @@ nonisolated extension VideoAgent {
             var t: [String: Any] = ["fit": tr.fit.rawValue]
             if tr.scale.isAnimated || tr.scale.value != 1 { t["scale"] = tr.scale.isAnimated ? "animated" : tr.scale.value as Any }
             if tr.position.isAnimated || tr.position.value != .zero { t["position"] = [tr.position.value.x, tr.position.value.y] }
-            if tr.opacity.isAnimated || tr.opacity.value != 1 { t["opacity"] = tr.opacity.isAnimated ? "animated" : tr.opacity.value as Any }
+            if tr.opacity.isAnimated || tr.opacity.value != 1 {
+                t["opacity"] = tr.opacity.isAnimated ? "animated" : tr.opacity.value as Any
+            }
             if let blend = tr.blendMode { t["blend_mode"] = snake(blend.rawValue) }
             if let blur = tr.blur { t["blur"] = blur.isAnimated ? "animated" : blur.value as Any }
             o["transform"] = t

@@ -31,8 +31,12 @@ nonisolated extension Project {
             if tracks[t].kind == .audio, !(new.kind == .audio || new.hasAudio) { throw EditError.invalid("“\(new.name)” has no sound.") }
             if let length = new.duration {
                 switch c.content {
-                case .media: if c.sourceRange.end > length { throw EditError.invalid("“\(new.name)” is shorter than the part of the media this clip plays.") }
-                case .freeze(_, let at): if at > length { throw EditError.invalid("“\(new.name)” is shorter than the frozen frame's time.") }
+                case .media:
+                    if c.sourceRange.end > length {
+                        throw EditError.invalid("“\(new.name)” is shorter than the part of the media this clip plays.")
+                    }
+                case .freeze(_, let at):
+                    if at > length { throw EditError.invalid("“\(new.name)” is shorter than the frozen frame's time.") }
                 default: break
                 }
             }

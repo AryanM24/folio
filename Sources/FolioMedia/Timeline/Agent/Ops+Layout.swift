@@ -44,14 +44,18 @@ nonisolated extension VideoOps {
                 }
             } else if let list = try a.array("clips") {
                 guard list.count <= slots.count else {
-                    throw a.fail("The \(preset.rawValue) layout has \(slots.count) slots (\(slots.map(\.name).joined(separator: ", "))), not \(list.count).")
+                    throw a.fail(
+                        "The \(preset.rawValue) layout has \(slots.count) slots (\(slots.map(\.name).joined(separator: ", "))), not \(list.count)."
+                    )
                 }
                 for (slot, ref) in zip(slots, list) { assignments.append((slot.name, [try clipRef(ref, in: p)])) }
             } else {
                 throw a.fail("Say which clips go where: “clips” (in slot order) or “slots”.")
             }
             try p.applyLayout(preset, options, assignments: assignments, anchors: anchors)
-            var result: [String: Any] = ["layout": preset.rawValue, "slots": slots.map(\.name), "framed": assignments.map(\.clips.count).reduce(0, +)]
+            var result: [String: Any] = [
+                "layout": preset.rawValue, "slots": slots.map(\.name), "framed": assignments.map(\.clips.count).reduce(0, +),
+            ]
             // An inset on a track below the main picture would be hidden behind it.
             if preset == .pip, let inset = assignments.first(where: { $0.slot == "inset" })?.clips.first,
                 let main = assignments.first(where: { $0.slot == "main" })?.clips.first,

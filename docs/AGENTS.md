@@ -388,6 +388,28 @@ A 20-minute Apple Log talking-head take, cut to its best sentences, graded warm,
 ```
 → `folio_video_render`: the probe of `Talk.mp4`, `render_s`, and warnings (for example a source that went missing).
 
+### Structure, clips, multicam and history
+
+Ops added to `folio_video_edit` (all keys snake_case, times in seconds; code in `Agent/Ops+*.swift`):
+
+| Op | What it does |
+|---|---|
+| `timeline {action: list\|create\|duplicate\|switch\|rename\|delete, timeline?, name?, from?}` | A project holds several timelines (sources are shared). The active one is what every op, `folio_video_preview` and `folio_video_render` use. `duplicate` copies it with new clip and track ids, to edit as a version. Projects with one timeline are stored as before. |
+| `canvas {aspect: "3:2", quality: 720p\|1080p\|2K\|4K, dynamic_range: sdr\|hdr_hlg\|hdr_pq, …}` | Any `w:h` aspect; `quality` sets the short edge. The frame rate still can't change once clips exist. |
+| `apply_layout {layout: full\|split\|pip\|sidebar\|grid, clips: […] or slots: [{slot, clips, anchor_x, anchor_y}], fit: fill\|fit, corner, size, margin, stacked, sidebar, sidebar_width, rows, columns}` | Sets crop, scale and position so each clip fills its slot (`full`; `left`/`right` or `top`/`bottom`; `main`/`inset`; `main`/`side`; `r1c1`…). |
+| `marker {at, name, kind, duration?, note?, color?}`, `update_marker`, `remove_marker {marker: id\|name\|index}` | A marker with a `duration` is a range marker. `describe` lists marker ids. |
+| `move_track {track, to}`, `track {…, sync_locked}`, `remove_track` | Reorder (the primary track stays first; later picture tracks draw on top), rename, mute, hide, lock, sync-lock. |
+| `set_clip {clip\|clips\|track, duration, ripple, opacity, blend_mode, blur, name, enabled}` | Blend modes: multiply, screen, overlay, add, soft_light, hard_light, color_dodge, color_burn, darken, lighten, difference, exclusion (`normal` clears). `blur` is a fraction of the frame height. |
+| `set_keyframes {clip\|clips, property: opacity\|rotation\|scale\|position\|crop\|blur\|volume_db\|pan, keyframes: [[t, value…, ease?]]}` | Replaces the property's keyframes (`[]` clears); `t` is seconds from the clip's start. Easings: linear, ease_in, ease_out, ease_in_out, ease_in_cubic, ease_out_cubic, ease_in_out_cubic, hold. |
+| `copy_clip_settings {from, clip\|clips\|track, attributes}`, `swap_media {clip, source}`, `link {clips}`, `unlink {clips}` | Copy transform (with blend and blur), effects, audio, transitions; swap keeps timing and edits and follows linked clips on the same media (same kind, long enough); link or unlink picture and sound. |
+| `detect_scenes {clips?, threshold, min_shot_s}` | Splits clips (and their linked sound) at shot changes. |
+| `create_multicam {members: [{source, kind: angle\|mic\|both, label?, offset_s?}], name?, master?, at?, sync: auto\|timecode\|audio, max_lag_s, min_confidence}` | Syncs by timecode when files carry it, else by cross-correlating on-device loudness envelopes (Accelerate FFT, ±`max_lag_s`); refuses weak matches. Lays one program video track and a sound track per `mic`/`both`. `offset_s` pins a member. |
+| `change_cam {group?\|clip?, entries: [{range: [start_s, end_s], angle}]}`, `get_multicam`, `dissolve_multicam` | Cut the program to an angle (only where it was recording; the rest is reported as `skipped`), read members and the program as `[angle, start, end]` rows, or drop the group and keep the clips. |
+
+**History.** Every `folio_video_edit` that changes the project returns an `action_id`. `folio_video_history` keeps the log and named snapshots in `<name>.folio-video-history/` next to the project (index.json plus one file per state; the last 200 actions): `action: list`, `save {name, note?}`, `restore {name}`, `undo {id?}`, `delete {name}`. Like the editor's shared undo stack, undoing an earlier action also reverts the actions made after it; the reverted ids come back, and the undo is itself an action (`undo` it to get everything back). The index is treated as untrusted: file names come from ids, never from stored paths, and a history folder that is a link is refused. The editor's toolbar has the same History panel.
+
+**Looking at a stretch.** `folio_video_preview` takes `range_s: [start, end]` and `count` (default 6, max 12) to sample evenly spaced frames across it, as an alternative to `times_s`.
+
 ### Colour
 
 - **Apple Log** is detected on import from the track's `LogTransferFunction` tag and read without colour management, so the pixels are the camera's log code values. One generated 64³ LUT decodes Apple's log curve (from the Apple Log Profile white paper) to scene light, converts Rec.2020 to Rec.709 primaries, and rolls highlights off with a filmic (ACES-style) curve; 18 % grey lands near Rec.709's 0.44. `log_input.exposure` is applied in scene light before the roll-off. For HDR renders the LUT keeps highlights up to about 6× reference white instead. `conversion: "none"` passes the flat log picture through for a LUT made for Apple Log (for example Apple's own), added with the `lut` effect. Frames from log sources use half-float buffers end to end, so 10-bit footage doesn't band.

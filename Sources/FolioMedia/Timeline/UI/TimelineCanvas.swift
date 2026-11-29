@@ -23,7 +23,10 @@ struct TimelinePanel: NSViewRepresentable {
     func updateNSView(_ scroll: NSScrollView, context: Context) {
         guard let canvas = scroll.documentView as? TimelineCanvas else { return }
         // Reading these here subscribes this view to them, so any change redraws.
-        _ = (editor.project, editor.selection, editor.playhead, editor.scale, editor.tool, editor.thumbnails, editor.peaks, editor.missing)
+        _ = (
+            editor.project, editor.selection, editor.playhead, editor.scale, editor.tool, editor.thumbnails, editor.peaks, editor.missing,
+            editor.rangeSelection
+        )
         canvas.refresh()
     }
 }
@@ -37,6 +40,8 @@ final class TimelineCanvas: NSView {
     private var drag: DragState?
     /// Where a drag snapped, drawn as a guide.
     private var snapGuide: Time?
+    /// Where a shift-drag on the ruler began: it sets the editor's range.
+    private var rangeAnchor: Time?
 
     private struct DragState {
         var start: CGPoint
@@ -302,6 +307,19 @@ final class TimelineCanvas: NSView {
             (Timecode.ruler(s, step: step) as NSString).draw(at: CGPoint(x: x + 3, y: band.minY + 3), withAttributes: attributes)
             s += step
         }
+        let bands =
+            project.markers.compactMap { m in m.range.map { (m, $0) } }.map { ($0.0, $0.1, Hero.accent) }
+            + (editor.rangeSelection.map { [(Marker(time: $0.start), $0, Hero.accentSoftForeground)] } ?? [])
+        for (marker, range, color) in bands {
+            let x0 = header + scale.x(range.start), x1 = header + scale.x(range.end)
+            guard x1 >= shown.minX + header, x0 <= shown.maxX else { continue }
+            NSColor(color).withAlphaComponent(marker.name.isEmpty && marker.kind == .standard && marker.color == nil ? 0.35 : 0.25)
+                .setFill()
+            CGRect(
+                x: max(x0, shown.minX + header), y: band.minY + 12, width: max(2, x1 - max(x0, shown.minX + header)),
+                height: band.height - 14
+            ).fill()
+        }
         for marker in project.markers {
             let x = header + scale.x(marker.time)
             guard x >= shown.minX + header - 6, x <= shown.maxX + 6 else { continue }
@@ -421,6 +439,11 @@ final class TimelineCanvas: NSView {
             editor.inspectorTab = .captions
             editor.seek(to: time(at: p))
         case .ruler:
+            if flags.contains(.shift) {
+                rangeAnchor = time(at: p)
+                editor.rangeSelection = nil
+                return
+            }
             editor.seek(to: time(at: p))
         case .empty:
             editor.selection = []
@@ -433,6 +456,12 @@ final class TimelineCanvas: NSView {
     }
 
     override func mouseDragged(with event: NSEvent) {
+        if let anchor = rangeAnchor {
+            autoscroll(with: event)
+            editor.setRange(from: anchor, to: time(at: convert(event.locationInWindow, from: nil)))
+            needsDisplay = true
+            return
+        }
         guard var state = drag, let edit = state.edit else { return }
         let p = convert(event.locationInWindow, from: nil)
         autoscroll(with: event)
@@ -471,6 +500,7 @@ final class TimelineCanvas: NSView {
     }
 
     override func mouseUp(with event: NSEvent) {
+        rangeAnchor = nil
         if drag?.began == true { editor.store.endGesture() }
         drag = nil
         snapGuide = nil
@@ -534,6 +564,29 @@ final class TimelineCanvas: NSView {
     override func menu(for event: NSEvent) -> NSMenu? {
         let p = convert(event.locationInWindow, from: nil)
         let menu = NSMenu()
+        if p.x - visibleRect.minX < header {
+            guard p.y - visibleRect.minY >= TimelineMetrics.rulerHeight, let lane = lanes.first(where: { $0.range.contains(p.y) }),
+                let t = lane.trackIndex
+            else { return nil }
+            let track = project.tracks[t]
+            menu.addItem(item("Rename…") { $0.promptRename(track: track.id) })
+            menu.addItem(
+                item(track.kind == .audio ? (track.isMuted ? "Unmute" : "Mute") : (track.isHidden ? "Show" : "Hide")) {
+                    $0.toggle(track.kind == .audio ? \.isMuted : \.isHidden, track: t, name: "Change Track")
+                })
+            menu.addItem(item(track.isLocked ? "Unlock" : "Lock") { $0.toggle(\.isLocked, track: t, name: "Change Track") })
+            menu.addItem(
+                item(track.isSyncLocked ? "Turn Sync Lock Off" : "Turn Sync Lock On") {
+                    $0.toggle(\.isSyncLocked, track: t, name: "Change Track")
+                })
+            if t > 0 {
+                menu.addItem(.separator())
+                if t > 1 { menu.addItem(item("Move Down") { $0.moveTrack(track.id, by: -1) }) }
+                if t < project.tracks.count - 1 { menu.addItem(item("Move Up") { $0.moveTrack(track.id, by: 1) }) }
+                menu.addItem(item("Remove Track") { $0.removeTrack(track.id) })
+            }
+            return menu
+        }
         switch TimelineHit.at(lanePoint(p), project: project, lanes: lanes, scale: scale) {
         case .clip(let id, _, _):
             if editor.selection.contains(id) == false { editor.selection = [id] }
@@ -542,12 +595,15 @@ final class TimelineCanvas: NSView {
             menu.addItem(item("Duplicate") { $0.duplicateSelection() })
             menu.addItem(.separator())
             menu.addItem(item("Add Cross Dissolve") { $0.addTransition(.dissolve) })
+            menu.addItem(item("Link Clips") { $0.linkSelection() })
+            menu.addItem(item("Unlink Clips") { $0.unlinkSelection() })
             menu.addItem(.separator())
             menu.addItem(item("Delete") { $0.rippleDelete() })
         case .marker(let id):
             menu.addItem(item("Delete Marker") { $0.removeMarker(id) })
         default:
             menu.addItem(item("Add Marker") { $0.addMarker() })
+            if editor.rangeSelection != nil { menu.addItem(item("Add Range Marker") { $0.addRangeMarker() }) }
             menu.addItem(item("Add Title") { $0.addTitle() })
             menu.addItem(item("Add Video Track") { $0.addTrack(.video) })
             menu.addItem(item("Add Audio Track") { $0.addTrack(.audio) })

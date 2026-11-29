@@ -58,6 +58,46 @@ public struct TimelineCommands: Commands {
         Button("Detach Audio") { editor?.detachAudio() }
             .keyboardShortcut("s", modifiers: [.control, .shift])
         Divider()
+        Menu("Layout") {
+            ForEach(LayoutPreset.allCases, id: \.self) { preset in
+                Button(preset.title) { editor?.applyLayout(preset) }
+            }
+        }
+        Button("Link Clips") { editor?.linkSelection() }
+        Button("Unlink Clips") { editor?.unlinkSelection() }
+        Button("Replace Media…") { editor?.replaceMedia() }
+        Menu("Blend Mode") {
+            Button("Normal") { editor?.setBlendMode(nil) }
+            ForEach(BlendMode.allCases, id: \.self) { mode in
+                Button(mode.title) { editor?.setBlendMode(mode) }
+            }
+        }
+        Menu("Multicam") {
+            Button("Create Multicam from Selection") { editor?.createMulticam() }
+            ForEach(Array((editor?.inspectedMulticam?.members.filter(\.hasPicture) ?? []).enumerated()), id: \.offset) { n, member in
+                Button("Switch to \(member.label)") { editor?.switchAngle(member.label) }
+                    .keyboardShortcut(KeyEquivalent(Character("\(min(n + 1, 9))")), modifiers: [.option])
+            }
+            Button("Dissolve Group") { editor?.dissolveMulticam() }
+                .disabled(editor?.inspectedMulticam == nil)
+        }
+        Divider()
+        Menu("Timelines") {
+            ForEach(editor?.project.timelines ?? [], id: \.id) { t in
+                Button(t.isActive ? "✓ \(t.name)" : t.name) { editor?.switchTimeline(t.id) }
+            }
+            Divider()
+            Button("New Timeline") { editor?.newTimeline(copying: false) }
+            Button("Duplicate as Version") { editor?.newTimeline(copying: true) }
+        }
+        Button("Project Settings…") { editor?.showsSettings = true }
+        Button("History…") { editor?.showsHistory = true }
+            .keyboardShortcut("y", modifiers: [.command, .option])
+        Button("Add Range Marker from Range") { editor?.addRangeMarker() }
+            .disabled(editor?.rangeSelection == nil)
+        Button("Clear Range") { editor?.rangeSelection = nil }
+            .disabled(editor?.rangeSelection == nil)
+        Divider()
         Button("Zoom In") { editor?.zoom(by: 1.5) }
             .keyboardShortcut("=")
         Button("Zoom Out") { editor?.zoom(by: 1 / 1.5) }
@@ -84,7 +124,7 @@ public struct TimelineCommands: Commands {
         Button("Remove Filler Words") { editor?.removeFillerWords() }
             .disabled(editor?.project.transcripts.isEmpty ?? true)
         Divider()
-        Button("Detect Scenes") { editor?.detectScenes() }
+        Button("Split at Scene Changes") { editor?.detectScenes() }
         Button("Add Beat Markers") { editor?.addBeatMarkers() }
         Button("Normalize Loudness") { editor?.normalizeLoudness() }
         Divider()

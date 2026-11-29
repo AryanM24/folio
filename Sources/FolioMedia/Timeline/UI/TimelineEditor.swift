@@ -55,6 +55,10 @@ final class TimelineEditor {
     var inspectorTab = InspectorTab.video
     var binTab = BinTab.media
     var showsExport = false
+    var showsHistory = false
+    var showsSettings = false
+    /// A stretch of the timeline picked on the ruler (shift-drag), for range markers and, later, an agent chat.
+    var rangeSelection: TimeRange?
     /// The export in progress, shown in the export sheet.
     var exporting: ExportProgress?
     /// The last file exported, for the status bar link.
