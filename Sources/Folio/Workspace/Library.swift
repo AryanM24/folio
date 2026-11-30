@@ -2,6 +2,7 @@ import FolioCode
 import FolioDocs
 import FolioKit
 import FolioLaTeX
+import FolioMedia
 import FolioPDF
 import FolioSheets
 import Foundation
@@ -44,7 +45,7 @@ nonisolated enum Library {
 /// The kinds of new file the "Start something" row creates, each written to disk with
 /// its editor's own empty content before it opens, so new work is always saved somewhere.
 nonisolated enum NewFile: String, CaseIterable, Identifiable, Sendable {
-    case document, spreadsheet, text, markdown, latex, pdf
+    case document, spreadsheet, text, markdown, latex, pdf, video
 
     var id: String { rawValue }
 
@@ -56,6 +57,7 @@ nonisolated enum NewFile: String, CaseIterable, Identifiable, Sendable {
         case .markdown: "Markdown"
         case .latex: "LaTeX"
         case .pdf: "PDF"
+        case .video: "Video"
         }
     }
 
@@ -68,6 +70,7 @@ nonisolated enum NewFile: String, CaseIterable, Identifiable, Sendable {
         case .markdown: "Notes .md"
         case .latex: "Paper .tex"
         case .pdf: "Blank page"
+        case .video: "Empty timeline"
         }
     }
 
@@ -80,6 +83,7 @@ nonisolated enum NewFile: String, CaseIterable, Identifiable, Sendable {
         case .markdown: "Untitled notes"
         case .latex: "Untitled paper"
         case .pdf: "Untitled PDF"
+        case .video: "Untitled video"
         }
     }
 
@@ -91,6 +95,7 @@ nonisolated enum NewFile: String, CaseIterable, Identifiable, Sendable {
         case .markdown: "md"
         case .latex: "tex"
         case .pdf: "pdf"
+        case .video: "folio-video"
         }
     }
 
@@ -101,6 +106,7 @@ nonisolated enum NewFile: String, CaseIterable, Identifiable, Sendable {
         case .text, .markdown: .code
         case .latex: .latex
         case .pdf: .pdf
+        case .video: .media
         }
     }
 
@@ -113,6 +119,7 @@ nonisolated enum NewFile: String, CaseIterable, Identifiable, Sendable {
         // Starts from the article template, so a new paper compiles on its first open.
         case .latex: LaTeXDocument.templateData()
         case .pdf: PDFFileDocument.emptyFileData()
+        case .video: try VideoProjectDocument.emptyFileData()
         }
     }
 

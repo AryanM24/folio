@@ -66,6 +66,10 @@ struct WorkflowSnapshotTests {
         JobCenter.shared.end(job)
     }
 
+    @Test func startSomething() async throws {
+        try await write(StartRow(model: .shared).padding(24).frame(width: 1000), "start-something")
+    }
+
     private func write<V: View>(_ view: V, _ name: String) async throws {
         let root = view.background(Hero.background).environment(\.colorScheme, dark ? .dark : .light)
         let host = NSHostingView(rootView: root)

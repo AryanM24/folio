@@ -14,6 +14,7 @@ struct Miniature: View {
         case .markdown: MiniMarkdown()
         case .latex: MiniLaTeX()
         case .pdf: MiniPDF()
+        case .video: MiniVideo()
         }
     }
 }
@@ -210,5 +211,43 @@ private struct MiniPDF: View {
                 .background(Color(hex: 0xE5484D), in: .rect(cornerRadius: 2))
                 .offset(x: 6, y: -6)
         }
+    }
+}
+
+/// An empty timeline: a dark viewer with a play mark over three tracks of clips.
+private struct MiniVideo: View {
+    var body: some View {
+        VStack(spacing: 4) {
+            RoundedRectangle(cornerRadius: 3)
+                .fill(Color(hex: 0x1F1F23))
+                .frame(width: 62, height: 36)
+                .overlay { RoundedRectangle(cornerRadius: 3).strokeBorder(.white.opacity(0.14), lineWidth: 0.5) }
+                .shadow(color: paperShadow, radius: 2.5, y: 1)
+                .overlay {
+                    Image(systemName: "play.fill")
+                        .font(.system(size: 10))
+                        .foregroundStyle(.white.opacity(0.9))
+                }
+            VStack(alignment: .leading, spacing: 2) {
+                HStack(spacing: 2) {
+                    clip(18, Color(hex: 0x8B5CF6))
+                    clip(26, Color(hex: 0x8B5CF6))
+                    clip(14, Color(hex: 0x8B5CF6))
+                }
+                HStack(spacing: 2) {
+                    clip(36, Color(hex: 0x22C55E))
+                    clip(24, Color(hex: 0x22C55E))
+                }
+                clip(28, Color(hex: 0x3B82F6)).padding(.leading, 10)
+            }
+            .padding(4)
+            .frame(width: 66, alignment: .leading)
+            .background(.white, in: .rect(cornerRadius: 3))
+            .shadow(color: paperShadow, radius: 2.5, y: 1)
+        }
+    }
+
+    private func clip(_ width: CGFloat, _ color: Color) -> some View {
+        RoundedRectangle(cornerRadius: 1).fill(color.opacity(0.85)).frame(width: width * 0.6, height: 4)
     }
 }

@@ -93,12 +93,16 @@ public nonisolated enum FileKind: String, CaseIterable, Identifiable, Sendable {
         else { return nil }
         // macOS doesn't declare .tex; only Folio's Info.plist does, so the CLI and tests see a dynamic type.
         if type.isDynamic, ["tex", "ltx", "latex"].contains(url.pathExtension.lowercased()) { return .latex }
+        // Same for Folio's own video projects outside the app bundle.
+        if type.isDynamic, url.pathExtension.lowercased() == "folio-video" { return .media }
         return kind(for: type)
     }
 
     /// Resolve the kind for a content type. More specific kinds win over broad ones
     /// (an HTML file is a document, not plain text; a .usda scene is a preview, not text).
     public static func kind(for type: UTType) -> FileKind? {
+        // A video project is JSON, but it opens in the timeline, so it files with media, not code.
+        if type.conforms(to: .folioVideoProject) { return .media }
         let order: [FileKind] = [.pdf, .spreadsheet, .document, .image, .media, .archive, .font, .preview, .latex, .code]
         return order.first { kind in kind.readableTypes.contains { type.conforms(to: $0) } }
     }

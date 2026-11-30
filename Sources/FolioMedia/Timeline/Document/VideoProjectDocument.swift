@@ -22,6 +22,9 @@ public final class VideoProjectDocument: ReferenceFileDocument {
         store = ProjectStore(project: Project())
     }
 
+    /// A new empty project as file bytes, for the workspace's New › Video.
+    public nonisolated static func emptyFileData() throws -> Data { try ProjectFile.encode(Project()) }
+
     /// Opens a prepared project ("Edit in Timeline").
     nonisolated init(project: Project) {
         store = ProjectStore(project: project)
