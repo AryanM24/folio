@@ -4,6 +4,9 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 
 ## [Unreleased]
 
+### Added
+- **Start a video from Home.** *Start something* has a Video tile that opens an empty timeline. It’s also in *File › New in Library* and ⌘K (“New Video”).
+
 ## [0.2.6] - 2026-11-29
 
 ### Added
