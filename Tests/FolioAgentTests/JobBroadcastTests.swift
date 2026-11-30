@@ -47,7 +47,8 @@ struct JobBroadcastTests {
         let posts = Posts()
         let job = JobBroadcaster(title: "t", post: posts.add)
         job.start(after: .milliseconds(50))
-        try? await Task.sleep(for: .milliseconds(300))
+        // Wait for the post rather than a fixed time: a busy CI runner can take longer.
+        for _ in 0..<100 where posts.all.isEmpty { try? await Task.sleep(for: .milliseconds(50)) }
         job.finish(failed: false)
         #expect(posts.all.map(\.state) == [.running, .done])
     }
