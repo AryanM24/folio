@@ -21,6 +21,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         NSApp.servicesProvider = self
         NSUpdateDynamicServices()
         MenuVisibility.install()
+        WindowTabs.install()
         // Smart names in batch rename, only where the on-device model can run.
         if SmartNames.isAvailable { RenameSheet.suggestNames = { try await SmartNames.suggestNames(for: $0) } }
         ShelfController.shared.update()
@@ -43,6 +44,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         case .convert: ConvertFlow.present(files)
         case .open: files.forEach(WorkspaceModel.shared.openFile)
         }
+    }
+
+    /// The + in the tab bar opens Home, where Start something makes a new file.
+    @objc func newWindowForTab(_ sender: Any?) {
+        WindowTabs.showHome()
+        WorkspaceModel.shared.go(.home)
     }
 
     /// Quit fast: documents are already saved as you type, so there is nothing to wait for

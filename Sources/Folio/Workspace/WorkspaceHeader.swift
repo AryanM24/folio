@@ -1,7 +1,7 @@
 import FolioKit
 import SwiftUI
 
-/// The top of the content area: back and forward, the title or folder path, search,
+/// The top of the content area: the title or folder path, search,
 /// sort and the grid/list switch. It sits in the hidden title bar's band, so dragging
 /// its empty space moves the window.
 struct WorkspaceHeader: View {
@@ -11,18 +11,7 @@ struct WorkspaceHeader: View {
 
     var body: some View {
         HStack(spacing: 8) {
-            HStack(spacing: 0) {
-                Button("Back", systemImage: "chevron.left") { model.back() }
-                    .disabled(!model.canGoBack)
-                    .help("Back ⌘[")
-                Button("Forward", systemImage: "chevron.right") { model.forward() }
-                    .disabled(!model.canGoForward)
-                    .help("Forward ⌘]")
-            }
-            .buttonStyle(.hero(.ghost, size: .sm, iconOnly: true))
-
             titleView
-                .padding(.leading, 4)
             Spacer(minLength: 12)
 
             SearchButton(model: model)
@@ -34,7 +23,7 @@ struct WorkspaceHeader: View {
                 }
             }
         }
-        .padding(.leading, 16)
+        .padding(.leading, 20)
         .padding(.trailing, 20)
         .frame(height: 52)
         .padding(.top, 4)
