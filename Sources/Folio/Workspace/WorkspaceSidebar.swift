@@ -22,7 +22,7 @@ struct WorkspaceSidebar: View {
             }
             .padding(.horizontal, 22)
             .padding(.top, 6)
-            .padding(.bottom, 14)
+            .padding(.bottom, 16)
             .accessibilityElement(children: .ignore)
             .accessibilityLabel("Folio")
             if model.destination.isSettings {

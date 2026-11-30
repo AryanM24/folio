@@ -51,7 +51,7 @@ struct RenameSheet: View {
             Rectangle().fill(Hero.separator).frame(height: 1)
             preview
             Rectangle().fill(Hero.separator).frame(height: 1)
-            footer.padding(16)
+            footer.padding(20)
         }
         .frame(width: 560, height: 560)
         .background(Hero.background)
@@ -208,7 +208,7 @@ private struct RenameRow: View {
         .lineLimit(1)
         .truncationMode(.middle)
         .padding(.horizontal, 20)
-        .frame(height: 30)
+        .frame(height: 32)
         .accessibilityElement(children: .combine)
         .accessibilityHint(item.reason ?? "")
     }

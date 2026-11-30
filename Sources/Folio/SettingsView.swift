@@ -25,7 +25,7 @@ enum SettingsPane: String, CaseIterable, Identifiable, Hashable {
         case .general: "gearshape"
         case .editor: "chevron.left.forwardslash.chevron.right"
         case .automations: "wand.and.stars"
-        case .agents: "sparkles"
+        case .agents: "terminal"
         case .generative: "cloud"
         case .about: "info.circle"
         }
@@ -78,7 +78,7 @@ struct SettingsPage: View {
                 }
             }
             .frame(maxWidth: 680, alignment: .leading)
-            .padding(.horizontal, 32)
+            .padding(.horizontal, 24)
             .padding(.top, 8)
             .padding(.bottom, 32)
             .frame(maxWidth: .infinity)
@@ -379,6 +379,8 @@ private struct AboutSettings: View {
         SettingsRow(title: title, detail: detail) {
             Link(destination: URL(string: url)!) {
                 Image(systemName: "arrow.up.right").font(.system(size: 12, weight: .medium)).foregroundStyle(Hero.muted)
+                    .frame(width: 32, height: 32)
+                    .contentShape(.rect)
             }
             .accessibilityLabel("Open \(title)")
         }

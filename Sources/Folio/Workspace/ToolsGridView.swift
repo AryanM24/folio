@@ -23,7 +23,7 @@ struct ToolsGridView: View {
                                 .font(.system(size: 13, weight: .semibold))
                                 .foregroundStyle(Hero.foreground)
                                 .accessibilityAddTraits(.isHeader)
-                            LazyVGrid(columns: [GridItem(.adaptive(minimum: 250), spacing: 12)], spacing: 12) {
+                            LazyVGrid(columns: [GridItem(.adaptive(minimum: 250), spacing: 16)], spacing: 16) {
                                 ForEach(tools) { tool in
                                     ToolCard(tool: tool, running: runner.running?.id == tool.id) { runner.start(tool, inputs: $0) }
                                 }

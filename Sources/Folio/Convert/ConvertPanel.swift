@@ -62,7 +62,7 @@ struct ConvertPanel: View {
                     Spacer(minLength: 0)
                 }
             }
-            footer.padding(.top, 28)
+            footer.padding(.top, 24)
         }
         .padding(24)
         .frame(width: 432)
@@ -188,6 +188,8 @@ private struct FormatGrid: View {
             }
             .buttonStyle(PressScale())
             .onHover { hovered = $0 }
+            .animation(Hero.animation, value: hovered)
+            .animation(Hero.animation, value: selected)
             .accessibilityAddTraits(selected ? .isSelected : [])
         }
     }
@@ -209,7 +211,6 @@ private struct QualityPicker: View {
     let losslessAvailable: Bool
     let losslessHelp: String
     @Namespace private var pill
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         HStack(spacing: 0) {
@@ -217,7 +218,7 @@ private struct QualityPicker: View {
                 let selected = quality == selection
                 let enabled = quality != .lossless || losslessAvailable
                 Button {
-                    withAnimation(reduceMotion ? nil : Hero.animation) { selection = quality }
+                    withAnimation(Hero.slide) { selection = quality }
                 } label: {
                     Text(quality.rawValue.capitalized)
                         .font(.system(size: 13, weight: .medium))

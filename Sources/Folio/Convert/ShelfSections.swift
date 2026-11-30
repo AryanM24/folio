@@ -94,6 +94,7 @@ struct CapturesSection: View {
                             }
                         } label: {
                             Image(systemName: "ellipsis")
+                                .frame(width: 24, height: 24)
                         }
                         .menuStyle(.borderlessButton)
                         .menuIndicator(.hidden)
@@ -131,7 +132,7 @@ private struct CaptureRow: View {
             }
             .frame(width: 32, height: 32)
             .clipShape(.rect(cornerRadius: Hero.Radius.md))
-            VStack(alignment: .leading, spacing: 1) {
+            VStack(alignment: .leading, spacing: 2) {
                 Text(capture.url.lastPathComponent)
                     .font(.system(size: 13))
                     .foregroundStyle(Hero.foreground)
@@ -147,7 +148,7 @@ private struct CaptureRow: View {
                         Text(app.rawValue)
                             .font(.system(size: 11))
                             .foregroundStyle(Hero.accentSoftForeground)
-                            .padding(.horizontal, 5)
+                            .padding(.horizontal, 6)
                             .background(Hero.accentSoft, in: .rect(cornerRadius: Hero.Radius.sm))
                     }
                 }
@@ -180,6 +181,7 @@ private struct CaptureRow: View {
         .background(hovered ? Hero.default : .clear, in: .rect(cornerRadius: Hero.Radius.lg))
         .contentShape(.rect)
         .onHover { hovered = $0 }
+        .animation(Hero.animation, value: hovered)
         .onDrag { NSItemProvider(contentsOf: capture.url) ?? NSItemProvider() }
         .help("Drag to any app")
         .task(id: capture.url) {

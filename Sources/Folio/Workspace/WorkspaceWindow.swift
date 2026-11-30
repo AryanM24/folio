@@ -30,7 +30,7 @@ struct WorkspaceWindow: View {
                     .transition(.opacity.combined(with: .scale(scale: 0.98, anchor: .top)))
             }
         }
-        .animation(Hero.animation, value: model.showsPalette)
+        .animation(model.showsPalette ? Hero.enter : Hero.animation, value: model.showsPalette)
         .sheet(item: $model.renameBatch) { batch in
             RenameSheet(urls: batch.urls) { model.applyRename($0) }
         }
@@ -82,8 +82,8 @@ private struct WorkspaceContent: View {
                         .transition(.move(edge: .bottom).combined(with: .opacity))
                 }
             }
-            .padding(.bottom, 20)
-            .animation(Hero.animation, value: model.selection.count >= 2)
+            .padding(.bottom, 24)
+            .animation(model.selection.count >= 2 ? Hero.enter : Hero.animation, value: model.selection.count >= 2)
         }
         .overlay {
             if dropTargeted { DropHighlight(label: dropLabel) }

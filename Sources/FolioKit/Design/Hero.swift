@@ -76,8 +76,15 @@ public enum Hero {
 
     /// Press feedback used by every Hero control.
     public static let pressScale: CGFloat = 0.97
-    /// Standard easing for state changes: short, no bounce.
-    public static let animation = Animation.easeOut(duration: 0.15)
+    /// Standard easing for state changes and exits: short, no bounce. Instant with Reduce Motion.
+    public static var animation: Animation { reduceMotion ? instant : .easeOut(duration: 0.15) }
+    /// Entrances (palette, toasts, bars): a beat slower than `animation`, so closing gets out of the way.
+    public static var enter: Animation { reduceMotion ? instant : .timingCurve(0.22, 1, 0.36, 1, duration: 0.25) }
+    /// A pill or thumb sliding between options. The same both ways.
+    public static var slide: Animation { reduceMotion ? instant : .snappy(duration: 0.25) }
+
+    private static let instant = Animation.linear(duration: 0)
+    private static var reduceMotion: Bool { NSWorkspace.shared.accessibilityDisplayShouldReduceMotion }
 
     // MARK: Helpers
 

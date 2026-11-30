@@ -75,7 +75,7 @@ struct CommandPalette: View {
                 .frame(height: 52)
                 Rectangle().fill(Hero.separator).frame(height: 1)
                 if results.isEmpty {
-                    Text(disk.isSearching ? "Searching…" : "Nothing matches “\(query)”.")
+                    Text(disk.isSearching ? "Searching…" : "Nothing matches “\(query)”")
                         .font(.system(size: 13))
                         .foregroundStyle(Hero.muted)
                         .frame(maxWidth: .infinity)
@@ -83,14 +83,14 @@ struct CommandPalette: View {
                 } else {
                     ScrollViewReader { proxy in
                         ScrollView {
-                            LazyVStack(alignment: .leading, spacing: 1) {
+                            LazyVStack(alignment: .leading, spacing: 2) {
                                 ForEach(Array(results.enumerated()), id: \.element.id) { offset, entry in
                                     if offset == 0 || results[offset - 1].section != entry.section {
                                         Text(entry.section.rawValue)
                                             .font(.system(size: 11, weight: .medium))
                                             .foregroundStyle(Hero.muted)
                                             .padding(.horizontal, 10)
-                                            .padding(.top, offset == 0 ? 4 : 10)
+                                            .padding(.top, offset == 0 ? 4 : 8)
                                             .padding(.bottom, 4)
                                             .accessibilityAddTraits(.isHeader)
                                     }
@@ -110,7 +110,7 @@ struct CommandPalette: View {
                     }
                 }
                 Rectangle().fill(Hero.separator).frame(height: 1)
-                HStack(spacing: 14) {
+                HStack(spacing: 16) {
                     hint("↑↓", "to move")
                     hint("↩", "to open")
                     Spacer()
@@ -120,7 +120,7 @@ struct CommandPalette: View {
                 .frame(height: 36)
             }
             .frame(width: 640)
-            .heroOverlay(cornerRadius: Hero.Radius.xxxl)
+            .heroOverlay(cornerRadius: Hero.Radius.xxl)
             .padding(.top, 88)
         }
         .onAppear {

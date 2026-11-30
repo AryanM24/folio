@@ -63,7 +63,7 @@ struct StartRow: View {
     let model: WorkspaceModel
 
     var body: some View {
-        LazyVGrid(columns: [GridItem(.adaptive(minimum: 128, maximum: 200), spacing: 12)], spacing: 12) {
+        LazyVGrid(columns: [GridItem(.adaptive(minimum: 128, maximum: 200), spacing: 16)], spacing: 16) {
             ForEach(NewFile.allCases) { kind in
                 StartTile(title: kind.title, subtitle: kind.subtitle) {
                     Miniature(kind: kind)
@@ -125,7 +125,7 @@ private struct StartTile<Preview: View>: View {
             .overlay {
                 if dashed {
                     RoundedRectangle(cornerRadius: Hero.Radius.xxxl)
-                        .strokeBorder(Hero.border, style: StrokeStyle(lineWidth: 1.5, dash: [5, 4]))
+                        .strokeBorder(Hero.border, style: StrokeStyle(lineWidth: 1, dash: [5, 4]))
                 } else if scheme == .dark || hovering {
                     RoundedRectangle(cornerRadius: Hero.Radius.xxxl)
                         .strokeBorder(hovering ? Hero.border : Hero.border.opacity(0.8), lineWidth: 1)

@@ -100,7 +100,7 @@ public struct HeroTabs<Value: Hashable>: View {
             ForEach(options, id: \.value) { option in
                 let selected = option.value == selection
                 Button {
-                    withAnimation(.snappy(duration: 0.25)) { selection = option.value }
+                    withAnimation(Hero.slide) { selection = option.value }
                 } label: {
                     HStack(spacing: 6) {
                         if let symbol = option.symbol { Image(systemName: symbol) }
@@ -192,7 +192,7 @@ public struct HeroSwitchStyle: ToggleStyle {
                         .shadow(color: .black.opacity(0.12), radius: 1, y: 1)
                         .padding(.horizontal, 2)
                 }
-                .animation(.snappy(duration: 0.2), value: configuration.isOn)
+                .animation(Hero.slide, value: configuration.isOn)
                 configuration.label
                     .font(.system(size: 13, weight: .medium))
                     .foregroundStyle(Hero.foreground)

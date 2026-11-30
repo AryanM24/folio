@@ -23,8 +23,7 @@ struct WorkspaceHeader: View {
                 }
             }
         }
-        .padding(.leading, 20)
-        .padding(.trailing, 20)
+        .padding(.horizontal, 24)
         .frame(height: 52)
         .padding(.top, 4)
     }
@@ -156,7 +155,7 @@ private struct ViewModeSwitch: View {
     private func segment(_ mode: ViewMode, title: String, symbol: String) -> some View {
         let selected = selection == mode
         return Button {
-            withAnimation(Hero.animation) { selection = mode }
+            withAnimation(Hero.slide) { selection = mode }
         } label: {
             Image(systemName: symbol)
                 .font(.system(size: 12, weight: .medium))
@@ -188,7 +187,7 @@ struct KindChips: View {
             ForEach(chips, id: \.filter) { chip in
                 let selected = model.filter == chip.filter
                 Button {
-                    withAnimation(.snappy(duration: 0.25)) { model.filter = chip.filter }
+                    withAnimation(Hero.slide) { model.filter = chip.filter }
                 } label: {
                     HStack(spacing: 6) {
                         Text(chip.filter.kind?.pluralTitle ?? "All")
@@ -199,7 +198,7 @@ struct KindChips: View {
                     }
                     .font(.system(size: 12, weight: .medium))
                     .padding(.horizontal, 12)
-                    .frame(height: 26)
+                    .frame(height: 28)
                     .background {
                         if selected {
                             Capsule().fill(Hero.segment).heroSurfaceShadow().matchedGeometryEffect(id: "pill", in: pill)
@@ -212,7 +211,7 @@ struct KindChips: View {
                 .accessibilityAddTraits(selected ? .isSelected : [])
             }
         }
-        .padding(3)
+        .padding(2)
         .background(Hero.default, in: .capsule)
         .fixedSize()
     }

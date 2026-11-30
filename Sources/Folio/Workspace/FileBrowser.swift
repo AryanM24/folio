@@ -106,7 +106,8 @@ struct FileGrid: View {
     private var columns: Int { max(1, Int((width + Self.spacing) / (Self.minimumCardWidth + Self.spacing))) }
 
     var body: some View {
-        LazyVGrid(columns: [GridItem(.adaptive(minimum: Self.minimumCardWidth, maximum: 230), spacing: Self.spacing)], spacing: 20) {
+        let layout = [GridItem(.adaptive(minimum: Self.minimumCardWidth, maximum: 230), spacing: Self.spacing)]
+        LazyVGrid(columns: layout, spacing: Self.spacing) {
             ForEach(items) { item in
                 FileCard(model: model, item: item, selected: model.selection.contains(item.url))
                     .onTapGesture {

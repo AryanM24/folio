@@ -12,7 +12,7 @@ struct AgentsSettings: View {
     @State private var copied = false
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 16) {
+        VStack(alignment: .leading, spacing: 24) {
             VStack(spacing: 0) {
                 ForEach(Connect.targets) { client in
                     row(client)
@@ -44,10 +44,10 @@ struct AgentsSettings: View {
                         .buttonStyle(.hero(.ghost, size: .sm, iconOnly: true))
                         .help("Copy the Claude Code setup command")
                 }
-                .padding(10)
-                .background(Hero.surfaceSecondary, in: .rect(cornerRadius: Hero.Radius.xl))
+                .padding(12)
+                .background(Hero.surfaceSecondary, in: .rect(cornerRadius: Hero.Radius.lg))
             }
-            .heroCard(padding: 12)
+            .heroCard(padding: 16)
         }
         .font(.system(size: 13))
         .onAppear(perform: refresh)
