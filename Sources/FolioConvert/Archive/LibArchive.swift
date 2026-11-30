@@ -211,8 +211,9 @@ public nonisolated enum LibArchive {
                     walk.skipDescendants()
                     continue
                 }
-                if (try? url.resourceValues(forKeys: [.isDirectoryKey]))?.isDirectory == true, skip(url) {
-                    walk.skipDescendants()
+                // Every entry, not just folders: a denied file can sit inside an allowed folder.
+                if skip(url) {
+                    if (try? url.resourceValues(forKeys: [.isDirectoryKey]))?.isDirectory == true { walk.skipDescendants() }
                     continue
                 }
                 let relative = url.standardizedFileURL.pathComponents.dropFirst(base).joined(separator: "/")

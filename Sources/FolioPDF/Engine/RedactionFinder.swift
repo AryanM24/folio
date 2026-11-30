@@ -158,7 +158,7 @@ nonisolated enum RedactionFinder {
         }
     }
 
-    /// The matched text can also sit outside the pages: in the title, author, subject or keywords, and in bookmark
+    /// The matched text can also sit outside the pages: in any document info field (title, author, creator…) and in bookmark
     /// labels. Drops those attributes and bookmarks (compared the way ``verify`` does), since they can't be blacked out.
     static func scrubMetadata(_ document: PDFDocument, matches: [Match]) {
         let needles = Set(matches.map { normalized($0.text) }).filter { !$0.isEmpty }
@@ -168,8 +168,8 @@ nonisolated enum RedactionFinder {
             return needles.contains { flat.contains($0) }
         }
         var attributes = document.documentAttributes ?? [:]
-        for key in [PDFDocumentAttribute.titleAttribute, .authorAttribute, .subjectAttribute, .keywordsAttribute] {
-            guard let value = attributes[key] else { continue }
+        // Every attribute, Creator and Producer included, not just the common four.
+        for (key, value) in attributes {
             let text = (value as? [Any]).map { $0.map { "\($0)" }.joined(separator: " ") } ?? "\(value)"
             if leaks(text) { attributes[key] = nil }
         }

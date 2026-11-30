@@ -191,11 +191,10 @@ extension Agent {
             while let url = walker?.nextObject() as? URL {
                 out.scanned += 1
                 if out.scanned > walkScanCap || cancelled() { break }
-                // Only the root was checked up front; a denied folder below it (~/.ssh under an allowed home) must not be listed.
-                if (try? url.resourceValues(forKeys: [.isDirectoryKey]))?.isDirectory == true,
-                    (try? context.policy.check(url.path, .read)) == nil
-                {
-                    walker?.skipDescendants()
+                // Only the root was checked up front; a denied folder or file below it (~/.ssh under an
+                // allowed home) must not be listed. Every entry is checked, folders also skip their contents.
+                if (try? context.policy.check(url.path, .read)) == nil {
+                    if (try? url.resourceValues(forKeys: [.isDirectoryKey]))?.isDirectory == true { walker?.skipDescendants() }
                     continue
                 }
                 consider(url)
