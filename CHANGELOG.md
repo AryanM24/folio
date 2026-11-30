@@ -4,6 +4,10 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 
 ## [Unreleased]
 
+### Changed
+- **One window, with tabs.** Files open as tabs next to a Home tab (the workspace) instead of in windows of their own, so the file browser and everything you're editing stay together. The + in the tab bar goes Home. A tab can still be dragged out into its own window.
+- **No back and forward buttons in the workspace header.** ⌘[ and ⌘] still go back and forward from the Go menu.
+
 ### Added
 - **Start a video from Home.** *Start something* has a Video tile that opens an empty timeline. It’s also in *File › New in Library* and ⌘K (“New Video”).
 
