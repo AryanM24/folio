@@ -4,6 +4,8 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 
 ## [Unreleased]
 
+## [0.2.7] - 2026-11-30
+
 ### Changed
 - **One window, with tabs.** Files open as tabs next to a Home tab (the workspace) instead of in windows of their own, so the file browser and everything you're editing stay together. The + in the tab bar goes Home. A tab can still be dragged out into its own window.
 - **No back and forward buttons in the workspace header.** ⌘[ and ⌘] still go back and forward from the Go menu.
@@ -244,7 +246,8 @@ If you have 0.2.0, download 0.2.1 by hand once; after that Folio updates itself.
 ### Removed
 - The earlier browser-based editor. Folio is now a Mac app.
 
-[Unreleased]: https://github.com/AryanM24/folio/compare/v0.2.6...HEAD
+[Unreleased]: https://github.com/AryanM24/folio/compare/v0.2.7...HEAD
+[0.2.7]: https://github.com/AryanM24/folio/compare/v0.2.6...v0.2.7
 [0.2.6]: https://github.com/AryanM24/folio/compare/v0.2.5...v0.2.6
 [0.2.5]: https://github.com/AryanM24/folio/compare/v0.2.4...v0.2.5
 [0.2.4]: https://github.com/AryanM24/folio/compare/v0.2.3...v0.2.4
