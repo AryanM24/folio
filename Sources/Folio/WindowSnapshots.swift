@@ -50,7 +50,7 @@ enum WindowSnapshots {
         let safe = name.replacingOccurrences(of: "/", with: "-") + (dark ? " (dark)" : "")
         try? rep.representation(using: .png, properties: [:])?.write(to: folder.appending(path: "\(safe).png"))
         // Which tabs share this window, Home first, for checking WindowTabs without a display.
-        let tabs = (window.tabbedWindows ?? [window]).map { $0.tab.title }.joined(separator: " | ")
+        let tabs = WindowTabs.titles.joined(separator: " | ")
         try? Data((tabs + "\n").utf8).write(to: folder.appending(path: "\(safe).tabs.txt"))
     }
 }

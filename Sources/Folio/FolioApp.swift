@@ -37,7 +37,7 @@ struct FolioApp: App {
         // The workspace: the app's home window. The key predates the workspace (it was the
         // Welcome window's), and is kept so existing preferences carry over.
         Window("Folio", id: WorkspaceWindow.id) {
-            WorkspaceWindow()
+            HomeTabs { WorkspaceWindow() }
         }
         .windowStyle(.hiddenTitleBar)
         .windowResizability(.contentMinSize)

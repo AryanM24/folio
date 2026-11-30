@@ -1,6 +1,6 @@
 # Folio
 
-> Folio is a free, open-source (MIT) native macOS app that opens, edits and converts PDFs, documents, spreadsheets, images, video, audio, archives, code and fonts, entirely on your Mac. Version 0.2.7; needs macOS 15 or later on Apple silicon.
+> Folio is a free, open-source (MIT) native macOS app that opens, edits and converts PDFs, documents, spreadsheets, images, video, audio, archives, code and fonts, entirely on your Mac. Version 0.2.8; needs macOS 15 or later on Apple silicon.
 
 Folio is built in Swift and SwiftUI on Apple's own frameworks (PDFKit, the Cocoa text system, Core Image, AVFoundation, Vision). It has no account, analytics or telemetry; the only network request is a once-a-day update check with GitHub, which can be turned off. It also ships a `folio` command-line tool and a local MCP server so coding agents can convert, compress, preview and read files.
 

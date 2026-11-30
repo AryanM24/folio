@@ -100,6 +100,10 @@ struct WorkspaceCommands: Commands {
         CommandGroup(before: .windowList) {
             Button("Folio Workspace") { openWindow(id: WorkspaceWindow.id) }
                 .keyboardShortcut("0", modifiers: [.command, .shift])
+            Button("Show Next Tab") { WindowTabs.cycle(1) }
+                .keyboardShortcut("]", modifiers: [.command, .shift])
+            Button("Show Previous Tab") { WindowTabs.cycle(-1) }
+                .keyboardShortcut("[", modifiers: [.command, .shift])
             Divider()
         }
     }

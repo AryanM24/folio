@@ -4,6 +4,12 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 
 ## [Unreleased]
 
+## [0.2.8] - 2026-11-30
+
+### Changed
+- **Folio draws its own tab strip, Figma-style.** Home is a house icon at the start, each file shows its icon and name, unsaved files show a dot, and + goes Home. It replaces the standard macOS tab bar, sits at the same height on every tab, and matches Folio's look in light and dark.
+- Switch tabs with ⇧⌘] and ⇧⌘[, or from the Window menu. Right-click a tab to close it or move it to a window of its own.
+
 ## [0.2.7] - 2026-11-30
 
 ### Changed
@@ -246,7 +252,8 @@ If you have 0.2.0, download 0.2.1 by hand once; after that Folio updates itself.
 ### Removed
 - The earlier browser-based editor. Folio is now a Mac app.
 
-[Unreleased]: https://github.com/AryanM24/folio/compare/v0.2.7...HEAD
+[Unreleased]: https://github.com/AryanM24/folio/compare/v0.2.8...HEAD
+[0.2.8]: https://github.com/AryanM24/folio/compare/v0.2.7...v0.2.8
 [0.2.7]: https://github.com/AryanM24/folio/compare/v0.2.6...v0.2.7
 [0.2.6]: https://github.com/AryanM24/folio/compare/v0.2.5...v0.2.6
 [0.2.5]: https://github.com/AryanM24/folio/compare/v0.2.4...v0.2.5

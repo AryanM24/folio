@@ -46,12 +46,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
     }
 
-    /// The + in the tab bar opens Home, where Start something makes a new file.
-    @objc func newWindowForTab(_ sender: Any?) {
-        WindowTabs.showHome()
-        WorkspaceModel.shared.go(.home)
-    }
-
     /// Quit fast: documents are already saved as you type, so there is nothing to wait for
     /// beyond AppKit's own final autosave of any still-dirty document.
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { false }
