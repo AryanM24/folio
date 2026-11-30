@@ -26,13 +26,6 @@ public nonisolated extension FamilyConverter {
     static func resource(for job: Job) -> Resource { .cpu }
 }
 
-public nonisolated extension ConvertError {
-    /// What a 0.3 stub throws until its work package fills it in.
-    static func notYet(_ job: Job) -> ConvertError {
-        ConvertError(.unsupportedPair, "\(job.source.title) → \(job.target.title) is coming in Folio 0.3.")
-    }
-}
-
 public nonisolated enum ExtractKind: String, Codable, Sendable { case markdown, text }
 
 public nonisolated struct ExtractOptions: Sendable {

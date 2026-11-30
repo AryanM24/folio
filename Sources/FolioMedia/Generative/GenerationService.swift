@@ -167,16 +167,38 @@ nonisolated struct Downloader: Sendable {
             request.setValue(key, forHTTPHeaderField: provider == .elevenlabs ? "xi-api-key" : "Authorization")
         }
         let provider = self.provider
-        let (temp, response) = try await session.download(for: request, delegate: RedirectGuard { provider.isDownloadHost($0) })
-        defer { try? FileManager.default.removeItem(at: temp) }
+        // Streamed (not session.download) so the headers can refuse an oversized result before its body is fetched.
+        let (bytes, response) = try await session.bytes(for: request, delegate: RedirectGuard { provider.isDownloadHost($0) })
         guard let http = response as? HTTPURLResponse, http.statusCode == 200 else {
             throw FolioError("The result couldn't be downloaded (status \((response as? HTTPURLResponse)?.statusCode ?? 0)).")
         }
         let type = (http.value(forHTTPHeaderField: "Content-Type") ?? "").split(separator: ";").first.map { String($0).lowercased() }
         let ext = Self.types[type ?? ""] ?? url.pathExtension.lowercased()
         let k = try Self.kind(ext: ext, type: type, wanted: kind)
-        let size = (try? temp.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0
-        guard size > 0, size <= Self.maxBytes[k]! else { throw FolioError("The result was empty or larger than Folio accepts.") }
+        let cap = Self.maxBytes[k]!
+        guard http.expectedContentLength <= Int64(cap) else { throw FolioError("The result is larger than Folio accepts.") }
+        let temp = FileManager.default.temporaryDirectory.appending(path: "folio-download-\(UUID().uuidString)")
+        guard FileManager.default.createFile(atPath: temp.path(percentEncoded: false), contents: nil) else {
+            throw FolioError("Folio couldn't save the result.")
+        }
+        defer { try? FileManager.default.removeItem(at: temp) }
+        let handle = try FileHandle(forWritingTo: temp)
+        defer { try? handle.close() }
+        var chunk = Data()
+        var total = 0
+        for try await byte in bytes {
+            total += 1
+            // A server can omit or understate the length, so the cap holds for what actually arrives.
+            guard total <= cap else { throw FolioError("The result is larger than Folio accepts.") }
+            chunk.append(byte)
+            if chunk.count >= 1 << 20 {
+                try handle.write(contentsOf: chunk)
+                chunk.removeAll(keepingCapacity: true)
+            }
+        }
+        try handle.write(contentsOf: chunk)
+        try handle.close()
+        guard total > 0 else { throw FolioError("The result was empty or larger than Folio accepts.") }
         return try Self.place(temp, name: name, ext: ext, in: folder)
     }
 

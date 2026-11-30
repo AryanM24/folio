@@ -25,10 +25,6 @@ nonisolated enum Reverse {
         (try? videoKey(url, maxDimension: maxDimension)).flatMap { cache.existing($0, extension: "mov") }
     }
 
-    static func cachedAudio(for url: URL, cache: AnalysisCache = .shared) -> URL? {
-        (try? audioKey(url)).flatMap { cache.existing($0, extension: "caf") }
-    }
-
     /// The source time a reversed proxy shows at proxy time `t`.
     static func sourceTime(atReversed t: Time, duration: Time) -> Time { duration - t }
 

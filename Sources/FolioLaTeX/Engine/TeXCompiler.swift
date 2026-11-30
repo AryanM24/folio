@@ -273,7 +273,7 @@ nonisolated enum ProcessRunner {
             try? await Task.sleep(for: timeout)
             if process.isRunning {
                 collector.timedOut = true
-                process.terminate()
+                terminate(process)
             }
         }
         let status = await withTaskCancellationHandler {
@@ -281,15 +281,38 @@ nonisolated enum ProcessRunner {
             for await s in done.stream { status = s }
             return status
         } onCancel: {
-            process.terminate()
+            terminate(process)
         }
         timer.cancel()
         outPipe.fileHandleForReading.readabilityHandler = nil
         errPipe.fileHandleForReading.readabilityHandler = nil
-        collector.append(outPipe.fileHandleForReading.readDataToEndOfFile(), error: false)
-        collector.append(errPipe.fileHandleForReading.readDataToEndOfFile(), error: true)
+        collector.append(drain(outPipe.fileHandleForReading), error: false)
+        collector.append(drain(errPipe.fileHandleForReading), error: true)
         try Task.checkCancellation()
         return collector.output(status: status)
+    }
+
+    /// SIGTERM, then SIGKILL two seconds later if it's still there.
+    private static func terminate(_ process: Process) {
+        process.terminate()
+        DispatchQueue.global().asyncAfter(deadline: .now() + 2) { [weak process] in
+            if let process, process.isRunning { kill(process.processIdentifier, SIGKILL) }
+        }
+    }
+
+    /// What's left in the pipe right now, without waiting for EOF: a child that outlived the engine (a killed
+    /// latexmk's pdflatex) can keep the write end open forever.
+    private static func drain(_ handle: FileHandle) -> Data {
+        let fd = handle.fileDescriptor
+        _ = fcntl(fd, F_SETFL, fcntl(fd, F_GETFL) | O_NONBLOCK)
+        var data = Data()
+        var buffer = [UInt8](repeating: 0, count: 1 << 16)
+        while data.count < 4_000_000 {
+            let n = read(fd, &buffer, buffer.count)
+            if n <= 0 { break }
+            data.append(buffer, count: n)
+        }
+        return data
     }
 
     final class Collector: @unchecked Sendable {

@@ -34,8 +34,6 @@ public nonisolated struct CompoundFile: Sendable {
     let miniStream: [UInt8]
     public let entries: [Entry]
 
-    public static func isCompoundFile(_ data: Data) -> Bool { data.prefix(8).elementsEqual(signature) }
-
     public init(_ data: Data) throws(Failure) {
         let bytes = [UInt8](data)
         guard bytes.count >= 512, bytes.prefix(8).elementsEqual(Self.signature) else { throw .notCompoundFile }

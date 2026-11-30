@@ -183,8 +183,11 @@ public nonisolated enum LibArchive {
 
     /// Writes `items` (files and folders, each at the archive’s top level) as `format`. Folders are walked without
     /// following links; links are stored as links. `.DS_Store`, `__MACOSX` and `._*` files are left out.
-    /// `.gz`, `.bz2` and `.xz` take exactly one file.
-    public static func create(_ items: [URL], to output: URL, format: Format, level: Level = .normal) throws {
+    /// `.gz`, `.bz2` and `.xz` take exactly one file. A folder for which `skip` returns true (a denied folder found
+    /// below an allowed one) is left out with everything in it.
+    public static func create(
+        _ items: [URL], to output: URL, format: Format, level: Level = .normal, skip: (URL) -> Bool = { _ in false }
+    ) throws {
         let keys: Set<URLResourceKey> = [.isDirectoryKey, .isSymbolicLinkKey, .isRegularFileKey]
         if isSingleStream(format) {
             guard items.count == 1, let item = items.first, (try? item.resourceValues(forKeys: keys))?.isRegularFile == true
@@ -205,6 +208,10 @@ public nonisolated enum LibArchive {
                 if isJunk(url.lastPathComponent) {
                     // skipDescendants() after a file would skip the last folder instead.
                     guard (try? url.resourceValues(forKeys: [.isDirectoryKey]))?.isDirectory == true else { continue }
+                    walk.skipDescendants()
+                    continue
+                }
+                if (try? url.resourceValues(forKeys: [.isDirectoryKey]))?.isDirectory == true, skip(url) {
                     walk.skipDescendants()
                     continue
                 }

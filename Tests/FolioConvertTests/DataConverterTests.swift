@@ -80,6 +80,17 @@ struct DataConverterTests {
         #expect(try read(back.output) == "name = \"folio\"\n\n[build]\njobs = 2\n")
     }
 
+    @Test("Absurdly nested JSON and TOML are refused instead of overflowing the stack")
+    func deepNesting() {
+        let json = String(repeating: "[", count: 200_000)
+        #expect(throws: DataTools.Failure.self) { try DataTools.parseJSON(Data(json.utf8)) }
+        let toml = "a = " + String(repeating: "[", count: 200_000)
+        #expect(throws: DataTools.Failure.self) { try DataTools.parseTOML(Data(toml.utf8)) }
+        // The limit leaves room for real files.
+        let deep = String(repeating: "[", count: 128) + String(repeating: "]", count: 128)
+        #expect(throws: Never.self) { try DataTools.parseJSON(Data(deep.utf8)) }
+    }
+
     @Test("JSON5 and JSONC become JSON")
     func json5() async throws {
         let folder = try scratchFolder()

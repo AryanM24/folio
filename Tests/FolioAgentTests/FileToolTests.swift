@@ -116,6 +116,20 @@ struct FindToolTests {
         #expect(sorted.structured["truncated"] == true)
     }
 
+    @Test func walkSkipsFoldersThePolicyDenies() async throws {
+        let root = try makeTempFolder()
+        // With home = root, `Library` and `.ssh` below it are denied even though root is allowed.
+        for dir in ["Library", ".ssh", "ok"] {
+            try FileManager.default.createDirectory(at: root.appending(path: dir), withIntermediateDirectories: true)
+            try Data(dir.utf8).write(to: root.appending(path: "\(dir)/file.txt"))
+        }
+        let context = ToolContext(policy: PathPolicy(roots: [root], home: root, cwd: root))
+        let result = try await MCPTools.find.call(Arguments(["paths": [.string(root.path)], "include_hidden": true]), context)
+        let paths = result.structured["files"]?.array?.compactMap { $0["path"]?.string } ?? []
+        #expect(paths.count == 1)
+        #expect(paths.first?.hasSuffix("/ok/file.txt") == true)
+    }
+
     @Test func refusesFoldersOutsideTheRoots() async throws {
         let root = try makeTempFolder()
         let result = try await call(MCPTools.find, ["paths": ["/etc"]], root: root)

@@ -54,7 +54,6 @@ final class AgentChat {
 
     /// Which of the two commands this Mac has.
     var available: [AgentCLI] { AgentCLI.allCases.filter { environment.locate($0) != nil } }
-    var canResume: Bool { sessions[cli] != nil }
 
     /// The `folio` binary to serve the tools: the helper in the app bundle, the CLI beside a SwiftPM build,
     /// or this executable when it is the CLI itself (the same choice `folio connect` makes).

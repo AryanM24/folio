@@ -57,9 +57,6 @@ extension EditorController {
         UserDefaults.standard.set(size, forKey: EditorSettings.Key.fontSize)
     }
     func resetZoom() { UserDefaults.standard.set(EditorSettings.defaultFontSize, forKey: EditorSettings.Key.fontSize) }
-    func toggleWrap() { UserDefaults.standard.set(!settings.wrapLines, forKey: EditorSettings.Key.wrapLines) }
-    func toggleLineNumbers() { UserDefaults.standard.set(!settings.showLineNumbers, forKey: EditorSettings.Key.showLineNumbers) }
-    func toggleInvisibles() { UserDefaults.standard.set(!settings.showInvisibles, forKey: EditorSettings.Key.showInvisibles) }
 
     // MARK: Format (encoding, line endings)
 

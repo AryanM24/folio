@@ -4,6 +4,14 @@ import Testing
 
 @Suite("Formula engine")
 struct FormulaEngineTests {
+    @Test func deeplyNestedFormulaIsASyntaxErrorNotACrash() {
+        let huge = String(repeating: "(", count: 100_000) + "1" + String(repeating: ")", count: 100_000)
+        #expect(Parser.parse(huge) == .error(.syntax))
+        // Under the length cap but past the depth cap.
+        let deep = String(repeating: "(", count: 1_000) + "1" + String(repeating: ")", count: 1_000)
+        #expect(Parser.parse(deep) == .error(.syntax))
+    }
+
     @Test func computesFormulaCells() {
         let wb = makeWorkbook(["A1": "2", "A2": "3", "A3": "=A1*A2"])
         #expect(value("A3", in: wb) == .number(6))

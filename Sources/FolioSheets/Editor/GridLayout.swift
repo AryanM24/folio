@@ -119,5 +119,4 @@ enum GridPalette {
     static let muted = NSColor(Hero.muted)
     static let accent = NSColor(Hero.accent)
     static let danger = NSColor(Hero.danger)
-    static let frozenShadow = NSColor(Hero.border)
 }

@@ -16,7 +16,8 @@ public actor MCPServer {
     let defaultPolicy: PathPolicy
     private(set) var policy: PathPolicy
     private var clientHasRoots = false
-    private var running: [String: Task<Void, Never>] = [:]
+    /// The token tells a request's own `finished` from a cancelled one's late call, once the id has been reused.
+    private var running: [String: (token: UUID, task: Task<Void, Never>)] = [:]
     private var pending: [String: CheckedContinuation<JSONValue?, Never>] = [:]
     private var rootsTask: Task<Void, Never>?
     private var nextRequest = 0
@@ -63,7 +64,7 @@ public actor MCPServer {
 
     /// Waits until no tool call is running.
     func drain() async {
-        while let task = running.values.first { await task.value }
+        while let entry = running.values.first { await entry.task.value }
     }
 
     // MARK: Incoming
@@ -92,7 +93,7 @@ public actor MCPServer {
                     "capabilities": ["tools": ["listChanged": false]],
                     "serverInfo": ["name": "folio", "title": "Folio", "version": .string(Version.current)],
                     "instructions":
-                        "Folio converts, compresses, previews and reads local files on this Mac with built-in engines. Call folio_inspect first to see what a file can become. Folio only writes new files; it never changes or deletes inputs.",
+                        "Folio converts, compresses, previews and reads local files on this Mac with built-in engines. Call folio_inspect first to see what a file can become. Folio writes new files and never changes or deletes inputs, except folio_rename and folio_space restore, which change files only when dry_run is false.",
                 ], id: id)
         case "ping":
             reply([:], id: id)
@@ -110,7 +111,7 @@ public actor MCPServer {
         case "notifications/initialized", "notifications/roots/list_changed":
             if clientHasRoots { refreshRoots() }
         case "notifications/cancelled":
-            if let id = params["requestId"] { running.removeValue(forKey: Self.key(id))?.cancel() }
+            if let id = params["requestId"] { running.removeValue(forKey: Self.key(id))?.task.cancel() }
         default:
             break  // other notifications need no action
         }
@@ -130,7 +131,8 @@ public actor MCPServer {
             progress?(fraction, name)
             job.progress(fraction)
         }
-        running[key] = Task {
+        let token = UUID()
+        let task = Task {
             let started = ContinuousClock.now
             job.start()
             let policy = await self.policyForCall()
@@ -148,11 +150,14 @@ public actor MCPServer {
             if !Task.isCancelled {
                 self.reply(Self.result(output, tool: tool.name, durationMs: Agent.milliseconds(since: started)), id: id)
             }
-            self.finished(key)
+            self.finished(key, token: token)
         }
+        running[key] = (token, task)
     }
 
-    private func finished(_ key: String) { running[key] = nil }
+    private func finished(_ key: String, token: UUID) {
+        if running[key]?.token == token { running[key] = nil }
+    }
 
     /// Ids of requests still running, for tests.
     var runningCount: Int { running.count }

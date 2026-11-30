@@ -31,8 +31,6 @@ final class ProjectStore: Observable {
         return storage
     }
 
-    var isInGesture: Bool { gesture != nil }
-
     /// Applies `body` to a copy and keeps it if it didn't throw, as one undo step named
     /// `actionName` ("Split Clip"). A throw or a no-op change leaves no trace.
     @discardableResult

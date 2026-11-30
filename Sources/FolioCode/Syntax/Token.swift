@@ -74,7 +74,6 @@ nonisolated enum Char {
     static func isIdent(_ c: UInt16) -> Bool { isLetter(c) || isDigit(c) }
     static func isUpper(_ c: UInt16) -> Bool { c >= 65 && c <= 90 }
     static func isSpace(_ c: UInt16) -> Bool { c == 32 || c == 9 }
-    static func isHex(_ c: UInt16) -> Bool { isDigit(c) || (c >= 97 && c <= 102) || (c >= 65 && c <= 70) }
 }
 
 nonisolated extension UnsafeBufferPointer<UInt16> {

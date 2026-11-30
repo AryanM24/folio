@@ -244,8 +244,4 @@ import Testing
         recipe.layers = [Layer(name: "Group", content: .group(GroupSpec(layers: [Layer(name: "Retouch", content: .retouch([redact]))])))]
         #expect(recipe.containsRedaction, "found inside groups too")
     }
-
-    @Test func inpaintModelStaysUninstalled() {
-        #expect(!InpaintModel.isInstalled)
-    }
 }

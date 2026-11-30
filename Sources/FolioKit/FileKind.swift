@@ -159,7 +159,6 @@ public nonisolated extension UTType {
     static let ac3 = system("public.ac3-audio")
     static let w64 = system("com.sony.wave64")
     static let m4b = system("com.apple.protected-mpeg-4-audio-b")
-    static let threeGPP = system("public.3gpp")
     static let dv = system("public.dv-movie")
     static let mkv = UTType(importedAs: "org.matroska.mkv", conformingTo: .movie)
     static let webm = system("org.webmproject.webm")

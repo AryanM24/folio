@@ -2,6 +2,7 @@
 import CoreImage
 import CoreVideo
 import FolioImage
+import FolioKit
 public import Foundation
 
 /// Doubles a video's resolution, frame by frame, through FolioImage's `SuperResolution`.
@@ -46,7 +47,7 @@ public nonisolated enum VideoUpscaler {
             asset: asset, track: track, to: silent, width: width * 2, height: height * 2, transform: transform,
             duration: duration.seconds, progress: progress)
 
-        let destination = unique(in: folder, name: url.deletingPathExtension().lastPathComponent + " 2x", ext: "mov")
+        let destination = FolioTool.unique(in: folder, name: url.deletingPathExtension().lastPathComponent + " 2x", ext: "mov")
         let audio = try await asset.loadTracks(withMediaType: .audio)
         if audio.isEmpty {
             try FileManager.default.moveItem(at: silent, to: destination)
@@ -131,16 +132,6 @@ public nonisolated enum VideoUpscaler {
             throw IntelligenceError(.unsupportedInput, "Folio couldn't add the audio back.")
         }
         try await export.export(to: destination, as: .mov)
-    }
-
-    private static func unique(in folder: URL, name: String, ext: String) -> URL {
-        var candidate = folder.appending(path: "\(name).\(ext)")
-        var n = 2
-        while FileManager.default.fileExists(atPath: candidate.path(percentEncoded: false)) {
-            candidate = folder.appending(path: "\(name) \(n).\(ext)")
-            n += 1
-        }
-        return candidate
     }
 
     /// The reader and writer, used from one queue job at a time (the loop awaits each).

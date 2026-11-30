@@ -1,4 +1,5 @@
 import AppKit
+import FolioKit
 public import Foundation
 import NaturalLanguage
 import PDFKit
@@ -81,14 +82,7 @@ public nonisolated enum Translator {
 
     static func outputURL(for input: URL, language: String, ext: String) -> URL {
         let name = input.deletingPathExtension().lastPathComponent + " (\(Translator.name(of: language)))"
-        let folder = input.deletingLastPathComponent()
-        var candidate = folder.appending(path: "\(name).\(ext)")
-        var n = 2
-        while FileManager.default.fileExists(atPath: candidate.path(percentEncoded: false)) {
-            candidate = folder.appending(path: "\(name) \(n).\(ext)")
-            n += 1
-        }
-        return candidate
+        return FolioTool.unique(in: input.deletingLastPathComponent(), name: name, ext: ext)
     }
 
     // MARK: Strings

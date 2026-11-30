@@ -228,6 +228,10 @@ public nonisolated enum SpaceCLI {
             if process.isRunning {
                 buffer.lock.withLock { buffer.timedOut = true }
                 process.terminate()
+                // Kill it if it ignores SIGTERM, so the read and wait below can't hang.
+                DispatchQueue.global().asyncAfter(deadline: .now() + 2) {
+                    if process.isRunning { kill(process.processIdentifier, SIGKILL) }
+                }
             }
         }
         DispatchQueue.global().asyncAfter(deadline: .now() + timeout, execute: watchdog)

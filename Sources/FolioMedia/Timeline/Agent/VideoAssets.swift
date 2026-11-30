@@ -5,8 +5,6 @@ public import Foundation
 public nonisolated extension VideoAgent {
     /// Where shared assets live (a user-visible folder).
     static var assetsFolder: URL { AssetLibrary.shared.root }
-    /// Where saved skills live (a user-visible folder).
-    static var skillsFolder: URL { SkillLibrary.shared.root }
 
     /// `get_assets`: the assets, filtered by `query` (in the name) or `kind` (video, audio, image, lut), paged.
     static func assets(request: Data) throws -> Data {

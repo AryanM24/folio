@@ -122,6 +122,26 @@ nonisolated struct FindQuery: Sendable {
     }
 }
 
+/// Set from the task's cancellation handler so a walk on a GCD thread can see it (`Task.isCancelled` can't be read there).
+private final class CancelFlag: @unchecked Sendable {
+    private let lock = NSLock()
+    private var set = false
+    var isSet: Bool { lock.withLock { set } }
+    func cancel() { lock.withLock { set = true } }
+}
+
+/// Runs a blocking walk on a GCD thread so it doesn't hold one of the few threads Swift concurrency shares between tasks.
+private func offPool<T: Sendable>(_ work: @escaping @Sendable (@Sendable () -> Bool) -> T) async -> T {
+    let flag = CancelFlag()
+    return await withTaskCancellationHandler {
+        await withCheckedContinuation { continuation in
+            DispatchQueue.global(qos: .userInitiated).async { continuation.resume(returning: work { flag.isSet }) }
+        }
+    } onCancel: {
+        flag.cancel()
+    }
+}
+
 extension Agent {
     struct Found: Sendable {
         let url: URL
@@ -129,17 +149,22 @@ extension Agent {
         let modified: Date?
     }
 
-    static func findFiles(_ paths: [String], query: FindQuery, context: ToolContext) async -> ToolOutput {
-        let start = ContinuousClock.now
+    struct Walk: Sendable {
         var found: [Found] = []
         var errors: [JSONValue] = []
-        let keys: [URLResourceKey] = [.isRegularFileKey, .isDirectoryKey, .isPackageKey, .fileSizeKey, .contentModificationDateKey]
-        let scanCap = 2_000_000
         var scanned = 0
+    }
+
+    static let walkScanCap = 2_000_000
+
+    /// The blocking directory walk; run it off the cooperative pool (see ``offPool(_:)``).
+    static func walk(_ paths: [String], query: FindQuery, context: ToolContext, cancelled: @Sendable () -> Bool) -> Walk {
+        var out = Walk()
+        let keys: [URLResourceKey] = [.isRegularFileKey, .isDirectoryKey, .isPackageKey, .fileSizeKey, .contentModificationDateKey]
         for path in paths {
             let root: URL
             do { root = try existingFile(path, context: context) } catch {
-                errors.append(["path": .string(path), "error": JSONValue(encoding: Engine.wrap(error))])
+                out.errors.append(["path": .string(path), "error": JSONValue(encoding: Engine.wrap(error))])
                 continue
             }
             func consider(_ url: URL) {
@@ -148,7 +173,7 @@ extension Agent {
                 guard isItem else { return }
                 let bytes = v.isPackage == true ? size(of: url) : Int64(v.fileSize ?? 0)
                 if query.matches(url, bytes: bytes, modified: v.contentModificationDate) {
-                    found.append(Found(url: url, bytes: bytes, modified: v.contentModificationDate))
+                    out.found.append(Found(url: url, bytes: bytes, modified: v.contentModificationDate))
                 }
             }
             let rootValues = try? root.resourceValues(forKeys: [.isDirectoryKey, .isPackageKey])
@@ -160,15 +185,32 @@ extension Agent {
             if !query.includeHidden { options.insert(.skipsHiddenFiles) }
             if !query.recursive { options.insert(.skipsSubdirectoryDescendants) }
             let walker = FileManager.default.enumerator(at: root, includingPropertiesForKeys: keys, options: options) { url, error in
-                errors.append(["path": .string(url.path), "error": .string(error.localizedDescription)])
+                out.errors.append(["path": .string(url.path), "error": .string(error.localizedDescription)])
                 return true
             }
             while let url = walker?.nextObject() as? URL {
-                scanned += 1
-                if scanned > scanCap || Task.isCancelled { break }
+                out.scanned += 1
+                if out.scanned > walkScanCap || cancelled() { break }
+                // Only the root was checked up front; a denied folder below it (~/.ssh under an allowed home) must not be listed.
+                if (try? url.resourceValues(forKeys: [.isDirectoryKey]))?.isDirectory == true,
+                    (try? context.policy.check(url.path, .read)) == nil
+                {
+                    walker?.skipDescendants()
+                    continue
+                }
                 consider(url)
             }
         }
+        return out
+    }
+
+    static func findFiles(_ paths: [String], query: FindQuery, context: ToolContext) async -> ToolOutput {
+        let start = ContinuousClock.now
+        let walked = await offPool { cancelled in walk(paths, query: query, context: context, cancelled: cancelled) }
+        let found = walked.found
+        let errors = walked.errors
+        let scanned = walked.scanned
+        let scanCap = walkScanCap
 
         var structured: [String: JSONValue] = [:]
         var text: [String] = []
@@ -251,7 +293,10 @@ extension Agent {
         guard let handle = try? FileHandle(forReadingFrom: url) else { return nil }
         defer { try? handle.close() }
         var hasher = SHA256()
-        while let chunk = try? handle.read(upToCount: 1 << 20), !chunk.isEmpty { hasher.update(data: chunk) }
+        while let chunk = try? handle.read(upToCount: 1 << 20), !chunk.isEmpty {
+            if Task.isCancelled { return nil }
+            hasher.update(data: chunk)
+        }
         return hasher.finalize().map { String(format: "%02x", $0) }.joined()
     }
 }

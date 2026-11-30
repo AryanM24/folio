@@ -45,9 +45,14 @@ nonisolated indirect enum Expr: Sendable, Equatable {
 nonisolated struct Parser {
     private let tokens: [Token]
     private var pos = 0
+    /// Nesting of parens, calls and unary signs; bounded so hostile input can't overflow the stack.
+    private var depth = 0
+    private static let maxDepth = 64
+    private static let maxLength = 8192
 
     /// Parse formula text (without the leading "="). Syntax errors become `.error(.syntax)`.
     static func parse(_ formula: String) -> Expr {
+        guard formula.utf8.count <= maxLength else { return .error(.syntax) }
         var p = Parser(tokens: Tokenizer.tokenize(formula))
         guard !p.tokens.isEmpty else { return .error(.syntax) }
         guard let e = p.expression(0), p.pos == p.tokens.count else { return .error(.syntax) }
@@ -81,6 +86,9 @@ nonisolated struct Parser {
     }
 
     private mutating func unary() -> Expr? {
+        depth += 1
+        defer { depth -= 1 }
+        guard depth <= Parser.maxDepth else { return nil }
         if case .op(let op)? = current, op == "-" || op == "+" {
             pos += 1
             guard let operand = unary() else { return nil }
@@ -109,12 +117,17 @@ nonisolated struct Parser {
         case .reference(let r): return .reference(r)
         case .name(let n): return .name(n)
         case .lparen:
-            guard let inner = expression(0), current == .rparen else { return nil }
+            depth += 1
+            defer { depth -= 1 }
+            guard depth <= Parser.maxDepth, let inner = expression(0), current == .rparen else { return nil }
             pos += 1
             return inner
         case .function(let name):
             guard current == .lparen else { return nil }
             pos += 1
+            depth += 1
+            defer { depth -= 1 }
+            guard depth <= Parser.maxDepth else { return nil }
             var args: [Expr] = []
             if current == .rparen { pos += 1; return .call(name, args) }
             while true {

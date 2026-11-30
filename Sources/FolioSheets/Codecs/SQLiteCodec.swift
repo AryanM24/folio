@@ -26,8 +26,6 @@ public nonisolated enum SQLiteCodec {
         public var skipped: [String]
     }
 
-    public static func isDatabase(_ data: Data) -> Bool { data.prefix(16).elementsEqual(Array("SQLite format 3\0".utf8)) }
-
     /// Opens the file at `url` read-only and immutable.
     public static func read(_ url: URL) throws(Failure) -> Report {
         guard var components = URLComponents(url: url, resolvingAgainstBaseURL: false) else { throw .unreadable("bad path") }

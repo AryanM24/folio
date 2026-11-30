@@ -270,6 +270,10 @@ nonisolated enum SpaceCLI {
                 if process.isRunning {
                     timedOut.set()
                     process.terminate()
+                    // A CLI that ignores SIGTERM would otherwise hang the call; kill it after a grace period.
+                    DispatchQueue.global().asyncAfter(deadline: .now() + 2) {
+                        if process.isRunning { kill(process.processIdentifier, SIGKILL) }
+                    }
                 }
             }
         }

@@ -18,6 +18,10 @@ public nonisolated enum DataTools {
 
     // MARK: JSON and JSON5
 
+    /// Deepest nesting the JSON and TOML parsers accept. They recurse, and agent tools run on
+    /// worker threads with 512 KB stacks, where 512 levels of a debug build already overflow.
+    static let maxDepth = 128
+
     /// Parses JSON. With `json5`, also comments, trailing commas, single quotes, unquoted keys, hex numbers,
     /// leading `+` and bare decimal points (JSON5 and JSONC).
     public static func parseJSON(_ data: Data, json5: Bool = false) throws(Failure) -> Value {
@@ -82,6 +86,8 @@ public nonisolated enum DataTools {
         let bytes: [UInt8]
         let json5: Bool
         var i = 0
+        /// Open `{`/`[` count; bounded so a pathological file can't overflow the stack.
+        var depth = 0
 
         init(bytes: [UInt8], json5: Bool) {
             self.bytes = bytes
@@ -121,6 +127,12 @@ public nonisolated enum DataTools {
         mutating func parse() throws(Failure) -> Value {
             skip()
             guard i < bytes.count else { throw fail("it ends too early") }
+            let opens = bytes[i] == UInt8(ascii: "{") || bytes[i] == UInt8(ascii: "[")
+            if opens {
+                depth += 1
+                guard depth <= DataTools.maxDepth else { throw fail("nested too deeply") }
+            }
+            defer { if opens { depth -= 1 } }
             switch bytes[i] {
             case UInt8(ascii: "{"):
                 i += 1
@@ -526,6 +538,8 @@ nonisolated struct TOMLParser {
     let bytes: [UInt8]
     var i = 0
     var line = 1
+    /// Open `[`/`{` count; bounded so a pathological file can't overflow the stack.
+    var depth = 0
     let root = TOMLTable()
     var current: TOMLTable
 
@@ -666,6 +680,12 @@ nonisolated struct TOMLParser {
 
     mutating func value() throws(Failure) -> TOMLTable.Item {
         guard let b = peek else { throw fail("a value is missing") }
+        let opens = b == UInt8(ascii: "[") || b == UInt8(ascii: "{")
+        if opens {
+            depth += 1
+            guard depth <= DataTools.maxDepth else { throw fail("nested too deeply") }
+        }
+        defer { if opens { depth -= 1 } }
         switch b {
         case UInt8(ascii: "\""), UInt8(ascii: "'"): return .value(.string(try string()))
         case UInt8(ascii: "["):

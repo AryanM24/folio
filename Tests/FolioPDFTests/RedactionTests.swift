@@ -74,6 +74,27 @@ import Testing
         #expect(throws: FolioError.self) { try RedactionFinder.verify(Self.sample, removed: [match], original: [:]) }
     }
 
+    @Test func scrubDropsMatchedTextFromTitleAndBookmarks() throws {
+        let document = Fixtures.document(pages: 1, extra: [0: "Write to alice@example.com today"])
+        let matches = try RedactionFinder.find(in: document, kinds: [.email])
+        document.documentAttributes = [
+            PDFDocumentAttribute.titleAttribute: "Letter to Alice@Example.com", PDFDocumentAttribute.authorAttribute: "Bob",
+        ]
+        let root = PDFOutline()
+        let leaky = PDFOutline(), fine = PDFOutline()
+        leaky.label = "alice@example.com"
+        fine.label = "Intro"
+        root.insertChild(leaky, at: 0)
+        root.insertChild(fine, at: 1)
+        document.outlineRoot = root
+
+        RedactionFinder.scrubMetadata(document, matches: matches)
+        #expect(document.documentAttributes?[PDFDocumentAttribute.titleAttribute] == nil)
+        #expect(document.documentAttributes?[PDFDocumentAttribute.authorAttribute] as? String == "Bob")
+        #expect(document.outlineRoot?.numberOfChildren == 1)
+        #expect(document.outlineRoot?.child(at: 0)?.label == "Intro")
+    }
+
     @Test func toolRefusesWhenNothingMatches() async throws {
         let folder = try Fixtures.temporaryFolder()
         let input = try Fixtures.write(Fixtures.document(pages: 1), to: folder, name: "plain")

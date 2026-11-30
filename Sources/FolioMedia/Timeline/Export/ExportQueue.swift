@@ -27,7 +27,6 @@ public nonisolated final class ExportQueue: Sendable {
         public var warnings: [String] = []
         /// The finished job's result, as JSON.
         public var result: Data?
-        public var queuedAt = Date()
     }
 
     public struct Outcome: Sendable {

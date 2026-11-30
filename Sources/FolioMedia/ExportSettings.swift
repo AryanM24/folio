@@ -81,7 +81,6 @@ nonisolated struct MediaEdits: Equatable, Sendable {
 
     static let speeds: [Double] = [0.5, 1, 1.5, 2]
 
-    var changesGeometry: Bool { quarterTurns % 4 != 0 || flipHorizontal || flipVertical }
     var isIdentity: Bool { self == MediaEdits() }
 
     /// Speed changes retime audio, which passthrough can't do, so they force a re-encode.

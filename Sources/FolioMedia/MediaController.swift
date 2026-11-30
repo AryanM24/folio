@@ -143,8 +143,6 @@ final class MediaController {
     func markOut() { selection = MediaMath.settingPoint(player.currentTime(), isIn: false, current: selection, duration: duration) }
     func clearSelection() { selection = nil }
 
-    var canTrim: Bool { playerView?.canBeginTrimming ?? false }
-
     /// AVPlayerView's own trim bar. On OK, its handles become the selection.
     func beginTrim() {
         guard let view = playerView, view.canBeginTrimming else { NSSound.beep(); return }

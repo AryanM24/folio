@@ -48,7 +48,6 @@ final class PDFEditorModel {
     var currentPageIndex = 0
     var scale: CGFloat = 1
     var twoUp = false
-    var sidebarVisible = true
     var sidebarTab: SidebarTab = .pages
     /// Pages selected in the thumbnail sidebar, by index. Page commands act on these,
     /// or on the current page when the set is empty.

@@ -162,8 +162,15 @@ struct TonePanel: View {
             let types = ["cube", "3dl"].compactMap { UTType(filenameExtension: $0) }
             guard let url = await Exporter.pick(types: types, multiple: false).first else { return }
             do {
-                let data = try Data(contentsOf: url)
-                _ = try CubeLUT(data: data)
+                // Read and parse off the main thread; a real LUT is well under a few MB.
+                let data = try await offCooperativePool {
+                    if let size = try url.resourceValues(forKeys: [.fileSizeKey]).fileSize, size > 64 << 20 {
+                        throw FolioError("That file is too large for a color lookup table (the limit is 64 MB).")
+                    }
+                    let data = try Data(contentsOf: url)
+                    _ = try CubeLUT(data: data)
+                    return data
+                }
                 let id = model.document.assets.put(data)
                 let name = url.deletingPathExtension().lastPathComponent
                 model.commit("Load LUT") { $0.tone.lut = LUTRef(asset: id, name: name) }

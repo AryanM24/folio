@@ -224,7 +224,10 @@ public nonisolated enum Agent {
         var outputs: [URL]
         do {
             try Task.checkCancellation()
-            outputs = try await tool.run(inputs, values)
+            let policy = context.policy
+            outputs = try await ArchiveTools.$skipFolder.withValue(.init({ (try? policy.check($0.path, .read)) == nil })) {
+                try await tool.run(inputs, values)
+            }
             if let destination { outputs = try move(outputs, into: destination) }
         } catch {
             return failAll(error)

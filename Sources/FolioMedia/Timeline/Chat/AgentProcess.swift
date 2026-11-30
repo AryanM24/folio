@@ -93,13 +93,21 @@ nonisolated final class AgentProcess: Sendable {
             status: process.terminationStatus, errorText: text.trimmingCharacters(in: .whitespacesAndNewlines), wasStopped: stopped)
     }
 
-    /// Adds `chunk` to the partial line in `buffer` and returns the lines it completed.
+    /// Adds `chunk` to the partial line in `buffer` and returns the lines it completed. A partial line past 1 MB is
+    /// returned as a line of its own, so a tool that never writes a newline can't grow the buffer without bound.
     static func lines(adding chunk: Data, to buffer: inout Data) -> [String] {
         buffer.append(chunk)
         var out: [String] = []
-        while let newline = buffer.firstIndex(of: 0x0A) {
-            out.append(String(decoding: buffer[buffer.startIndex..<newline], as: UTF8.self))
-            buffer = Data(buffer[buffer.index(after: newline)...])
+        var start = buffer.startIndex
+        while let newline = buffer[start...].firstIndex(of: 0x0A) {
+            out.append(String(decoding: buffer[start..<newline], as: UTF8.self))
+            start = buffer.index(after: newline)
+        }
+        // Trim once per chunk, not once per line.
+        buffer = Data(buffer[start...])
+        if buffer.count > 1_000_000 {
+            out.append(String(decoding: buffer, as: UTF8.self))
+            buffer = Data()
         }
         return out
     }

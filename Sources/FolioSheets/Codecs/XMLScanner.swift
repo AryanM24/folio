@@ -106,9 +106,18 @@ nonisolated enum ZipPackage {
         guard let entry = archive[trimmed] else { return nil }
         guard Int64(entry.uncompressedSize) <= maxPartSize else { throw .unreadableFile("Part of this file is too large to open.") }
         var out = Data()
+        var tooLarge = false
         do {
-            _ = try archive.extract(entry, skipCRC32: true) { out.append($0) }
+            // The declared size is the zip's own claim; the cap has to hold for what's really inflated.
+            _ = try archive.extract(entry, skipCRC32: true) {
+                out.append($0)
+                if Int64(out.count) > maxPartSize {
+                    tooLarge = true
+                    throw CocoaError(.fileReadTooLarge)
+                }
+            }
         } catch {
+            if tooLarge { throw .unreadableFile("Part of this file is too large to open.") }
             throw .unreadableFile("Part of the file is damaged and couldn't be decompressed.")
         }
         return out

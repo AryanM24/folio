@@ -7,9 +7,25 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 ### Changed
 - **One window, with tabs.** Files open as tabs next to a Home tab (the workspace) instead of in windows of their own, so the file browser and everything you're editing stay together. The + in the tab bar goes Home. A tab can still be dragged out into its own window.
 - **No back and forward buttons in the workspace header.** ⌘[ and ⌘] still go back and forward from the Go menu.
+- Motion follows one set of timings everywhere, opens a beat slower than it closes, and turns off with Reduce Motion. Hovers and selections that used to pop now ease.
+- Spacing in the workspace, Settings, ⌘K and the shelf sits on one grid, and small click targets are bigger.
 
 ### Added
 - **Start a video from Home.** *Start something* has a Video tile that opens an empty timeline. It’s also in *File › New in Library* and ⌘K (“New Video”).
+
+### Fixed
+- A spreadsheet formula, JSON or TOML file nested thousands of levels deep no longer crashes Folio. Formulas past Excel's own limits (8,192 characters, 64 levels) show a syntax error.
+- `folio_find` and `archive.create` no longer reach into off-limits folders (`~/.ssh`, `~/Library` and the rest) below a folder they were allowed to read.
+- Redacting a PDF also removes the matched text from its title, author, subject, keywords and bookmarks.
+- An XLSX or ODS file that lies about its size inside the zip can't inflate past the size cap.
+- A LaTeX compile, Space command or agent process that won't stop on time is now force-quit, so a timeout always ends the call.
+- A failed update no longer leaves a downloaded copy of the app behind, and the update unzip no longer ties up a worker thread.
+- AI-generated media downloads stop at the size cap while they download, not after.
+- Job titles shared with the menu-bar shelf no longer include file names, since other apps on the Mac can see them.
+- Searching big folders with `folio_find` runs off Folio's worker threads and stops promptly when cancelled. A cancelled agent request can no longer clobber a newer one with the same id.
+- Loading a LUT in the image editor no longer freezes the window, and very large LUT files are refused.
+- The MCP server's instructions now say plainly that `folio_rename` and `folio_space restore` change files when `dry_run` is false.
+
 
 ## [0.2.6] - 2026-11-29
 

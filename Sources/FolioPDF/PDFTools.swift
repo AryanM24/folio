@@ -324,6 +324,7 @@ nonisolated enum PDFToolJobs {
                 document.removePage(at: index)
                 document.insert(page, at: index)
             }
+            RedactionFinder.scrubMetadata(document, matches: matches)
             let data = try PDFOperations.data(document)
             guard let reopened = PDFDocument(data: data) else { throw FolioError("Folio couldn't write the redacted PDF.") }
             try RedactionFinder.verify(reopened, removed: matches, original: original)

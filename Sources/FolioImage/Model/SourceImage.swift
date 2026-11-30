@@ -280,9 +280,6 @@ public nonisolated final class SourceImage: @unchecked Sendable {
         return output.transformed(by: fit, highQualityDownsample: true)
     }
 
-    /// The cached subject mask, if it was already computed.
-    var cachedSubjectMask: CIImage? { foregroundMask.withLock { $0 } }
-
     // MARK: SVG
 
     /// True when the bytes are an SVG document (ImageIO can not decode those).

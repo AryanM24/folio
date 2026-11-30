@@ -170,8 +170,8 @@ extension Updater {
 
     /// Numeric dotted versions: "0.10.0" is newer than "0.9.3".
     nonisolated static func isNewer(_ candidate: String, than installed: String) -> Bool {
-        let a = candidate.split(separator: ".").map { Int($0) ?? 0 }
-        let b = installed.split(separator: ".").map { Int($0) ?? 0 }
+        let a = candidate.split(separator: ".").map { Int($0.prefix { $0.isNumber }) ?? 0 }
+        let b = installed.split(separator: ".").map { Int($0.prefix { $0.isNumber }) ?? 0 }
         for i in 0..<max(a.count, b.count) {
             let x = i < a.count ? a[i] : 0
             let y = i < b.count ? b[i] : 0
@@ -210,14 +210,23 @@ extension Updater {
 
         let folder = try FileManager.default.url(
             for: .itemReplacementDirectory, in: .userDomainMask, appropriateFor: bundle, create: true)
-        let unzip = Process()
-        unzip.executableURL = URL(fileURLWithPath: "/usr/bin/ditto")
-        unzip.arguments = ["-x", "-k", file.path, folder.path]
-        try unzip.run()
-        unzip.waitUntilExit()
         let app = folder.appending(path: "Folio.app")
-        guard unzip.terminationStatus == 0 else { throw UpdateError("The download couldn't be unpacked.") }
-        try verify(app, version: release.version)
+        do {
+            let unzip = Process()
+            unzip.executableURL = URL(fileURLWithPath: "/usr/bin/ditto")
+            unzip.arguments = ["-x", "-k", file.path, folder.path]
+            // Not waitUntilExit: that would park one of the few cooperative threads for the whole unzip.
+            let status: Int32 = try await withCheckedThrowingContinuation { continuation in
+                unzip.terminationHandler = { continuation.resume(returning: $0.terminationStatus) }
+                do { try unzip.run() } catch { continuation.resume(throwing: error) }
+            }
+            guard status == 0 else { throw UpdateError("The download couldn't be unpacked.") }
+            try verify(app, version: release.version)
+        } catch {
+            // Don't leave an unverified (or half-unpacked) app behind.
+            try? FileManager.default.removeItem(at: folder)
+            throw error
+        }
         return app
     }
 

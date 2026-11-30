@@ -37,8 +37,6 @@ public nonisolated struct Reference: Hashable, Sendable {
         self.end = end
     }
 
-    var isRange: Bool { end != nil }
-
     /// Formula text for this reference, quoting the sheet name when needed.
     public var text: String {
         if isDeleted { return "#REF!" }

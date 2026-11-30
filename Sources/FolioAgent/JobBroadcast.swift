@@ -2,7 +2,7 @@ public import Foundation
 
 /// One agent tool call as the Folio app shows it in the menu bar. The `folio` CLI process
 /// posts these as `app.folio.job` distributed notifications; the app listens. The title holds
-/// the tool's title and the first input's file name, never a full path.
+/// only the tool's title: these are visible to every process, so no file names.
 public nonisolated struct AgentJobEvent: Equatable, Sendable {
     public static let name = Notification.Name("app.folio.job")
 
@@ -92,11 +92,8 @@ nonisolated final class JobBroadcaster: @unchecked Sendable {
         if go { post(AgentJobEvent(id: id, title: title, fraction: fraction, state: .running)) }
     }
 
-    /// "Convert files – photo.png": the tool's title and the first input's file name.
+    /// Just the tool's title: the notification is system-wide, so a file name in it would leak to other apps.
     static func title(tool: MCPTool, arguments: Arguments) -> String {
-        let name = tool.definition["title"]?.string ?? tool.name
-        let path = arguments.values["paths"]?.array?.first?.string ?? arguments.values["path"]?.string
-        guard let file = path.map({ URL(filePath: $0).lastPathComponent }), !file.isEmpty else { return name }
-        return "\(name) – \(file)"
+        tool.definition["title"]?.string ?? tool.name
     }
 }

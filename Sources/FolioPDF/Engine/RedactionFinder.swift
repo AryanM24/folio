@@ -158,6 +158,31 @@ nonisolated enum RedactionFinder {
         }
     }
 
+    /// The matched text can also sit outside the pages: in the title, author, subject or keywords, and in bookmark
+    /// labels. Drops those attributes and bookmarks (compared the way ``verify`` does), since they can't be blacked out.
+    static func scrubMetadata(_ document: PDFDocument, matches: [Match]) {
+        let needles = Set(matches.map { normalized($0.text) }).filter { !$0.isEmpty }
+        guard !needles.isEmpty else { return }
+        func leaks(_ text: String) -> Bool {
+            let flat = normalized(text)
+            return needles.contains { flat.contains($0) }
+        }
+        var attributes = document.documentAttributes ?? [:]
+        for key in [PDFDocumentAttribute.titleAttribute, .authorAttribute, .subjectAttribute, .keywordsAttribute] {
+            guard let value = attributes[key] else { continue }
+            let text = (value as? [Any]).map { $0.map { "\($0)" }.joined(separator: " ") } ?? "\(value)"
+            if leaks(text) { attributes[key] = nil }
+        }
+        document.documentAttributes = attributes
+        func prune(_ outline: PDFOutline) {
+            for i in (0..<outline.numberOfChildren).reversed() {
+                guard let child = outline.child(at: i) else { continue }
+                if leaks(child.label ?? "") { child.removeFromParent() } else { prune(child) }
+            }
+        }
+        if let root = document.outlineRoot { prune(root) }
+    }
+
     /// Non-overlapping occurrences of `needle` in `haystack`.
     static func occurrences(of needle: String, in haystack: String) -> Int {
         guard !needle.isEmpty else { return 0 }
