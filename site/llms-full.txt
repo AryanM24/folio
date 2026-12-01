@@ -5,7 +5,7 @@
 - Website: https://folio-kappa-lac.vercel.app/
 - Source: https://github.com/AryanM24/folio
 - Download: https://github.com/AryanM24/folio/releases/latest (Folio.dmg)
-- Current version: 0.2.8 (2026-11-30)
+- Current version: 0.2.9 (2026-11-30)
 - Requirements: macOS 15 or later, Apple silicon. Summaries and questions about documents need macOS 26 with Apple Intelligence.
 - Price: free. License: MIT. Built with Swift and SwiftUI.
 

@@ -4,6 +4,15 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 
 ## [Unreleased]
 
+## [0.2.9] - 2026-11-30
+
+### Changed
+- **Tabs look like browser tabs.** Rounded top corners, short dividers between tabs, and the selected tab takes the page's color so it opens into the page.
+- **Home is a tab like the others**, with its name, and it's always there with + next to it, even when no file is open.
+
+### Fixed
+- Opening a file or switching tabs no longer zooms open like a new window.
+
 ## [0.2.8] - 2026-11-30
 
 ### Changed
@@ -252,7 +261,8 @@ If you have 0.2.0, download 0.2.1 by hand once; after that Folio updates itself.
 ### Removed
 - The earlier browser-based editor. Folio is now a Mac app.
 
-[Unreleased]: https://github.com/AryanM24/folio/compare/v0.2.8...HEAD
+[Unreleased]: https://github.com/AryanM24/folio/compare/v0.2.9...HEAD
+[0.2.9]: https://github.com/AryanM24/folio/compare/v0.2.8...v0.2.9
 [0.2.8]: https://github.com/AryanM24/folio/compare/v0.2.7...v0.2.8
 [0.2.7]: https://github.com/AryanM24/folio/compare/v0.2.6...v0.2.7
 [0.2.6]: https://github.com/AryanM24/folio/compare/v0.2.5...v0.2.6
