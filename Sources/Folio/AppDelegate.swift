@@ -7,6 +7,8 @@ import Quartz
 /// the menu-bar Drop Shelf, and the Quick Look panel's data source for the workspace.
 final class AppDelegate: NSObject, NSApplicationDelegate {
     private let log = Log.make("App")
+    /// Opened by the login item, so Folio starts in the menu bar without a window.
+    private var quietLaunch = false
 
     func applicationWillFinishLaunching(_ notification: Notification) {
         // Save edits about a second after the user pauses, instead of AppKit's default
@@ -17,6 +19,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         // like a new window. Set before any window exists; sheets still animate.
         UserDefaults.standard.register(defaults: ["NSAutomaticWindowAnimationsEnabled": false])
         WindowSnapshots.enableIfRequested()
+        // The launch event is only readable while launching.
+        quietLaunch = DockPresence.launchedAtLogin
     }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
@@ -31,6 +35,20 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         FinderConvert.shared.update()
         JobCenter.shared.listen()
         Updater.shared.start()
+        if quietLaunch, ShelfController.isEnabled {
+            // SwiftUI has opened the workspace by now; put it away.
+            Task { @MainActor in
+                NSApp.windows.filter { $0.isVisible && $0.canBecomeMain && !($0 is NSPanel) }.forEach { $0.close() }
+            }
+        }
+        DockPresence.install()
+    }
+
+    /// Clicking Folio in Finder, Spotlight or Launchpad while it runs only in the menu bar.
+    func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows: Bool) -> Bool {
+        guard !hasVisibleWindows else { return true }
+        ConvertFlow.showWorkspace()
+        return false
     }
 
     /// A downloaded update replaces this copy as Folio quits.

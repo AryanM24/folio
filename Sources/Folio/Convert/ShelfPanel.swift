@@ -21,6 +21,8 @@ final class ShelfPanel {
 
     private(set) var clipboard: ClipboardKind?
     private(set) var captures: [Capture] = []
+    /// Files last opened in Folio that still exist, newest first.
+    private(set) var recentFiles: [URL] = []
     /// The capture apps that are installed, and where.
     private(set) var captureApps: [CaptureRules.App: URL] = [:]
     /// Rows doing long work (the clipboard row, or a capture's path) and their last message.
@@ -38,6 +40,10 @@ final class ShelfPanel {
     func opened() {
         notes = [:]
         clipboard = Self.readClipboard()
+        recentFiles = Array(
+            NSDocumentController.shared.recentDocumentURLs
+                .filter { FileManager.default.fileExists(atPath: $0.path(percentEncoded: false)) }
+                .prefix(3))
         captureApps = Dictionary(
             uniqueKeysWithValues: CaptureRules.App.allCases.compactMap { app in
                 NSWorkspace.shared.urlForApplication(withBundleIdentifier: app.bundleID).map { (app, $0) }
@@ -105,6 +111,38 @@ final class ShelfPanel {
             busy.remove(key)
             notes[key] = note
         }
+    }
+
+    // MARK: Quick actions
+
+    func convertFiles() {
+        close()
+        ConvertFlow.present([])
+    }
+
+    /// Asks for files, then compresses each to its own format, like Finder's "Compress with Folio".
+    func compressFiles() {
+        close()
+        NSApp.activate()
+        Task { ConvertFlow.compress(await Exporter.pick(types: ConvertFlow.readableTypes, window: nil)) }
+    }
+
+    func makePDF() {
+        guard let tool = ToolCatalog.tool(id: "pdf.imagesToPDF") else { return }
+        close()
+        NSApp.activate()
+        ToolRunner.shared.start(tool)
+    }
+
+    func showTools() {
+        close()
+        ConvertFlow.showWorkspace()
+        WorkspaceModel.shared.go(.tools)
+    }
+
+    func open(_ url: URL) {
+        close()
+        WorkspaceModel.shared.openFile(url)
     }
 
     // MARK: Clipboard actions

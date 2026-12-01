@@ -23,6 +23,7 @@ final class ShelfController: NSObject, NSDraggingDestination, NSPopoverDelegate 
         set {
             UserDefaults.standard.set(newValue, forKey: key)
             shared.update()
+            DockPresence.update()
         }
     }
 
@@ -189,7 +190,8 @@ extension ShelfController: NSWindowDelegate {
     func popoverDidClose(_ notification: Notification) { ShelfPanel.shared.closed() }
 }
 
-/// The shelf's popover: a drop zone, recent results, auto-optimize and the hide switch.
+/// The shelf's popover: status and the app menu, a drop zone, quick actions, the clipboard,
+/// captures, files to open again, recent results and automations.
 struct ShelfView: View {
     var history: ConvertHistory
     var optimizer: AutoOptimizer = .shared
@@ -201,16 +203,15 @@ struct ShelfView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            ClipboardSection(panel: panel).padding(.top, 12)
+            ShelfHeader(hide: hide)
+            Rectangle().fill(Hero.separator).frame(height: 1)
             dropZone.padding(12)
+            QuickActions(panel: panel).padding(.bottom, 16)
+            ClipboardSection(panel: panel).padding(.bottom, 16)
             RunningRow()
             CapturesSection(panel: panel)
-            AutoOptimizeSection(optimizer: optimizer)
-                .padding(.horizontal, 16)
-            RulesRow(automation: automation)
-                .padding(.horizontal, 16)
-                .padding(.bottom, 12)
-            Text("Recent")
+            RecentFilesSection(panel: panel)
+            Text("Converted")
                 .font(.system(size: 12, weight: .medium))
                 .foregroundStyle(Hero.muted)
                 .padding(.horizontal, 16)
@@ -227,18 +228,25 @@ struct ShelfView: View {
                 }
                 .padding(.horizontal, 8)
             }
-            Rectangle().fill(Hero.separator).frame(height: 1).padding(.top, 8)
+            Rectangle().fill(Hero.separator).frame(height: 1).padding(.top, 12)
+            VStack(alignment: .leading, spacing: 0) {
+                AutoOptimizeSection(optimizer: optimizer)
+                RulesRow(automation: automation)
+            }
+            .padding(.horizontal, 16)
+            .padding(.vertical, 8)
+            Rectangle().fill(Hero.separator).frame(height: 1)
             HStack(spacing: 4) {
                 Button("Open Folio", action: ConvertFlow.showWorkspace)
                     .buttonStyle(.hero(.ghost, size: .sm))
                 Spacer()
-                Button("Hide from menu bar", action: hide)
+                Button("Quit") { NSApp.terminate(nil) }
                     .buttonStyle(.hero(.ghost, size: .sm))
-                    .help("Bring it back from ⌘K › Show Drop Shelf in menu bar")
+                    .keyboardShortcut("q")
             }
             .padding(8)
         }
-        .frame(width: 296)
+        .frame(width: 320)
     }
 
     private var dropZone: some View {
@@ -258,7 +266,7 @@ struct ShelfView: View {
                     .foregroundStyle(Hero.muted)
             }
             .frame(maxWidth: .infinity)
-            .frame(height: 112)
+            .frame(height: 96)
             .background(targeted ? Hero.accentSoft : Hero.surfaceSecondary, in: .rect(cornerRadius: Hero.Radius.xl))
             .overlay {
                 RoundedRectangle(cornerRadius: Hero.Radius.xl)

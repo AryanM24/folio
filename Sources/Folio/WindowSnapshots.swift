@@ -1,4 +1,5 @@
 import AppKit
+import SwiftUI
 
 /// Development aid: writes a PNG of each window shortly after it becomes key.
 ///
@@ -30,8 +31,31 @@ enum WindowSnapshots {
         DispatchQueue.main.asyncAfter(deadline: .now() + delay + 2) {
             MainActor.assumeIsolated {
                 for window in NSApp.windows where window.isVisible && window.frame.width > 200 { write(window, to: folder) }
+                writeShelf(to: folder)
+                // FOLIO_SNAPSHOT_CLOSE=1: close every window, then record whether Folio left the Dock.
+                guard ProcessInfo.processInfo.environment["FOLIO_SNAPSHOT_CLOSE"] == "1" else { return }
+                NSApp.windows.filter { $0.isVisible && $0.canBecomeMain }.forEach { $0.close() }
+                Task { @MainActor in
+                    try? await Task.sleep(for: .milliseconds(500))
+                    let policy = NSApp.activationPolicy() == .accessory ? "accessory" : "regular"
+                    try? Data("\(policy)\n".utf8).write(to: folder.appending(path: "dock-after-close.txt"))
+                }
             }
         }
+    }
+
+    /// The menu-bar popover, drawn off screen.
+    private static func writeShelf(to folder: URL) {
+        let view = ShelfView(history: .shared)
+            .background(Color(nsColor: .windowBackgroundColor))
+            .environment(\.colorScheme, NSApp.effectiveAppearance.name == .darkAqua ? .dark : .light)
+        let renderer = ImageRenderer(content: view)
+        renderer.scale = 2
+        let dark = ProcessInfo.processInfo.environment["FOLIO_APPEARANCE"] == "dark"
+        guard let image = renderer.nsImage, let tiff = image.tiffRepresentation,
+            let png = NSBitmapImageRep(data: tiff)?.representation(using: .png, properties: [:])
+        else { return }
+        try? png.write(to: folder.appending(path: "Drop Shelf\(dark ? " (dark)" : "").png"))
     }
 
     private static func write(_ window: NSWindow, to folder: URL) {
