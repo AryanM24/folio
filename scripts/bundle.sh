@@ -14,9 +14,9 @@ BUILD="$(git -C "$ROOT" rev-list --count HEAD 2>/dev/null || echo 1)"
 APP="$ROOT/build/Folio.app"
 
 # SWIFT_JOBS=2 caps parallel compiles on a Mac short of memory.
-JOBS=(${SWIFT_JOBS:+--jobs "$SWIFT_JOBS"})
-swift build --package-path "$ROOT" -c "$CONFIG" "${JOBS[@]}" --product Folio
-swift build --package-path "$ROOT" -c "$CONFIG" "${JOBS[@]}" --product folio-cli
+JOBS="${SWIFT_JOBS:+--jobs $SWIFT_JOBS}"
+swift build --package-path "$ROOT" -c "$CONFIG" $JOBS --product Folio
+swift build --package-path "$ROOT" -c "$CONFIG" $JOBS --product folio-cli
 BIN_DIR="$(swift build --package-path "$ROOT" -c "$CONFIG" --show-bin-path)"
 BIN="$BIN_DIR/Folio"
 
