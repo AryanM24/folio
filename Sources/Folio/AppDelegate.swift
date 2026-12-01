@@ -13,6 +13,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         // of several seconds. Writes are atomic (temp file + rename), so a crash or
         // power loss mid-save never leaves a half-written file.
         NSDocumentController.shared.autosavingDelay = 1
+        // Files open as tabs, so a new file's window must appear in place, not zoom open
+        // like a new window. Set before any window exists; sheets still animate.
+        UserDefaults.standard.register(defaults: ["NSAutomaticWindowAnimationsEnabled": false])
         WindowSnapshots.enableIfRequested()
     }
 

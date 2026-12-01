@@ -128,6 +128,8 @@ enum WindowTabs {
     /// Shows one tab at the shared frame and hides the one it replaces.
     private static func select(_ window: NSWindow) {
         let previous = selected
+        // Switching tabs is instant: no zoom as the tab's window comes forward.
+        window.animationBehavior = .none
         selected = window
         if let frame, window.frame != frame, !window.styleMask.contains(.fullScreen) {
             window.setFrame(frame, display: false)
@@ -194,6 +196,7 @@ enum WindowTabs {
         let strip = NSHostingView(rootView: TabStrip(inset: 0))
         strip.frame.size.height = TabStrip.height
         accessory.view = strip
+        window.titlebarSeparatorStyle = .none
         window.addTitlebarAccessoryViewController(accessory)
     }
 
@@ -221,7 +224,8 @@ enum WindowTabs {
             return (window, strip)
         }
         let rows = strips.map { window, strip in window.frame.height - window.contentLayoutRect.maxY - strip.frame.height }
-        guard let top = rows.max() else { return }
+        // Never below a toolbar's title row, so Home's strip doesn't move as files open and close.
+        let top = max(rows.max() ?? 0, TabsModel.toolbarRow)
         for ((_, strip), row) in zip(strips, rows) where strip.rootView.inset != top - row {
             strip.rootView = TabStrip(inset: top - row)
             strip.frame.size.height = TabStrip.height + top - row
@@ -243,12 +247,14 @@ final class TabsModel {
     var tabs: [Tab] = []
     var selected: ObjectIdentifier?
     var homeSelected = false
+    /// Height of a title row with a toolbar in it, the tallest an editor has.
+    static let toolbarRow: CGFloat = 52
     /// The tallest editor title row, so Home's strip lines up with theirs.
-    var titleRow: CGFloat = 32
+    var titleRow = toolbarRow
 }
 
-/// Home's copy of the strip, once a file is open. It's drawn in the page, under the title row
-/// where the editors carry theirs, because the workspace sidebar runs to the top of the window
+/// Home's copy of the strip, shown even with no file open. It's drawn in the page, under the
+/// title row where the editors carry theirs, because the workspace sidebar runs to the top of the window
 /// and would cover a title bar accessory.
 struct HomeTabs<Content: View>: View {
     @ViewBuilder let content: Content
@@ -256,28 +262,36 @@ struct HomeTabs<Content: View>: View {
     var body: some View {
         let model = WindowTabs.model
         VStack(spacing: 0) {
-            if !model.tabs.isEmpty {
-                TabStrip(inset: model.titleRow)
-                    .background(Color(nsColor: .windowBackgroundColor))
-            }
+            TabStrip(inset: model.titleRow, page: Hero.background)
+                .background(Color(nsColor: .windowBackgroundColor))
             content
         }
-        .ignoresSafeArea(edges: model.tabs.isEmpty ? [] : .top)
+        .ignoresSafeArea(edges: .top)
     }
 }
 
-/// The tab strip under the title bar: Home, the open files, and + for a new one.
+/// The tab strip under the title bar, drawn like browser tabs: Home, the open files, and +
+/// for a new one. The selected tab takes the page's color and opens into it.
 struct TabStrip: View {
     static let height: CGFloat = 36
     /// Space above the tabs, to line up with the other windows' strips.
     let inset: CGFloat
+    /// The page's color under the strip, which the selected tab takes so it opens into the page.
+    var page = Hero.surface
     private var model: TabsModel { WindowTabs.model }
 
     var body: some View {
-        HStack(spacing: 4) {
-            HomeTab(selected: model.homeSelected)
-            ForEach(model.tabs) { tab in
-                FileTab(tab: tab, selected: tab.id == model.selected)
+        let selectedIndex = model.homeSelected ? 0 : model.tabs.firstIndex { $0.id == model.selected }.map { $0 + 1 }
+        HStack(spacing: 0) {
+            BrowserTab(
+                title: WindowTabs.homeTitle, icon: .symbol("house"), page: page, selected: model.homeSelected,
+                divider: !(selectedIndex == 0 || selectedIndex == 1), open: WindowTabs.showHome)
+            ForEach(Array(model.tabs.enumerated()), id: \.element.id) { index, tab in
+                BrowserTab(
+                    title: tab.title, icon: tab.path.map(Icon.file) ?? .symbol("doc"), page: page, selected: tab.id == model.selected,
+                    edited: tab.edited, divider: !(selectedIndex == index + 1 || selectedIndex == index + 2),
+                    open: { WindowTabs.select(tab.id) }, close: { WindowTabs.close(tab.id) },
+                    moveOut: { WindowTabs.moveToNewWindow(tab.id) })
             }
             Button(action: WindowTabs.newTab) {
                 Image(systemName: "plus")
@@ -287,100 +301,101 @@ struct TabStrip: View {
             }
             .buttonStyle(.plain)
             .foregroundStyle(Hero.muted)
+            .padding(.leading, 4)
             .help("New Tab")
             .accessibilityLabel("New Tab")
             Spacer(minLength: 0)
         }
         .padding(.horizontal, 8)
-        .frame(height: Self.height)
-        .padding(.top, inset)
-        .overlay(alignment: .bottom) {
-            Rectangle().fill(Hero.separator).frame(height: 1)
-        }
-    }
-}
-
-/// The selected tab gets a neutral fill; others show a lighter one on hover.
-private struct TabChrome: ViewModifier {
-    let selected: Bool
-    let hovered: Bool
-
-    func body(content: Content) -> some View {
-        content
-            .frame(height: 28)
-            .background {
-                RoundedRectangle(cornerRadius: Hero.Radius.md, style: .continuous)
-                    .fill(selected ? Hero.default : hovered ? Hero.default.opacity(0.5) : .clear)
+        .padding(.top, 6)
+        .frame(height: Self.height, alignment: .bottom)
+        .background(alignment: .bottom) {
+            ZStack(alignment: .bottom) {
+                Hero.backgroundSecondary
+                Rectangle().fill(Hero.border).frame(height: 1)
             }
-            .contentShape(Rectangle())
-            .animation(Hero.animation, value: hovered)
-            .accessibilityAddTraits(selected ? [.isButton, .isSelected] : .isButton)
+        }
+        .padding(.top, inset)
     }
 }
 
-private struct HomeTab: View {
-    let selected: Bool
-    @State private var hovered = false
-
-    var body: some View {
-        Image(systemName: selected ? "house.fill" : "house")
-            .font(.system(size: 13, weight: .medium))
-            .foregroundStyle(selected ? Hero.foreground : Hero.muted)
-            .frame(width: 36)
-            .modifier(TabChrome(selected: selected, hovered: hovered))
-            .onHover { hovered = $0 }
-            .onTapGesture(perform: WindowTabs.showHome)
-            .help(WindowTabs.homeTitle)
-            .accessibilityLabel(WindowTabs.homeTitle)
-    }
+private enum Icon {
+    case symbol(String)
+    case file(String)
 }
 
-private struct FileTab: View {
-    let tab: TabsModel.Tab
+/// One tab. The selected tab is filled with the page color and covers the strip's bottom line,
+/// so it reads as part of the page; the others are flat, split by short dividers.
+private struct BrowserTab: View {
+    let title: String
+    let icon: Icon
+    let page: Color
     let selected: Bool
+    var edited = false
+    var divider = true
+    let open: () -> Void
+    var close: (() -> Void)?
+    var moveOut: (() -> Void)?
     @State private var hovered = false
 
     var body: some View {
         HStack(spacing: 8) {
-            icon
-            Text(tab.title)
+            iconView
+            Text(title)
                 .font(.system(size: 12, weight: selected ? .medium : .regular))
                 .foregroundStyle(selected ? Hero.foreground : Hero.muted)
                 .lineLimit(1)
                 .truncationMode(.middle)
             Spacer(minLength: 0)
-            trailing
+            if close != nil { trailing }
         }
-        .padding(.leading, 8)
-        .padding(.trailing, 4)
-        .frame(minWidth: 96, maxWidth: 200)
-        .modifier(TabChrome(selected: selected, hovered: hovered))
+        .padding(.leading, 12)
+        .padding(.trailing, close == nil ? 12 : 6)
+        .frame(minWidth: 72, maxWidth: 220)
+        .frame(height: 30)
+        .background {
+            UnevenRoundedRectangle(
+                topLeadingRadius: Hero.Radius.lg, topTrailingRadius: Hero.Radius.lg, style: .continuous
+            )
+            .fill(selected ? page : hovered ? Hero.surfaceHover : .clear)
+        }
+        .overlay(alignment: .trailing) {
+            Rectangle().fill(Hero.border).frame(width: 1, height: 16).opacity(divider && !hovered ? 1 : 0)
+        }
+        .contentShape(Rectangle())
+        .zIndex(selected ? 1 : 0)
         .onHover { hovered = $0 }
-        .onTapGesture { WindowTabs.select(tab.id) }
-        .help(tab.path ?? tab.title)
-        .accessibilityLabel(tab.edited ? "\(tab.title), edited" : tab.title)
+        .onTapGesture(perform: open)
+        .animation(Hero.animation, value: hovered)
+        .help(title)
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel(edited ? "\(title), edited" : title)
+        .accessibilityAddTraits(selected ? [.isButton, .isSelected] : .isButton)
+        .accessibilityAction(named: "Open", open)
         .contextMenu {
-            Button("Close Tab") { WindowTabs.close(tab.id) }
-            Button("Move to New Window") { WindowTabs.moveToNewWindow(tab.id) }
+            if let close, let moveOut {
+                Button("Close Tab", action: close)
+                Button("Move to New Window", action: moveOut)
+            }
         }
     }
 
-    @ViewBuilder private var icon: some View {
-        if let path = tab.path {
-            Image(nsImage: NSWorkspace.shared.icon(forFile: path))
-                .resizable()
-                .frame(width: 16, height: 16)
-        } else {
-            Image(systemName: "doc").font(.system(size: 12)).foregroundStyle(Hero.muted).frame(width: 16)
+    @ViewBuilder private var iconView: some View {
+        switch icon {
+        case .file(let path):
+            Image(nsImage: NSWorkspace.shared.icon(forFile: path)).resizable().frame(width: 16, height: 16)
+        case .symbol(let name):
+            Image(systemName: selected ? name + ".fill" : name)
+                .font(.system(size: 12, weight: .medium))
+                .foregroundStyle(selected ? Hero.foreground : Hero.muted)
+                .frame(width: 16)
         }
     }
 
     /// Close on hover or when selected; otherwise a dot for unsaved changes.
     @ViewBuilder private var trailing: some View {
-        if hovered || selected {
-            Button {
-                WindowTabs.close(tab.id)
-            } label: {
+        if hovered || selected, let close {
+            Button(action: close) {
                 Image(systemName: "xmark")
                     .font(.system(size: 9, weight: .semibold))
                     .frame(width: 20, height: 20)
@@ -389,13 +404,13 @@ private struct FileTab: View {
             .buttonStyle(.plain)
             .foregroundStyle(Hero.muted)
             .help("Close Tab")
-            .accessibilityLabel("Close \(tab.title)")
+            .accessibilityLabel("Close \(title)")
         } else {
             Circle()
                 .fill(Hero.muted)
                 .frame(width: 6, height: 6)
                 .frame(width: 20, height: 20)
-                .opacity(tab.edited ? 1 : 0)
+                .opacity(edited ? 1 : 0)
         }
     }
 }
