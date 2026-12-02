@@ -2,8 +2,8 @@ import AppKit
 import FolioKit
 import SwiftUI
 
-/// One window, many tabs, the way Figma does it: Home first, then every open file, in a strip
-/// Folio draws itself.
+/// One window, many tabs, the way a browser does it: Home first, then the workspace pages and
+/// every open file, in a strip Folio draws in the title bar row, right of the traffic lights.
 ///
 /// Each tab is still its own `NSWindow`, so `DocumentGroup` keeps autosave, Versions and Recent
 /// Items. Only the selected tab is on screen, at one shared frame, and every tab window carries
@@ -43,6 +43,7 @@ enum WindowTabs {
                 guard let window = note.object as? NSWindow else { return }
                 MainActor.assumeIsolated {
                     if window === selected, !window.styleMask.contains(.fullScreen) { frame = window.frame }
+                    if isTab(window) { resizeStrips() }
                 }
             }
         }
@@ -70,7 +71,8 @@ enum WindowTabs {
 
     /// Tab titles in strip order, for snapshots and tests.
     static var titles: [String] {
-        [homeTitle] + docs.map(\.title)
+        let workspace = WorkspaceModel.shared
+        return [homeTitle] + workspace.pages.map(workspace.tabTitle) + docs.map(\.title)
     }
 
     private static func isTab(_ window: NSWindow) -> Bool {
@@ -81,13 +83,14 @@ enum WindowTabs {
 
     /// Brings the Home tab forward, opening the workspace if it was closed.
     static func showHome() {
+        // Not while tests drive the workspace model with no app running.
+        guard NSApplication.shared.isRunning else { return }
         if let home { select(home) } else { ConvertFlow.showWorkspace() }
     }
 
-    /// The strip's +: Home, where Start something makes a new file.
-    static func newTab() {
-        showHome()
-        WorkspaceModel.shared.go(.home)
+    /// The + menu: a new file in the library, opened in its own tab.
+    static func newFile(_ kind: NewFile) {
+        WorkspaceModel.shared.create(kind, inCurrentFolder: false)
     }
 
     static func select(_ id: ObjectIdentifier) {
@@ -101,11 +104,18 @@ enum WindowTabs {
         window.performClose(nil)
     }
 
-    /// Next (+1) or previous (-1) tab, wrapping around.
+    /// Next (+1) or previous (-1) tab, wrapping around: Home, the pages, then the files.
     static func cycle(_ step: Int) {
-        let all = windows
-        guard all.count > 1, let current = all.firstIndex(where: { $0 === selected }) else { return }
-        select(all[(current + step + all.count) % all.count])
+        let workspace = WorkspaceModel.shared
+        // Home is page nil, each page its index, then one entry per file window.
+        let pages: [Int?] = [nil] + workspace.pages.indices.map { $0 }
+        let count = pages.count + docs.count
+        let current: Int? =
+            selected.map(isHome) == true
+            ? (workspace.page.map { $0 + 1 } ?? 0) : docs.firstIndex { $0 === selected }.map { $0 + pages.count }
+        guard count > 1, let current else { return }
+        let next = (current + step + count) % count
+        if next < pages.count { workspace.selectTab(pages[next]) } else { select(docs[next - pages.count]) }
     }
 
     static func moveToNewWindow(_ id: ObjectIdentifier) {
@@ -114,6 +124,7 @@ enum WindowTabs {
         docs.removeAll { $0 === window }
         detached.insert(id)
         window.titlebarAccessoryViewControllers.removeAll { $0.identifier == stripID }
+        window.titleVisibility = .visible
         if let frame { window.setFrame(frame.offsetBy(dx: 32, dy: -32), display: false) }
         window.makeKeyAndOrderFront(nil)
         refresh()
@@ -148,7 +159,7 @@ enum WindowTabs {
 
     private static func adopt(_ window: NSWindow) {
         if isHome(window) {
-            window.tabbingMode = .disallowed
+            configureHome(window)
             return
         }
         guard !detached.contains(ObjectIdentifier(window)), !isTab(window), isEditor(window) else { return }
@@ -187,21 +198,49 @@ enum WindowTabs {
         return NSDocumentController.shared.document(for: window) != nil
     }
 
+    /// An empty toolbar gives the workspace's title row the editors' height, so the traffic
+    /// lights and tabs sit at the same spot in every tab.
+    static func configureHome(_ window: NSWindow) {
+        window.tabbingMode = .disallowed
+        if window.toolbar == nil { window.toolbar = NSToolbar(identifier: "folio.home") }
+        window.toolbarStyle = .unified
+        addStrip(to: window)
+    }
+
+    /// Every tab window carries the strip at the left of its title row, where the title was;
+    /// an editor's own toolbar items keep the rest of the row.
     private static func addStrip(to window: NSWindow) {
         guard !window.titlebarAccessoryViewControllers.contains(where: { $0.identifier == stripID }) else { return }
         window.tabbingMode = .disallowed
+        window.titleVisibility = .hidden
+        window.titlebarSeparatorStyle = .none
         let accessory = NSTitlebarAccessoryViewController()
         accessory.identifier = stripID
-        accessory.layoutAttribute = .bottom
-        let strip = NSHostingView(rootView: TabStrip(inset: 0))
-        strip.frame.size.height = TabStrip.height
+        accessory.layoutAttribute = .leading
+        let strip = NSHostingView(rootView: TabStrip())
+        strip.frame.size = NSSize(width: stripWidth(in: window), height: TabStrip.height)
         accessory.view = strip
-        window.titlebarSeparatorStyle = .none
         window.addTitlebarAccessoryViewController(accessory)
     }
 
+    /// Wide enough for every tab at full width, but never more than half the window, so the
+    /// editor's toolbar keeps room. Tabs shrink to fit below that.
+    private static func stripWidth(in window: NSWindow) -> CGFloat {
+        if isHome(window) { return max(240, window.frame.width - 100) }
+        let count = CGFloat(1 + WorkspaceModel.shared.pages.count + docs.count)
+        return min(count * (TabStrip.tabWidth + 4) + 40, max(240, window.frame.width * 0.5))
+    }
+
+    private static func resizeStrips() {
+        for window in windows {
+            guard let strip = window.titlebarAccessoryViewControllers.first(where: { $0.identifier == stripID })?.view else { continue }
+            let width = stripWidth(in: window)
+            if strip.frame.width != width { strip.frame.size.width = width }
+        }
+    }
+
     /// Pushes tab titles and selection to the strip.
-    private static func refresh() {
+    static func refresh() {
         let tabs = docs.map {
             TabsModel.Tab(id: ObjectIdentifier($0), title: $0.title, edited: $0.isDocumentEdited, path: $0.representedURL?.path)
         }
@@ -210,27 +249,7 @@ enum WindowTabs {
         if model.selected != current { model.selected = current }
         let onHome = selected.map(isHome) ?? false
         if model.homeSelected != onHome { model.homeSelected = onHome }
-        align()
-    }
-
-    /// Editors with a toolbar have a taller title row than those without. Each strip pads its
-    /// top to the tallest one, and so does Home's, so the tabs never move when you switch.
-    private static func align() {
-        let strips = docs.compactMap { window -> (NSWindow, NSHostingView<TabStrip>)? in
-            guard !window.styleMask.contains(.fullScreen),
-                let accessory = window.titlebarAccessoryViewControllers.first(where: { $0.identifier == stripID }),
-                let strip = accessory.view as? NSHostingView<TabStrip>
-            else { return nil }
-            return (window, strip)
-        }
-        let rows = strips.map { window, strip in window.frame.height - window.contentLayoutRect.maxY - strip.frame.height }
-        // Never below a toolbar's title row, so Home's strip doesn't move as files open and close.
-        let top = max(rows.max() ?? 0, TabsModel.toolbarRow)
-        for ((_, strip), row) in zip(strips, rows) where strip.rootView.inset != top - row {
-            strip.rootView = TabStrip(inset: top - row)
-            strip.frame.size.height = TabStrip.height + top - row
-        }
-        if model.titleRow != top { model.titleRow = top }
+        resizeStrips()
     }
 }
 
@@ -247,75 +266,91 @@ final class TabsModel {
     var tabs: [Tab] = []
     var selected: ObjectIdentifier?
     var homeSelected = false
-    /// Height of a title row with a toolbar in it, the tallest an editor has.
-    static let toolbarRow: CGFloat = 52
-    /// The tallest editor title row, so Home's strip lines up with theirs.
-    var titleRow = toolbarRow
 }
 
-/// Home's copy of the strip, shown even with no file open. It's drawn in the page, under the
-/// title row where the editors carry theirs, because the workspace sidebar runs to the top of the window
-/// and would cover a title bar accessory.
+/// Sets up the workspace window's title row as soon as it has one.
 struct HomeTabs<Content: View>: View {
     @ViewBuilder let content: Content
 
     var body: some View {
-        let model = WindowTabs.model
-        VStack(spacing: 0) {
-            TabStrip(inset: model.titleRow, page: Hero.background)
-                .background(Color(nsColor: .windowBackgroundColor))
-            content
-        }
-        .ignoresSafeArea(edges: .top)
+        content.background(WindowReader { WindowTabs.configureHome($0) })
     }
 }
 
-/// The tab strip under the title bar, drawn like browser tabs: Home, the open files, and +
-/// for a new one. The selected tab takes the page's color and opens into it.
+/// The tabs: Home, the workspace pages, the open files, and + for something new. Rounded pills
+/// in the title row, the selected one filled like the sidebar's active row.
 struct TabStrip: View {
-    static let height: CGFloat = 36
-    /// Space above the tabs, to line up with the other windows' strips.
-    let inset: CGFloat
-    /// The page's color under the strip, which the selected tab takes so it opens into the page.
-    var page = Hero.surface
-    private var model: TabsModel { WindowTabs.model }
+    /// The title row with a toolbar in it, which every tab window has.
+    static let height: CGFloat = 52
+    static let tabWidth: CGFloat = 180
+    static let titleWidth: CGFloat = 132
+    private var tabs: TabsModel { WindowTabs.model }
+    private var workspace: WorkspaceModel { .shared }
 
     var body: some View {
-        let selectedIndex = model.homeSelected ? 0 : model.tabs.firstIndex { $0.id == model.selected }.map { $0 + 1 }
-        HStack(spacing: 0) {
-            BrowserTab(
-                title: WindowTabs.homeTitle, icon: .symbol("house"), page: page, selected: model.homeSelected,
-                divider: !(selectedIndex == 0 || selectedIndex == 1), open: WindowTabs.showHome)
-            ForEach(Array(model.tabs.enumerated()), id: \.element.id) { index, tab in
-                BrowserTab(
-                    title: tab.title, icon: tab.path.map(Icon.file) ?? .symbol("doc"), page: page, selected: tab.id == model.selected,
-                    edited: tab.edited, divider: !(selectedIndex == index + 1 || selectedIndex == index + 2),
-                    open: { WindowTabs.select(tab.id) }, close: { WindowTabs.close(tab.id) },
+        let onHome = tabs.homeSelected
+        HStack(spacing: 4) {
+            PillTab(
+                title: WindowTabs.homeTitle, icon: .symbol("house"), selected: onHome && workspace.page == nil,
+                open: { workspace.selectTab(nil) })
+            ForEach(Array(workspace.pages.enumerated()), id: \.offset) { index, page in
+                PillTab(
+                    title: workspace.tabTitle(page), icon: .symbol(workspace.tabSymbol(page)),
+                    selected: onHome && workspace.page == index,
+                    open: { workspace.selectTab(index) }, close: { workspace.closeTab(index) })
+            }
+            ForEach(tabs.tabs) { tab in
+                PillTab(
+                    title: tab.title, icon: tab.path.map(Icon.file) ?? .symbol("doc"), selected: tab.id == tabs.selected,
+                    edited: tab.edited, open: { WindowTabs.select(tab.id) }, close: { WindowTabs.close(tab.id) },
                     moveOut: { WindowTabs.moveToNewWindow(tab.id) })
             }
-            Button(action: WindowTabs.newTab) {
-                Image(systemName: "plus")
-                    .font(.system(size: 12, weight: .medium))
-                    .frame(width: 28, height: 28)
-                    .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-            .foregroundStyle(Hero.muted)
-            .padding(.leading, 4)
-            .help("New Tab")
-            .accessibilityLabel("New Tab")
+            NewTabMenu()
             Spacer(minLength: 0)
         }
-        .padding(.horizontal, 8)
-        .padding(.top, 6)
-        .frame(height: Self.height, alignment: .bottom)
-        .background(alignment: .bottom) {
-            ZStack(alignment: .bottom) {
-                Hero.backgroundSecondary
-                Rectangle().fill(Hero.border).frame(height: 1)
+        .padding(.trailing, 8)
+        .frame(height: Self.height)
+        // The workspace's title row is taller than an editor's; keep the tabs level with the traffic lights.
+        .frame(maxHeight: .infinity, alignment: .top)
+    }
+}
+
+/// +: a new file of any kind, or an existing one, each opening in a tab.
+private struct NewTabMenu: View {
+    var body: some View {
+        Menu {
+            Section("New") {
+                ForEach(NewFile.allCases) { kind in
+                    Button(kind.title, systemImage: symbol(kind)) { WindowTabs.newFile(kind) }
+                }
             }
+            Divider()
+            Button("Open File…", systemImage: "folder") { WorkspaceModel.shared.showOpenPanel() }
+        } label: {
+            Image(systemName: "plus")
+                .font(.system(size: 12, weight: .medium))
+                .foregroundStyle(Hero.muted)
+                .frame(width: 28, height: 28)
+                .contentShape(Rectangle())
         }
-        .padding(.top, inset)
+        .menuStyle(.borderlessButton)
+        .menuIndicator(.hidden)
+        .fixedSize()
+        .padding(.leading, 2)
+        .help("New tab")
+        .accessibilityLabel("New tab")
+    }
+
+    private func symbol(_ kind: NewFile) -> String {
+        switch kind {
+        case .document: "doc.text"
+        case .spreadsheet: "tablecells"
+        case .text: "chevron.left.forwardslash.chevron.right"
+        case .markdown: "text.alignleft"
+        case .latex: "function"
+        case .pdf: "doc.richtext"
+        case .video: "film"
+        }
     }
 }
 
@@ -324,46 +359,38 @@ private enum Icon {
     case file(String)
 }
 
-/// One tab. The selected tab is filled with the page color and covers the strip's bottom line,
-/// so it reads as part of the page; the others are flat, split by short dividers.
-private struct BrowserTab: View {
+/// One tab: icon, title, and a close button on hover or when selected (a dot when edited).
+private struct PillTab: View {
     let title: String
     let icon: Icon
-    let page: Color
     let selected: Bool
     var edited = false
-    var divider = true
     let open: () -> Void
     var close: (() -> Void)?
     var moveOut: (() -> Void)?
     @State private var hovered = false
 
     var body: some View {
-        HStack(spacing: 8) {
+        HStack(spacing: 6) {
             iconView
             Text(title)
                 .font(.system(size: 12, weight: selected ? .medium : .regular))
                 .foregroundStyle(selected ? Hero.foreground : Hero.muted)
                 .lineLimit(1)
                 .truncationMode(.middle)
-            Spacer(minLength: 0)
+                .frame(maxWidth: TabStrip.titleWidth, alignment: .leading)
             if close != nil { trailing }
         }
-        .padding(.leading, 12)
-        .padding(.trailing, close == nil ? 12 : 6)
-        .frame(minWidth: 72, maxWidth: 220)
+        .padding(.leading, 10)
+        .padding(.trailing, close == nil ? 10 : 4)
+        // As wide as the title, up to a limit, like Safari's compact tabs.
+        .fixedSize(horizontal: true, vertical: false)
         .frame(height: 30)
-        .background {
-            UnevenRoundedRectangle(
-                topLeadingRadius: Hero.Radius.lg, topTrailingRadius: Hero.Radius.lg, style: .continuous
-            )
-            .fill(selected ? page : hovered ? Hero.surfaceHover : .clear)
-        }
-        .overlay(alignment: .trailing) {
-            Rectangle().fill(Hero.border).frame(width: 1, height: 16).opacity(divider && !hovered ? 1 : 0)
-        }
-        .contentShape(Rectangle())
-        .zIndex(selected ? 1 : 0)
+        .background(
+            selected ? Hero.default : hovered ? Hero.surfaceHover : .clear,
+            in: .rect(cornerRadius: Hero.Radius.lg, style: .continuous)
+        )
+        .contentShape(.rect(cornerRadius: Hero.Radius.lg))
         .onHover { hovered = $0 }
         .onTapGesture(perform: open)
         .animation(Hero.animation, value: hovered)
@@ -373,10 +400,8 @@ private struct BrowserTab: View {
         .accessibilityAddTraits(selected ? [.isButton, .isSelected] : .isButton)
         .accessibilityAction(named: "Open", open)
         .contextMenu {
-            if let close, let moveOut {
-                Button("Close Tab", action: close)
-                Button("Move to New Window", action: moveOut)
-            }
+            if let close { Button("Close Tab", action: close) }
+            if let moveOut { Button("Move to New Window", action: moveOut) }
         }
     }
 
@@ -385,7 +410,7 @@ private struct BrowserTab: View {
         case .file(let path):
             Image(nsImage: NSWorkspace.shared.icon(forFile: path)).resizable().frame(width: 16, height: 16)
         case .symbol(let name):
-            Image(systemName: selected ? name + ".fill" : name)
+            Image(systemName: name)
                 .font(.system(size: 12, weight: .medium))
                 .foregroundStyle(selected ? Hero.foreground : Hero.muted)
                 .frame(width: 16)
@@ -411,6 +436,27 @@ private struct BrowserTab: View {
                 .frame(width: 6, height: 6)
                 .frame(width: 20, height: 20)
                 .opacity(edited ? 1 : 0)
+        }
+    }
+}
+
+/// Hands a SwiftUI view its window once it has one.
+struct WindowReader: NSViewRepresentable {
+    let found: (NSWindow) -> Void
+
+    func makeNSView(context: Context) -> NSView { Probe(found: found) }
+    func updateNSView(_ view: NSView, context: Context) {}
+
+    private final class Probe: NSView {
+        let found: (NSWindow) -> Void
+        init(found: @escaping (NSWindow) -> Void) {
+            self.found = found
+            super.init(frame: .zero)
+        }
+        required init?(coder: NSCoder) { nil }
+        override func viewDidMoveToWindow() {
+            super.viewDidMoveToWindow()
+            if let window { found(window) }
         }
     }
 }

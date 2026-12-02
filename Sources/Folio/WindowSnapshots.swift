@@ -27,6 +27,17 @@ enum WindowSnapshots {
                 MainActor.assumeIsolated { write(window, to: folder) }
             }
         }
+        // FOLIO_SNAPSHOT_PAGES=1: open Recent and Tools as tabs, then come back to Home.
+        if ProcessInfo.processInfo.environment["FOLIO_SNAPSHOT_PAGES"] == "1" {
+            DispatchQueue.main.asyncAfter(deadline: .now() + 1) {
+                MainActor.assumeIsolated {
+                    let workspace = WorkspaceModel.shared
+                    workspace.openTab(.recent)
+                    workspace.openTab(.tools)
+                    workspace.selectTab(nil)
+                }
+            }
+        }
         // Windows that never become key (the app opened behind another one) are written once too.
         DispatchQueue.main.asyncAfter(deadline: .now() + delay + 2) {
             MainActor.assumeIsolated {
@@ -74,7 +85,16 @@ enum WindowSnapshots {
         let safe = name.replacingOccurrences(of: "/", with: "-") + (dark ? " (dark)" : "")
         try? rep.representation(using: .png, properties: [:])?.write(to: folder.appending(path: "\(safe).png"))
         // Which tabs share this window, Home first, for checking WindowTabs without a display.
-        let tabs = WindowTabs.titles.joined(separator: " | ")
+        var tabs = WindowTabs.titles.joined(separator: " | ")
+        // Where the traffic lights and the strip sit, to check they line up.
+        if let close = window.standardWindowButton(.closeButton),
+            let strip = window.titlebarAccessoryViewControllers.first(where: { $0.identifier?.rawValue == "folio.tabs" })?.view
+        {
+            let lights = close.convert(close.bounds, to: nil)
+            let row = strip.convert(strip.bounds, to: nil)
+            let height = window.frame.height
+            tabs += "\nlights midY \(height - lights.midY), strip \(height - row.maxY)…\(height - row.minY)"
+        }
         try? Data((tabs + "\n").utf8).write(to: folder.appending(path: "\(safe).tabs.txt"))
     }
 }

@@ -44,6 +44,10 @@ final class WorkspaceModel {
     // MARK: Navigation
 
     private(set) var destination: Destination = .home
+    /// Pages open as tabs beside Home, in strip order. Home itself is always open and never in here.
+    private(set) var pages: [Destination] = []
+    /// The page tab in front, or `nil` for Home.
+    private(set) var page: Int?
     private var backStack: [Destination] = []
     private var forwardStack: [Destination] = []
     var canGoBack: Bool { !backStack.isEmpty }
@@ -364,48 +368,116 @@ final class WorkspaceModel {
 
     // MARK: - Navigation
 
+    /// Navigates inside the current tab. Home stays as it is: from Home, a page opens in a tab of its own.
     func go(_ new: Destination) {
         guard new != destination else { return }
+        guard new != .home, let page else { return openTab(new) }
         backStack.append(destination)
         forwardStack.removeAll()
+        pages[page] = new
         show(new)
     }
 
     func back() {
         guard let previous = backStack.popLast() else { return }
         forwardStack.append(destination)
+        if let page { pages[page] = previous }
         show(previous)
     }
 
     func forward() {
         guard let next = forwardStack.popLast() else { return }
         backStack.append(destination)
+        if let page { pages[page] = next }
         show(next)
     }
 
-    /// Where Settings › Back to app returns.
-    @ObservationIgnored private var appDestination = Destination.home
+    // MARK: - Tabs
+
+    /// The sidebar's way in: brings the page's tab forward, opening one if it isn't open yet.
+    func openTab(_ new: Destination) {
+        guard new != .home else { return selectTab(nil) }
+        if let index = pages.firstIndex(where: { Self.sameTab($0, new) }) {
+            if pages[index] != new { pages[index] = new }
+            return selectTab(index)
+        }
+        pages.append(new)
+        selectTab(pages.count - 1)
+    }
+
+    /// Shows Home (`nil`) or a page tab in the workspace window. Back and Forward start over in each tab.
+    func selectTab(_ index: Int?) {
+        let index = index.flatMap { pages.indices.contains($0) ? $0 : nil }
+        page = index
+        backStack.removeAll()
+        forwardStack.removeAll()
+        WindowTabs.showHome()
+        show(index.map { pages[$0] } ?? .home)
+    }
+
+    func closeTab(_ index: Int) {
+        guard pages.indices.contains(index) else { return }
+        pages.remove(at: index)
+        guard let current = page else { return }
+        if current == index {
+            selectTab(pages.isEmpty ? nil : min(index, pages.count - 1))
+        } else if current > index {
+            page = current - 1
+        }
+    }
+
+    /// One tab per sidebar place: Settings is one tab whatever the pane, a location one tab
+    /// whichever of its folders is showing.
+    private static func sameTab(_ a: Destination, _ b: Destination) -> Bool {
+        switch (a, b) {
+        case (.settings, .settings): true
+        default: a == b
+        }
+    }
+
+    func tabTitle(_ page: Destination) -> String {
+        switch page {
+        case .home: "Home"
+        case .recent: "Recent"
+        case .favorites: "Favorites"
+        case .tools: "Tools"
+        case .settings: "Settings"
+        case .folder(let url): displayName(url)
+        }
+    }
+
+    func tabSymbol(_ page: Destination) -> String {
+        switch page {
+        case .home: "house"
+        case .recent: "clock"
+        case .favorites: "star"
+        case .tools: "wrench.and.screwdriver"
+        case .settings: "gearshape"
+        case .folder(let url): url.standardizedFileURL == libraryURL.standardizedFileURL ? "books.vertical" : "folder"
+        }
+    }
 
     /// Settings live in the workspace: the sidebar turns into the list of panes. Moving
     /// between panes doesn't add to Back and Forward.
     func openSettings(_ pane: SettingsPane = .general) {
-        if destination.isSettings {
+        if destination.isSettings, let page {
+            pages[page] = .settings(pane)
             show(.settings(pane))
         } else {
-            appDestination = destination
-            go(.settings(pane))
+            openTab(.settings(pane))
         }
     }
 
+    /// Settings › Back to app: closes the Settings tab.
     func closeSettings() {
-        go(appDestination.isSettings ? .home : appDestination)
+        if let index = pages.firstIndex(where: \.isSettings) { closeTab(index) }
     }
 
     func goToLibrary() {
         do {
             libraryURL = try Library.ensureExists()
             if libraryWatcher == nil { watchLibrary() }
-            go(.folder(libraryURL))
+            openTab(.folder(libraryURL))
         } catch {
             Alert.show(error, title: "Couldn't create the Folio library folder")
         }
@@ -761,7 +833,7 @@ final class WorkspaceModel {
     func removeLocation(_ url: URL) {
         locations.removeAll { $0 == url }
         Locations.save(locations)
-        if currentRoot == url { go(.home) }
+        if currentRoot == url, let page { closeTab(page) }
     }
 
     // MARK: - Toasts

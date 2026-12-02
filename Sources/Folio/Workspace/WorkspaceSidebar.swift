@@ -79,7 +79,6 @@ struct WorkspaceSidebar: View {
         VStack(spacing: 0) {
             ScrollView {
                 VStack(alignment: .leading, spacing: 2) {
-                    row("Home", symbol: "house", destination: .home)
                     row("Recent", symbol: "clock", destination: .recent, count: model.recent.count)
                     row("Favorites", symbol: "star", destination: .favorites, count: model.favorites.count)
                     row("Tools", symbol: "wrench.and.screwdriver", destination: .tools)
@@ -149,17 +148,17 @@ struct WorkspaceSidebar: View {
     /// Every row's destination in order, for arrow-key navigation.
     private var order: [Destination] {
         if model.destination.isSettings { return SettingsPane.allCases.map { .settings($0) } }
-        return [.home, .recent, .favorites, .tools, .folder(model.libraryURL)] + model.locations.map { .folder($0) }
+        return [.recent, .favorites, .tools, .folder(model.libraryURL)] + model.locations.map { .folder($0) }
             + model.spaceDrives.map { .folder($0.url) }
     }
 
     private func step(_ delta: Int) -> KeyPress.Result {
-        let current = order.firstIndex { isActive($0) } ?? 0
+        let current = order.firstIndex { isActive($0) } ?? (delta > 0 ? -1 : 0)
         let next = order[min(max(0, current + delta), order.count - 1)]
         switch next {
         case .settings(let pane): model.openSettings(pane)
         case .folder(let url) where url == model.libraryURL: model.goToLibrary()
-        default: model.go(next)
+        default: model.openTab(next)
         }
         return .handled
     }
@@ -173,7 +172,7 @@ struct WorkspaceSidebar: View {
         _ title: String, symbol: String, destination: Destination, count: Int? = nil, action: (() -> Void)? = nil
     ) -> some View {
         SidebarRow(title: title, symbol: symbol, count: count, active: isActive(destination)) {
-            if let action { action() } else { model.go(destination) }
+            if let action { action() } else { model.openTab(destination) }
         }
     }
 }
