@@ -41,6 +41,7 @@ struct GoogleDriveTests {
         let sheet = try shortcut("Budget.gsheet", #"{"url":"https://docs.google.com/spreadsheets/d/xyz/edit"}"#)
         #expect(GoogleDrive.webURL(forShortcut: sheet)?.absoluteString == "https://docs.google.com/spreadsheets/d/xyz/edit")
         #expect(GoogleDrive.webURL(forShortcut: try shortcut("Evil.gdoc", #"{"url":"https://evil.example/x"}"#)) == nil)
+        #expect(GoogleDrive.webURL(forShortcut: try shortcut("Look.gdoc", #"{"url":"https://evilgoogle.com/x"}"#)) == nil)
         #expect(GoogleDrive.webURL(forShortcut: try shortcut("Bad.gdoc", #"{"doc_id":"../x?y"}"#)) == nil)
         #expect(GoogleDrive.webURL(forShortcut: try shortcut("notes.txt", #"{"doc_id":"abc"}"#)) == nil)
     }

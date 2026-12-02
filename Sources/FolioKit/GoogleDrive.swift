@@ -42,7 +42,7 @@ public nonisolated enum GoogleDrive {
             let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any]
         else { return nil }
         if let link = json["url"] as? String, let web = URL(string: link), web.scheme == "https",
-            web.host()?.hasSuffix("google.com") == true
+            ["docs.google.com", "drive.google.com"].contains(web.host())
         {
             return web
         }

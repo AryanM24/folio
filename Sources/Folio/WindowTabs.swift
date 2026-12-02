@@ -47,6 +47,18 @@ enum WindowTabs {
                 }
             }
         }
+        // ⌘W on a page tab closes that tab, not the workspace window under it.
+        NSEvent.addLocalMonitorForEvents(matching: .keyDown) { event in
+            guard event.modifierFlags.intersection(.deviceIndependentFlagsMask) == .command, event.charactersIgnoringModifiers == "w"
+            else { return event }
+            let handled = MainActor.assumeIsolated {
+                let workspace = WorkspaceModel.shared
+                guard let key = NSApp.keyWindow, isHome(key), key.attachedSheet == nil, let page = workspace.page else { return false }
+                workspace.closeTab(page)
+                return true
+            }
+            return handled ? nil : event
+        }
         center.addObserver(forName: NSWindow.willCloseNotification, object: nil, queue: .main) { note in
             guard let window = note.object as? NSWindow else { return }
             MainActor.assumeIsolated { remove(window) }

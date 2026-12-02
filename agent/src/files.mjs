@@ -2,7 +2,7 @@
 // Reads, listings and writes all stay inside the folder of the file being edited, checked on
 // real paths so a symlink can't lead out of it. A document can carry instructions meant to
 // steer the model, so the model never gets more reach than that folder.
-import { readFile, writeFile, readdir, stat, realpath } from 'node:fs/promises'
+import { readFile, writeFile, readdir, stat, lstat, realpath } from 'node:fs/promises'
 import path from 'node:path'
 
 const MAX_CHARS = 400_000
@@ -20,8 +20,10 @@ export function workspace(file) {
     try {
       real = await realpath(full)
     } catch {
-      const parent = await realpath(path.dirname(full)).catch(() => path.dirname(full))
-      real = path.join(parent, path.basename(full))
+      // Only a name that doesn't exist at all is a new file. A dangling symlink exists, and
+      // writing to it would create its target, wherever that is.
+      if (await lstat(full).then(() => true, () => false)) throw new Error(`Folio's agent can't follow ${full}`)
+      real = path.join(await realpath(path.dirname(full)), path.basename(full))
     }
     if (!inside(real, base)) throw new Error(`Folio's agent only works inside ${root}`)
     return real

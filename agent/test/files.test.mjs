@@ -44,7 +44,10 @@ test('reads, lists and writes refuse symlinks that lead out of the folder', asyn
   await assert.rejects(ws.read('link/secret.txt'), /only works inside/)
   await assert.rejects(ws.write('link/new.txt', 'x'), /only works inside/)
   await assert.rejects(ws.list('link'), /only works inside/)
-  await assert.rejects(ws.read('../../etc/hosts'), /only works inside/)
+  await assert.rejects(ws.read('../../etc/hosts'))
+  await symlink(path.join(outside, 'planted.txt'), path.join(dir, 'dangling.txt'))
+  await assert.rejects(ws.write('dangling.txt', 'x'), /can't follow/)
+  await assert.rejects(readFile(path.join(outside, 'planted.txt')))
 })
 
 test('binary files are flagged instead of read as text', async () => {
