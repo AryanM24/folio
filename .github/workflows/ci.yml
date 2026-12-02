@@ -62,5 +62,8 @@ jobs:
           done
       - name: Lint
         run: swift format lint --recursive --strict Sources Tests Package.swift
+      - name: Agent tests
+        working-directory: agent
+        run: npm ci --no-audit --no-fund && npm test
       - name: Bundle the app
         run: scripts/bundle.sh release

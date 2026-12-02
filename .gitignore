@@ -8,6 +8,9 @@ DerivedData/
 # Folio build products (scripts/bundle.sh, scripts/snapshot.sh)
 build/
 
+# Agent panel (agent/, bundled by scripts/bundle.sh)
+agent/node_modules/
+
 # Landing page
 site/node_modules/
 .vercel

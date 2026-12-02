@@ -62,12 +62,15 @@ public nonisolated struct APIKeyStore: Sendable {
 
     public init(service: String) { self.service = service }
 
-    private func query(_ provider: GenerationProviderID) -> [String: Any] {
-        [kSecClass as String: kSecClassGenericPassword, kSecAttrService as String: service, kSecAttrAccount as String: provider.rawValue]
+    private func query(_ account: String) -> [String: Any] {
+        [kSecClass as String: kSecClassGenericPassword, kSecAttrService as String: service, kSecAttrAccount as String: account]
     }
 
-    public func key(for provider: GenerationProviderID) -> String? {
-        var q = query(provider)
+    public func key(for provider: GenerationProviderID) -> String? { key(account: provider.rawValue) }
+
+    /// The key saved under `account`, for stores that aren't keyed by a generation provider.
+    public func key(account: String) -> String? {
+        var q = query(account)
         q[kSecReturnData as String] = true
         q[kSecMatchLimit as String] = kSecMatchLimitOne
         var out: CFTypeRef?
@@ -80,21 +83,25 @@ public nonisolated struct APIKeyStore: Sendable {
         !key.isEmpty && key.count <= 512 && key.unicodeScalars.allSatisfy { $0.isASCII && $0.value > 32 && $0.value < 127 }
     }
 
-    public func set(_ key: String, for provider: GenerationProviderID) throws {
+    public func set(_ key: String, for provider: GenerationProviderID) throws { try set(key, account: provider.rawValue) }
+
+    public func set(_ key: String, account: String) throws {
         let key = key.trimmingCharacters(in: .whitespacesAndNewlines)
         guard Self.isPlausible(key) else { throw FolioError("That doesn't look like an API key (no spaces or line breaks).") }
         let data = Data(key.utf8)
-        var status = SecItemUpdate(query(provider) as CFDictionary, [kSecValueData as String: data] as CFDictionary)
+        var status = SecItemUpdate(query(account) as CFDictionary, [kSecValueData as String: data] as CFDictionary)
         if status == errSecItemNotFound {
-            var add = query(provider)
+            var add = query(account)
             add[kSecValueData as String] = data
             status = SecItemAdd(add as CFDictionary, nil)
         }
         guard status == errSecSuccess else { throw FolioError("The Keychain refused the key (error \(status)).") }
     }
 
-    public func remove(for provider: GenerationProviderID) {
-        SecItemDelete(query(provider) as CFDictionary)
+    public func remove(for provider: GenerationProviderID) { remove(account: provider.rawValue) }
+
+    public func remove(account: String) {
+        SecItemDelete(query(account) as CFDictionary)
     }
 }
 

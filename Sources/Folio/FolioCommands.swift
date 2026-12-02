@@ -29,6 +29,10 @@ struct FolioCommands: Commands {
             }
             .disabled(ToolCatalog.all.isEmpty)
         }
+        CommandGroup(after: .sidebar) {
+            Button("Agent") { NotificationCenter.default.post(name: .toggleAgentPanel, object: NSApp.keyWindow) }
+                .keyboardShortcut("a", modifiers: [.command, .shift])
+        }
         CommandGroup(replacing: .help) {
             Link("Folio Help", destination: URL(string: "https://github.com/AryanM24/folio#readme")!)
             Link("Report an Issue", destination: URL(string: "https://github.com/AryanM24/folio/issues/new/choose")!)

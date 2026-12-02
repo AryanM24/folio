@@ -53,33 +53,33 @@ struct FolioApp: App {
         // Order matters: when a file matches several groups (a CSV is also plain text),
         // SwiftUI uses the group declared last. Text & Code is the catch-all, so it goes first.
         DocumentGroup(newDocument: { CodeDocument() }) { file in
-            CodeEditorView(document: file.document)
+            AgentHost(url: file.fileURL) { CodeEditorView(document: file.document) }
         }
         .commands { CodeCommands() }
         .defaultSize(width: 1240, height: 820)
         // .tex is plain text too, so LaTeX comes after Text & Code (the last match wins).
         DocumentGroup(newDocument: { LaTeXDocument() }) { file in
-            LaTeXEditorView(document: file.document)
+            AgentHost(url: file.fileURL) { LaTeXEditorView(document: file.document) }
         }
         .commands { LaTeXCommands() }
         .defaultSize(width: 1440, height: 900)
         DocumentGroup(newDocument: { RichTextDocument() }) { file in
-            RichTextEditorView(document: file.document)
+            AgentHost(url: file.fileURL) { RichTextEditorView(document: file.document) }
         }
         .commands { DocumentCommands() }
         .defaultSize(width: 1240, height: 820)
         DocumentGroup(newDocument: { SpreadsheetDocument() }) { file in
-            SpreadsheetEditorView(document: file.document)
+            AgentHost(url: file.fileURL) { SpreadsheetEditorView(document: file.document) }
         }
         .commands { SpreadsheetCommands() }
         .defaultSize(width: 1240, height: 820)
         DocumentGroup(newDocument: { PDFFileDocument() }) { file in
-            PDFEditorView(document: file.document)
+            AgentHost(url: file.fileURL) { PDFEditorView(document: file.document) }
         }
         .commands { PDFCommands() }
         .defaultSize(width: 1240, height: 820)
         DocumentGroup(newDocument: { ImageDocument() }) { file in
-            ImageEditorView(document: file.document)
+            AgentHost(url: file.fileURL) { ImageEditorView(document: file.document) }
         }
         .commands { ImageCommands() }
         .defaultSize(width: 1240, height: 820)
@@ -91,7 +91,7 @@ struct FolioApp: App {
         .defaultSize(width: 1240, height: 820)
         // Video projects are JSON, so this group must come after Text & Code (the last match wins).
         DocumentGroup(newDocument: { VideoProjectDocument() }) { file in
-            TimelineEditorView(document: file.document)
+            AgentHost(url: file.fileURL) { TimelineEditorView(document: file.document) }
         }
         .commands { TimelineCommands() }
         .defaultSize(width: 1440, height: 900)

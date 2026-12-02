@@ -1,0 +1,18 @@
+{
+  "name": "folio-agent",
+  "private": true,
+  "type": "module",
+  "description": "Folio's on-device agent: a Mastra agent the app runs with Node, one process per request.",
+  "scripts": {
+    "build": "esbuild src/folio-agent.mjs --bundle --platform=node --format=esm --target=node20 --minify --legal-comments=none --outfile=../build/agent/folio-agent.mjs --banner:js=\"import{createRequire as __cr}from'module';const require=__cr(import.meta.url);\"",
+    "test": "node --test test/*.test.mjs"
+  },
+  "dependencies": {
+    "@mastra/core": "^1.86.0",
+    "@mastra/mcp": "^2.11.0",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "esbuild": "^0.28.2"
+  }
+}
