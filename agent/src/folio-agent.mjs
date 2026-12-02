@@ -11,6 +11,8 @@ import { createTool } from '@mastra/core/tools'
 import { MCPClient } from '@mastra/mcp'
 import { z } from 'zod'
 import { spawn } from 'node:child_process'
+import { mkdtempSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { workspace } from './files.mjs'
 
@@ -47,7 +49,7 @@ function fileTools(ws) {
   return {
     read_file: createTool({
       id: 'read_file',
-      description: 'Read a text file. With no path, reads the open file.',
+      description: "Read a text file in the open file's folder. With no path, reads the open file.",
       inputSchema: z.object({ path: z.string().optional().describe('Relative to the open file\'s folder') }),
       execute: async ({ path: p }) => ws.read(p),
     }),
@@ -70,7 +72,7 @@ function fileTools(ws) {
     }),
     list_folder: createTool({
       id: 'list_folder',
-      description: 'List the files next to the open file, or in a folder under it.',
+      description: "List the files next to the open file, or in a folder under it.",
       inputSchema: z.object({ path: z.string().optional() }),
       execute: async ({ path: p }) => ws.list(p),
     }),
@@ -109,12 +111,18 @@ async function runModel(request, ws) {
   }
 }
 
-// The coding CLIs edit files themselves, so they get the task and the folder, and may change
-// files there without asking (their own "accept edits" modes), but not run anything else.
+// The coding CLIs edit files themselves. Each runs from a new empty folder with the file's
+// folder added, so settings, hooks or MCP servers a downloaded folder carries never load; it may
+// edit files there without asking, but its own sandbox or permission mode stops anything else.
 const CLIS = {
-  claude: (prompt) => ['-p', prompt, '--permission-mode', 'acceptEdits', '--output-format', 'stream-json', '--verbose'],
-  codex: (prompt) => ['exec', '--full-auto', '--skip-git-repo-check', prompt],
-  gemini: (prompt) => ['-p', prompt, '--approval-mode', 'auto_edit'],
+  claude: (prompt, folder) => [
+    '-p', prompt, '--add-dir', folder, '--setting-sources', 'user', '--strict-mcp-config',
+    '--permission-mode', 'acceptEdits', '--output-format', 'stream-json', '--verbose',
+  ],
+  codex: (prompt, folder) => ['exec', '--add-dir', folder, '--sandbox', 'workspace-write', '--skip-git-repo-check', prompt],
+  gemini: (prompt, folder) => [
+    '-p', prompt, '--include-directories', folder, '--approval-mode', 'auto_edit', '--allowed-mcp-server-names', 'none',
+  ],
 }
 
 function cliPrompt(request, ws) {
@@ -131,8 +139,9 @@ function cliPrompt(request, ws) {
 
 function runCLI(request, ws) {
   return new Promise((resolve, reject) => {
-    const args = CLIS[request.provider](cliPrompt(request, ws))
-    child = spawn(request.cli, args, { cwd: ws.root, env: process.env, stdio: ['ignore', 'pipe', 'pipe'] })
+    const args = CLIS[request.provider](cliPrompt(request, ws), ws.root)
+    const cwd = mkdtempSync(path.join(tmpdir(), 'folio-agent-'))
+    child = spawn(request.cli, args, { cwd, env: process.env, stdio: ['ignore', 'pipe', 'pipe'] })
     let buffer = ''
     let stderr = ''
     child.stdout.on('data', (data) => {
@@ -149,6 +158,7 @@ function runCLI(request, ws) {
     child.stderr.on('data', (data) => (stderr = (stderr + data.toString()).slice(-2000)))
     child.on('error', reject)
     child.on('close', (code) => {
+      rmSync(cwd, { recursive: true, force: true })
       if (code === 0) resolve()
       else reject(new Error(stderr.trim().split('\n').pop() || `${request.provider} stopped (exit ${code})`))
     })

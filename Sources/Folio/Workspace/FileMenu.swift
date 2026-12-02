@@ -44,6 +44,14 @@ struct FileMenu: View {
                 Button(model.displayName(folder)) { select { model.moveSelection(to: folder) } }
             }
         }
+        if !model.googleDrives.isEmpty {
+            // Drive for desktop uploads whatever lands in these folders.
+            Menu("Copy to Google Drive") {
+                ForEach(model.googleDrives) { drive in
+                    Button(drive.name) { model.importFiles(items.map(\.url), into: drive.url, move: false) }
+                }
+            }
+        }
         Divider()
         ShareLink("Share…", items: items.map(\.url))
         if !files.isEmpty, files.count == items.count {

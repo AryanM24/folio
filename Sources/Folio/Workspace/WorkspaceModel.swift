@@ -66,6 +66,8 @@ final class WorkspaceModel {
     private(set) var freeSpace: (available: Int64, total: Int64)?
     /// Mounted Space drives (spacefs.com), kept current as volumes mount and unmount.
     private(set) var spaceDrives: [SpaceDrive] = []
+    /// My Drive and Shared drives from Google Drive for desktop, when it's signed in.
+    private(set) var googleDrives: [GoogleDrive.Folder] = []
     /// The Space app, when it's installed, for the sidebar's "Mount a drive" row.
     private(set) var spaceAppURL: URL?
     /// The file whose Space versions sheet is open.
@@ -161,7 +163,7 @@ final class WorkspaceModel {
     var currentRoot: URL? {
         guard case .folder(let url) = destination else { return nil }
         let path = url.standardizedFileURL.path(percentEncoded: false)
-        return ([libraryURL] + locations + spaceDrives.map(\.url)).first { root in
+        return ([libraryURL] + locations + spaceDrives.map(\.url) + googleDrives.map(\.url)).first { root in
             let rootPath = root.standardizedFileURL.path(percentEncoded: false)
             return path == rootPath || path.hasPrefix(rootPath.hasSuffix("/") ? rootPath : rootPath + "/")
         }
@@ -226,8 +228,11 @@ final class WorkspaceModel {
 
     func refreshSpace() {
         Task {
-            let (drives, app) = await Task.detached { (SpaceDrives.refresh(), SpaceDrives.appURL) }.value
+            let (drives, app, google) = await Task.detached {
+                (SpaceDrives.refresh(), SpaceDrives.appURL, Library.isIsolated ? [] : GoogleDrive.folders())
+            }.value
             if drives != spaceDrives { spaceDrives = drives }
+            if google != googleDrives { googleDrives = google }
             if app != spaceAppURL { spaceAppURL = app }
         }
     }
@@ -358,7 +363,7 @@ final class WorkspaceModel {
     }
 
     /// Folders the user picked, whose contents always count as their files.
-    private var trustedRoots: [URL] { [libraryURL] + locations }
+    private var trustedRoots: [URL] { [libraryURL] + locations + googleDrives.map(\.url) }
 
     nonisolated private static func capacity(of url: URL) async -> (Int64, Int64)? {
         let values = try? url.resourceValues(forKeys: [.volumeAvailableCapacityForImportantUsageKey, .volumeTotalCapacityKey])
@@ -508,6 +513,11 @@ final class WorkspaceModel {
     func openSelection() { open(selectedItems) }
 
     func openFile(_ url: URL) {
+        // Google Docs, Sheets and Slides live on the web; Drive keeps only a link here.
+        if let web = GoogleDrive.webURL(forShortcut: url) {
+            NSWorkspace.shared.open(web)
+            return
+        }
         Task {
             do {
                 if let openDocumentAction {

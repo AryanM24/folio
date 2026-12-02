@@ -1,19 +1,30 @@
 // File tools for the agent, kept apart from Mastra so they can be tested on their own.
-// Reads go anywhere the person can read; writes stay inside the folder of the file being edited.
-import { readFile, writeFile, readdir, stat } from 'node:fs/promises'
+// Reads, listings and writes all stay inside the folder of the file being edited, checked on
+// real paths so a symlink can't lead out of it. A document can carry instructions meant to
+// steer the model, so the model never gets more reach than that folder.
+import { readFile, writeFile, readdir, stat, realpath } from 'node:fs/promises'
 import path from 'node:path'
 
 const MAX_CHARS = 400_000
 
 export function workspace(file) {
   const root = path.dirname(path.resolve(file))
-  const resolve = (p) => (p ? path.resolve(root, p) : path.resolve(file))
-  const writable = (p) => {
-    const full = resolve(p)
-    if (full !== root && !full.startsWith(root + path.sep)) {
-      throw new Error(`Folio only writes inside ${root}`)
+  const inside = (full, base) => full === base || full.startsWith(base + path.sep)
+
+  // The real path of `p`, or of its folder when the file doesn't exist yet, must be under the
+  // real path of the open file's folder.
+  const confined = async (p) => {
+    const full = p ? path.resolve(root, p) : path.resolve(file)
+    const base = await realpath(root)
+    let real
+    try {
+      real = await realpath(full)
+    } catch {
+      const parent = await realpath(path.dirname(full)).catch(() => path.dirname(full))
+      real = path.join(parent, path.basename(full))
     }
-    return full
+    if (!inside(real, base)) throw new Error(`Folio's agent only works inside ${root}`)
+    return real
   }
 
   return {
@@ -21,7 +32,7 @@ export function workspace(file) {
     file: path.resolve(file),
 
     async read(p) {
-      const full = resolve(p)
+      const full = await confined(p)
       const data = await readFile(full)
       // A NUL byte in the first 8 KB means a binary format: the folio tools read those.
       if (data.subarray(0, 8192).includes(0)) {
@@ -32,7 +43,7 @@ export function workspace(file) {
     },
 
     async edit(p, oldText, newText, all = false) {
-      const full = writable(p)
+      const full = await confined(p)
       const text = await readFile(full, 'utf8')
       const count = oldText ? text.split(oldText).length - 1 : 0
       if (count === 0) throw new Error('old_text was not found. Read the file again and copy the exact text.')
@@ -43,13 +54,13 @@ export function workspace(file) {
     },
 
     async write(p, text) {
-      const full = writable(p)
+      const full = await confined(p)
       await writeFile(full, text)
       return { path: full, chars: text.length }
     },
 
     async list(p) {
-      const full = p ? resolve(p) : root
+      const full = await confined(p ?? '.')
       const names = await readdir(full)
       const entries = await Promise.all(
         names

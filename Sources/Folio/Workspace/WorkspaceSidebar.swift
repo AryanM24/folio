@@ -115,6 +115,19 @@ struct WorkspaceSidebar: View {
                             .fixedSize(horizontal: false, vertical: true)
                     }
 
+                    if !model.googleDrives.isEmpty {
+                        SectionHeader("Google Drive")
+                        ForEach(model.googleDrives) { drive in
+                            row(drive.name, symbol: "externaldrive.badge.icloud", destination: .folder(drive.url))
+                                .contextMenu {
+                                    Button("Show in Finder") { NSWorkspace.shared.activateFileViewerSelecting([drive.url]) }
+                                    Button("Open Google Drive on the Web") {
+                                        NSWorkspace.shared.open(URL(string: "https://drive.google.com")!)
+                                    }
+                                }
+                        }
+                    }
+
                     if !model.spaceDrives.isEmpty || model.spaceAppURL != nil {
                         SectionHeader("Space")
                         ForEach(model.spaceDrives) { drive in
@@ -149,7 +162,7 @@ struct WorkspaceSidebar: View {
     private var order: [Destination] {
         if model.destination.isSettings { return SettingsPane.allCases.map { .settings($0) } }
         return [.recent, .favorites, .tools, .folder(model.libraryURL)] + model.locations.map { .folder($0) }
-            + model.spaceDrives.map { .folder($0.url) }
+            + model.googleDrives.map { .folder($0.url) } + model.spaceDrives.map { .folder($0.url) }
     }
 
     private func step(_ delta: Int) -> KeyPress.Result {

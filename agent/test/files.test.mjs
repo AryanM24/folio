@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { mkdtemp, writeFile, readFile } from 'node:fs/promises'
+import { mkdtemp, writeFile, readFile, symlink } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { workspace } from '../src/files.mjs'
@@ -18,7 +18,7 @@ test('edits exact text once, and refuses missing or ambiguous text', async () =>
   assert.equal(await readFile(file, 'utf8'), '# Title\n\nhello Folio, hello')
   await assert.rejects(ws.edit(undefined, 'missing', 'x'), /not found/)
   await assert.rejects(ws.edit(undefined, 'hello', 'hi'), /appears 2 times/)
-  assert.deepEqual(await ws.edit(undefined, 'hello', 'hi', true), { path: file, replaced: 2 })
+  assert.equal((await ws.edit(undefined, 'hello', 'hi', true)).replaced, 2)
   assert.equal(await readFile(file, 'utf8'), '# Title\n\nhi Folio, hi')
 })
 
@@ -32,8 +32,19 @@ test('writes stay inside the open file folder', async () => {
   const { ws, dir } = await setup('a')
   await ws.write('sub-ok.txt', 'b')
   assert.equal(await readFile(path.join(dir, 'sub-ok.txt'), 'utf8'), 'b')
-  await assert.rejects(ws.write('../escape.txt', 'x'), /only writes inside/)
-  await assert.rejects(ws.write('/etc/hosts', 'x'), /only writes inside/)
+  await assert.rejects(ws.write('../escape.txt', 'x'), /only works inside/)
+  await assert.rejects(ws.write('/etc/hosts', 'x'), /only works inside/)
+})
+
+test('reads, lists and writes refuse symlinks that lead out of the folder', async () => {
+  const { ws, dir } = await setup('a')
+  const outside = await mkdtemp(path.join(tmpdir(), 'folio-outside-'))
+  await writeFile(path.join(outside, 'secret.txt'), 'secret')
+  await symlink(outside, path.join(dir, 'link'))
+  await assert.rejects(ws.read('link/secret.txt'), /only works inside/)
+  await assert.rejects(ws.write('link/new.txt', 'x'), /only works inside/)
+  await assert.rejects(ws.list('link'), /only works inside/)
+  await assert.rejects(ws.read('../../etc/hosts'), /only works inside/)
 })
 
 test('binary files are flagged instead of read as text', async () => {
