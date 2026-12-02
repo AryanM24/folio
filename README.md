@@ -142,7 +142,7 @@ For many files at once there's [batch rename](docs/WORKFLOWS.md) with a live pre
 - **Uses Apple's own engines:** PDFKit, the Cocoa text system, Core Image, AVFoundation and Vision. Undo, Find, Services, tabs, full screen, iCloud Drive, Continuity Camera, dictation and dark mode work as they do everywhere else on your Mac.
 - **Finder manners.** The workspace speaks Spotlight, Quick Look, Finder tags, the Trash and drag and drop, and every action has a menu item and a shortcut.
 - **Plays well with your tools.** The menu-bar shelf picks up CleanShot X, Shottr and Vorssaint captures, `folio://` links open Folio from anywhere, and [Raycast script commands](integrations/raycast) convert, open and search with Folio.
-- **Private by design.** No account and no analytics. The only network request is a daily check of GitHub for a new version, which sends nothing about you or your files. Your files never leave your Mac.
+- **Private by design.** No account and no analytics. Folio's own only network request is a daily check of GitHub for a new version, which sends nothing about you or your files. If you use the agent panel with a cloud model, your request and the open file go to the provider you chose, with your own key; with a local model (Ollama, LM Studio) nothing leaves your Mac.
 
 ## Install
 

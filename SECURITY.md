@@ -2,7 +2,8 @@
 
 ## What Folio does with your files
 
-- The only network request Folio makes is a once-a-day update check with GitHub (turn it off in Settings › General). There is no analytics, telemetry, crash reporting or account, and the check sends nothing about you or your files.
+- The only network request Folio makes on its own is a once-a-day update check with GitHub (turn it off in Settings › General). There is no analytics, telemetry, crash reporting or account, and the check sends nothing about you or your files.
+- The agent panel runs only when you ask it something. With a cloud model, your request and the open file go straight from your Mac to the provider you picked (Anthropic, OpenAI, Google or OpenRouter), with your own key, kept in the Keychain. With Ollama or LM Studio nothing leaves your Mac. With a coding CLI (Claude Code, Codex, Gemini), that CLI does what it does with your account. The agent's file tools stay inside the open file's folder.
 - An update is installed only if its zip matches the release's `SHA256SUMS.txt` and the app inside is signed with Folio's Developer ID (team `4UMH3T5AWL`). Debug and ad hoc builds never update themselves.
 - On-device AI (summaries, smart names, translation, tables from scans, video upscaling) uses Apple's frameworks on your Mac. Apple may download a model the first time you use one of these (the Apple Intelligence model, a translation language, the document reader); Folio itself sends nothing.
 - Files are read and written only where you open or save them. Tools write new files next to the files you give them and never modify the originals.

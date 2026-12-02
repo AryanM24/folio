@@ -5,7 +5,7 @@
 - Website: https://folio-kappa-lac.vercel.app/
 - Source: https://github.com/AryanM24/folio
 - Download: https://github.com/AryanM24/folio/releases/latest (Folio.dmg)
-- Current version: 0.2.9 (2026-11-30)
+- Current version: 0.3.0 (2026-12-02)
 - Requirements: macOS 15 or later, Apple silicon. Summaries and questions about documents need macOS 26 with Apple Intelligence.
 - Price: free. License: MIT. Built with Swift and SwiftUI.
 
@@ -43,7 +43,8 @@
 
 - No account, analytics, telemetry or crash reporting. Files are read and written only on your Mac.
 - On-device AI (summaries, translation, tables from scans, video upscaling) uses Apple's frameworks locally.
-- The only network request is the once-a-day update check with GitHub, which sends nothing about you or your files and can be turned off in Settings › General.
+- Folio's only network request of its own is the once-a-day update check with GitHub, which sends nothing about you or your files and can be turned off in Settings › General.
+- If you use the agent panel with a cloud model, your request and the open file go to the provider you chose, with your own key; with a local model (Ollama, LM Studio) nothing leaves your Mac.
 - Security policy: https://github.com/AryanM24/folio/blob/main/SECURITY.md
 
 ## Install note

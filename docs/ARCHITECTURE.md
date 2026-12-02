@@ -141,7 +141,7 @@ Tools never modify their inputs. They write new files next to the first input wi
 
 ## Sandboxing
 
-Folio is not sandboxed, because tools write results next to the files you pass them. The hardened runtime is on. The only network request is the daily update check against GitHub Releases, which can be turned off. See [SECURITY.md](../SECURITY.md).
+Folio is not sandboxed, because tools write results next to the files you pass them. The hardened runtime is on. Folio's only network request of its own is the daily update check against GitHub Releases, which can be turned off. The agent panel (`Sources/Folio/Agent`, `agent/`) runs a bundled Mastra agent with the person's Node, one process per request; with a cloud model it calls that provider with their key. See [SECURITY.md](../SECURITY.md).
 
 ## Logging
 

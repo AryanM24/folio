@@ -4,6 +4,19 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-02
+
+### Added
+- **Agent panel.** Every editor has a sparkles button (and View › Agent, ⇧⌘A) that opens a side panel where you ask Folio to work on the open file: summarize it, fix it, rewrite it, fill it in. It's a Mastra agent that runs on your Mac with your own Node, with no Folio server: use your own API key (Anthropic, OpenAI, Google, OpenRouter, kept in your Keychain), a local model (Ollama, LM Studio), or hand the task to your Claude Code, Codex or Gemini CLI. It reads and edits text files directly and uses every `folio_*` tool for Word, Excel, PDF and image files. Folio saves before each request, reloads the file after, and **Undo** puts it back.
+- **Google Drive.** With Google Drive for desktop signed in, My Drive and Shared drives show in the sidebar. Google Docs, Sheets and Slides open on the web, and **Copy to Google Drive** in the file menu puts files in Drive.
+- **Folio stays in the menu bar.** Close the last window and Folio leaves the Dock and ⌘-Tab but keeps running in the menu bar. Open a window and it's back. **Open at Login** starts it there.
+- **A richer menu bar panel**: what Folio is doing, quick Convert, Compress, Make PDF and Tools, files to open again, and Settings and Quit in one menu.
+
+### Changed
+- **Tabs sit in the title bar.** The traffic lights, Home, your pages and your files share one row, and an editor's own toolbar keeps the right side. Tabs are as wide as their names.
+- **Home is always open, and the sidebar opens tabs.** Recent, Favorites, Tools, folders and Settings each open in a tab beside Home, so Home stays as you left it. ⌘W closes the page tab in front.
+- **+ opens a menu**: a new document, spreadsheet, text, Markdown, LaTeX, PDF or video, or Open File….
+
 ## [0.2.9] - 2026-11-30
 
 ### Changed
@@ -261,7 +274,8 @@ If you have 0.2.0, download 0.2.1 by hand once; after that Folio updates itself.
 ### Removed
 - The earlier browser-based editor. Folio is now a Mac app.
 
-[Unreleased]: https://github.com/AryanM24/folio/compare/v0.2.9...HEAD
+[Unreleased]: https://github.com/AryanM24/folio/compare/v0.3.0...HEAD
+[0.3.0]: https://github.com/AryanM24/folio/compare/v0.2.9...v0.3.0
 [0.2.9]: https://github.com/AryanM24/folio/compare/v0.2.8...v0.2.9
 [0.2.8]: https://github.com/AryanM24/folio/compare/v0.2.7...v0.2.8
 [0.2.7]: https://github.com/AryanM24/folio/compare/v0.2.6...v0.2.7

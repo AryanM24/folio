@@ -91,7 +91,7 @@ struct FolioApp: App {
         .defaultSize(width: 1240, height: 820)
         // Video projects are JSON, so this group must come after Text & Code (the last match wins).
         DocumentGroup(newDocument: { VideoProjectDocument() }) { file in
-            AgentHost(url: file.fileURL) { TimelineEditorView(document: file.document) }
+            TimelineEditorView(document: file.document)
         }
         .commands { TimelineCommands() }
         .defaultSize(width: 1440, height: 900)

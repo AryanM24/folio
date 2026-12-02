@@ -58,7 +58,7 @@
         "applicationSubCategory": "File editor and converter",
         "operatingSystem": "macOS 15 or later",
         "processorRequirements": "Apple silicon",
-        "softwareVersion": "0.2.9",
+        "softwareVersion": "0.3.0",
         "downloadUrl": "https://github.com/AryanM24/folio/releases/latest",
         "installUrl": "https://github.com/AryanM24/folio/releases/latest",
         "releaseNotes": "https://github.com/AryanM24/folio/blob/main/CHANGELOG.md",
@@ -100,7 +100,7 @@
         "mainEntity": [
           { "@type": "Question", "name": "Is Folio free?", "acceptedAnswer": { "@type": "Answer", "text": "Yes. Folio is free and open source under the MIT license. There is no account, no subscription and no paid tier." } },
           { "@type": "Question", "name": "What file types does Folio open?", "acceptedAnswer": { "@type": "Answer", "text": "PDFs; Word, RTF, OpenDocument and HTML documents; Excel, CSV, TSV and ODS spreadsheets; images including HEIC, RAW, PSD and SVG; audio and video; Markdown and code in 30+ languages; archives such as zip, 7z, tar, rar and iso; and fonts and 3D models. It converts between 108 source formats, 1,041 conversion pairs in all." } },
-          { "@type": "Question", "name": "Does Folio upload my files?", "acceptedAnswer": { "@type": "Answer", "text": "No. Files are read and written only on your Mac, and the on-device AI features use Apple's frameworks locally. There is no account, analytics or telemetry. The only network request Folio makes is a once-a-day update check with GitHub, which sends nothing about you or your files and can be turned off in Settings › General." } },
+          { "@type": "Question", "name": "Does Folio upload my files?", "acceptedAnswer": { "@type": "Answer", "text": "No. Files are read and written only on your Mac, and the on-device AI features use Apple's frameworks locally. There is no account, analytics or telemetry. The only network request Folio makes on its own is a once-a-day update check with GitHub, which sends nothing about you or your files and can be turned off in Settings › General. If you use the agent panel with a cloud model, your request and the open file go to the provider you chose, with your own key; with a local model (Ollama, LM Studio) nothing leaves your Mac." } },
           { "@type": "Question", "name": "Which macOS version does Folio need?", "acceptedAnswer": { "@type": "Answer", "text": "macOS 15 or later on an Apple silicon Mac. Summaries and questions about PDFs and documents need macOS 26 with Apple Intelligence." } },
           { "@type": "Question", "name": "How do I convert files with Folio?", "acceptedAnswer": { "@type": "Answer", "text": "Select files and press ⇧⌘C, right-click in Finder and choose Quick Actions › Convert with Folio, or drop them on Folio in the menu bar. Pick a format and a quality: lossless, balanced or small. Results are new files next to the originals, which are never overwritten." } },
           { "@type": "Question", "name": "Can AI coding agents use Folio?", "acceptedAnswer": { "@type": "Answer", "text": "Yes. The app includes a folio command and a local MCP server, so Claude Code, Cursor, Codex or Claude Desktop can convert, compress, preview and read files with the same engine. It has no delete, overwrite, shell or network tools, and only touches folders you allow." } },
@@ -180,7 +180,7 @@
           <a class="btn btn-primary btn-lg" href="https://github.com/AryanM24/folio/releases/latest/download/Folio.dmg"><svg class="icon" aria-hidden="true"><use href="#i-download"/></svg>Download for Mac</a>
           <a class="btn btn-secondary btn-lg" href="https://github.com/AryanM24/folio" rel="noopener"><svg class="icon" aria-hidden="true"><use href="#i-star"/></svg>Star on GitHub<span class="count" data-gh="stars" hidden></span></a>
         </div>
-        <p class="meta">Free · <span data-gh="tag">v0.2.9</span> · macOS 15 or later · Apple silicon</p>
+        <p class="meta">Free · <span data-gh="tag">v0.3.0</span> · macOS 15 or later · Apple silicon</p>
       </div>
       <div class="container hero-shot is-video">
         <video class="hero-video" id="hero-video" autoplay muted loop playsinline preload="metadata" width="1600" height="1000" poster="assets/hero-demo-poster.webp" aria-label="A 32-second demo of the real Folio app, muted until you turn the sound on. A photo is dropped on the Folio menu bar shelf and converted to HEIC, ⌘K finds the Combine PDFs tool, three PDFs are combined into one, a video is cut, color-graded and captioned on the timeline, and an agent in a terminal calls the folio command to make a PDF that appears in the library.">
@@ -475,7 +475,7 @@
           <details class="faq-item">
             <summary><h3>Does Folio upload my files?</h3><svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary>
             <div class="faq-answer">
-            <p>No. Files are read and written only on your Mac, and the on-device AI features use Apple's frameworks locally. There is no account, analytics or telemetry. The only network request Folio makes is a once-a-day update check with GitHub, which sends nothing about you or your files and can be turned off in Settings › General.</p>
+            <p>No. Files are read and written only on your Mac, and the on-device AI features use Apple's frameworks locally. There is no account, analytics or telemetry. The only network request Folio makes on its own is a once-a-day update check with GitHub, which sends nothing about you or your files and can be turned off in Settings › General. If you use the agent panel with a cloud model, your request and the open file go to the provider you chose, with your own key; with a local model (Ollama, LM Studio) nothing leaves your Mac.</p>
           </div>
           </details>
           <details class="faq-item">
